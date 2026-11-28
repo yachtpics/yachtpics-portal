@@ -79,7 +79,7 @@ export function UploadFailedNotice({ variant, actions }: { variant: PhotoVariant
 }
 
 /** Broker page: pick a category for photos the filename can't place
- *  (only asked when AI labelling is off). */
+ *  (only asked when AI labeling is off). */
 export function UncategorizedPrompt({ actions }: { actions: PhotoActions }) {
   const pendingFiles = actions.pendingFiles;
   if (!pendingFiles) return null;

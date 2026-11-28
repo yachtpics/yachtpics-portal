@@ -191,7 +191,7 @@ site on a hunch.
 incident and was reloaded from backup; some gallery folders never made it back. So the
 archive lists galleries whose folders 404 — confirmed on `grande_yachts_international`
 (rows 13 & 14: `48_cruisers_feisty` and `38_pursuit_g-force` both missing; row 14 is also
-mislabelled). These have been dead on the live site for years with no complaints, and the
+mislabeled). These have been dead on the live site for years with no complaints, and the
 publisher only rewrites a page when a boat is published to it, so there's no new harm.
 
 To clean up properly (needs FileZilla to see the actual gallery folders, which the

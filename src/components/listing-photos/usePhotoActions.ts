@@ -79,7 +79,7 @@ export function usePhotoActions(opts: {
 
   /**
    * Ask the vision model to label photos that are still "Other" (or, with
-   * `force`, the ones it labelled before). Updates the grid in place.
+   * `force`, the ones it labeled before). Updates the grid in place.
    *
    * The route takes up to 48 photos (about 40 s) per call and answers with
    * `remaining` / `next`, so this pages: call, show that round's labels at
@@ -87,7 +87,7 @@ export function usePhotoActions(opts: {
    * forward every round (and rounds are capped), so it always ends — with
    * `force` too. If a call fails without a usable answer (e.g. the platform's
    * 504), the labels saved so far are read back from the database so the grid
-   * still shows them. Quiet otherwise — labelling is a convenience, never a
+   * still shows them. Quiet otherwise — labeling is a convenience, never a
    * blocker.
    */
   async function labelWithAi(photoIds?: string[], force = false): Promise<number> {
@@ -140,7 +140,7 @@ export function usePhotoActions(opts: {
           total += updated.length;
           unsure += data.unsure ?? 0;
           if (round === 0) considered += data.considered ?? 0;
-          if (!ok || data.error) { stopError = data.error ?? "Labelling failed."; break; }
+          if (!ok || data.error) { stopError = data.error ?? "Labeling failed."; break; }
 
           const remaining = data.remaining ?? 0;
           const next = typeof data.next === "number" ? data.next : null;
@@ -160,12 +160,12 @@ export function usePhotoActions(opts: {
           apply(rows.map((r) => ({ id: r.id as string, category: (r.category as string | null) ?? "Other" })));
           stillOther = rows.filter((r) => (!scope || scope.has(r.id as string)) && (!r.category || r.category === "Other")).length;
         }
-        setLabelNote(`Labelling stopped early — the labels saved so far are shown${stillOther ? ` · ${stillOther} still Other, press Label photos to finish` : ""}.`);
+        setLabelNote(`Labeling stopped early — the labels saved so far are shown${stillOther ? ` · ${stillOther} still Other, press Label photos to finish` : ""}.`);
       } else {
         const noun = isAdmin ? "" : ` photo${total === 1 ? "" : "s"}`;
-        if (stopError) setLabelNote(`Labelling stopped: ${stopError}${total ? ` (${total}${noun} labelled first)` : ""}`);
+        if (stopError) setLabelNote(`Labeling stopped: ${stopError}${total ? ` (${total}${noun} labeled first)` : ""}`);
         else if (considered === 0) setLabelNote("Nothing left to label.");
-        else setLabelNote(`${total}${noun} labelled${unsure ? ` · ${unsure} left as Other` : ""}${leftOver ? ` · ${leftOver} not reached — press Label photos again` : ""}.`);
+        else setLabelNote(`${total}${noun} labeled${unsure ? ` · ${unsure} left as Other` : ""}${leftOver ? ` · ${leftOver} not reached — press Label photos again` : ""}.`);
       }
       setTimeout(() => setLabelNote(null), 5000);
       return total;
@@ -187,7 +187,7 @@ export function usePhotoActions(opts: {
   // just those (with the category the person picked for them, if any).
   const [uploadFailed, setUploadFailed] = useState<{ files: File[]; ok: number; override: string | null } | null>(null);
   // Category prompt — files the filename can't place, held until a category
-  // is picked (broker page, only when AI labelling is off).
+  // is picked (broker page, only when AI labeling is off).
   const [pendingFiles, setPendingFiles] = useState<File[] | null>(null);
   const [pendingCategory, setPendingCategory] = useState("Other");
 

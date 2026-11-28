@@ -467,7 +467,7 @@ export type ResizedOpts = {
   download?: string | boolean;
   /**
    * R2 original without stored copies yet: make them first (service-role
-   * `client` only — used by the AI labelling / description paths).
+   * `client` only — used by the AI labeling / description paths).
    */
   ensure?: boolean;
 };
@@ -515,7 +515,7 @@ async function r2ResizedUrl(
           .createSignedUrl(derivativePath(ref, size), ttlSeconds, opts.download ? { download: opts.download } : undefined);
         if (data?.signedUrl) return data.signedUrl;
       } else {
-        // Same size as the Supabase path gives (e.g. the 800 px AI labelling
+        // Same size as the Supabase path gives (e.g. the 800 px AI labeling
         // image, link-preview crops): Supabase's transform of the 2000 copy.
         const { data } = await client.storage
           .from(PHOTO_BUCKET)

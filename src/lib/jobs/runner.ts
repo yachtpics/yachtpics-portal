@@ -200,7 +200,7 @@ const relabelPhotos: JobHandler = async (job, { svc, deadlineMs }) => {
       break;
     }
     done++;
-    log.push(`${name} — ${labelled} photo${labelled === 1 ? "" : "s"} labelled${r.unsure ? `, ${r.unsure} unsure` : ""}`);
+    log.push(`${name} — ${labelled} photo${labelled === 1 ? "" : "s"} labeled${r.unsure ? `, ${r.unsure} unsure` : ""}`);
     i++; pos = 0; labelled = 0;
   }
 

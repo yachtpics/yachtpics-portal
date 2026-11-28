@@ -78,7 +78,7 @@ export default function PhotoCategoriesPage() {
       <div className="mb-6">
         <h1 className="text-display text-ink-900">Photo Categories</h1>
         <p className="text-ink-500 text-sm mt-1">
-          Manage the category list available when labelling photos. Standard categories are built-in and cannot be removed. Custom categories are saved here and appear in all listings.
+          Manage the category list available when labeling photos. Standard categories are built-in and cannot be removed. Custom categories are saved here and appear in all listings.
         </p>
       </div>
 

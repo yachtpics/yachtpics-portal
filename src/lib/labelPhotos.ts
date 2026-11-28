@@ -5,7 +5,7 @@
  *
  * Cost guards (unchanged from the route): only photos still "Other"/blank
  * are sent — a category a person chose by hand (category_source = 'manual')
- * is never touched, and photos the model already labelled are skipped unless
+ * is never touched, and photos the model already labeled are skipped unless
  * `force`. Photos go 8 per model call as 800px previews.
  *
  * The model answers with a short plain vocabulary ("Stateroom", "Head" —
@@ -22,7 +22,7 @@ export const LABEL_BATCH = 8;
 
 type PhotoRow = { id: string; storage_path: string; category: string | null; category_source: string | null };
 
-/** Would labelling consider this photo? (see the cost guards above) */
+/** Would labeling consider this photo? (see the cost guards above) */
 export function isLabelCandidate(p: { category: string | null; category_source: string | null }, force?: boolean): boolean {
   if (p.category_source === "manual") return false;
   const unplaced = !p.category || p.category === "Other";
@@ -39,7 +39,7 @@ export type LabelListingResult = {
   /**
    * Position (in the listing's display order) to resume from: every candidate
    * before it was sent and saved. Always > startPos when anything was sent,
-   * so paging by it ends even with `force` (a re-labelled photo is still a
+   * so paging by it ends even with `force` (a re-labeled photo is still a
    * candidate, but it sits behind the cursor).
    */
   nextPos: number;
@@ -127,7 +127,7 @@ export async function labelListingPhotos(
         const label = labels[j];
         if (!label) {
           unsure++;
-          // Re-labelling, and the model is no longer sure about its own
+          // Re-labeling, and the model is no longer sure about its own
           // earlier answer (often an over-specific one like "Master
           // Stateroom"): put the photo back to Other rather than keep the
           // guess. Source cleared so a later "Label photos" tries it again.
@@ -159,7 +159,7 @@ export async function labelListingPhotos(
       } catch (err) {
         // Signing or a database call threw — treat like a failed model call.
         status[b] = "failed";
-        if (!error) error = err instanceof Error ? err.message : "Labelling failed";
+        if (!error) error = err instanceof Error ? err.message : "Labeling failed";
       }
     }
   });

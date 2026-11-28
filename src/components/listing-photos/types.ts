@@ -61,7 +61,7 @@ export interface PhotoCapabilities {
    */
   customCategorySource: "api" | "props";
   /** Ask for a category before uploading files the filename can't place —
-   *  only when AI labelling is off (broker page). */
+   *  only when AI labeling is off (broker page). */
   promptForUncategorized: boolean;
   /** Keep a signed full-size `url` on every photo (admin page). */
   keepOriginalUrls: boolean;

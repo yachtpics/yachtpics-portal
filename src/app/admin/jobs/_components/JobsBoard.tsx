@@ -41,7 +41,7 @@ const STARTERS: { kind: JobKind; params: Record<string, unknown>; label: string;
     kind: "relabel_photos",
     params: { scope: "unlabelled" },
     label: "Label photos still marked Other",
-    hint: "Every active listing — photos set by hand or already labelled are left alone.",
+    hint: "Every active listing — photos set by hand or already labeled are left alone.",
     confirm:
       "Let the AI label photos still marked Other (or blank) on every active listing? This uses AI credits (8 photos per call). Photos you or a broker set by hand are never changed.",
   },

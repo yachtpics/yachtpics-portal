@@ -26,7 +26,7 @@ export function readinessItems(r: ReadinessInput) {
   return [
     { key: "photos", done: r.photoCount >= 12, label: r.photoCount >= 12 ? `${r.photoCount} photos` : `${r.photoCount} photo${r.photoCount === 1 ? "" : "s"} — aim for 12+`, href: "#photos" },
     { key: "cover", done: r.hasCover, label: r.hasCover ? "Cover set" : "Pick a cover photo (★)", href: "#photos" },
-    { key: "labels", done: r.photoCount > 0 && r.uncategorized === 0, label: r.uncategorized === 0 ? "Photos labelled" : `${r.uncategorized} photo${r.uncategorized === 1 ? "" : "s"} still "Other"`, href: "#photos" },
+    { key: "labels", done: r.photoCount > 0 && r.uncategorized === 0, label: r.uncategorized === 0 ? "Photos labeled" : `${r.uncategorized} photo${r.uncategorized === 1 ? "" : "s"} still "Other"`, href: "#photos" },
     { key: "specs", done: specFilled >= 5, label: specFilled >= 5 ? "Specs complete" : `Specs ${specFilled}/5 — year, length, builder, type, location`, href: edit },
     { key: "description", done: !!r.specs.description, label: r.specs.description ? "Description written" : "Add a description", href: edit },
     { key: "published", done: r.published, label: r.published ? "Slideshow live" : "Publish the slideshow", href: "#slideshow" },

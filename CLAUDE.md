@@ -28,6 +28,7 @@ one-line copy change, a grep), do it directly; otherwise delegate.
 - Every admin page calls `requireAdminPage()`; every `/api/admin` route calls
   `requireAdmin()`.
 - Never create scratch files inside `src/`.
+- American spelling in everything a person reads (Portal copy, emails, Help, video captions): "labeled", "labeling", "color", "favorite". Code names that already exist (`aria-labelledby`, the `"unlabelled"` job scope, the `labelled` job-cursor key) stay as they are.
 - Every `route.ts` ends with `export const fetchCache = "force-no-store";` and
   any server-side `fetch()` passes `cache: "no-store"`. Next.js otherwise answers
   repeat calls from its fetch cache — that froze every daily job Nov 8–20 2026.

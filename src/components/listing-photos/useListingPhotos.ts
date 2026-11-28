@@ -10,7 +10,7 @@ import { signOriginalsInBrowser } from "@/lib/photoStoreClient";
 /**
  * The photo state a listing page keeps: the rows, their resized thumbnails
  * (/api/thumbs), which files are missing, the lightbox display copies signed
- * on demand, the cover photo, custom categories and whether AI labelling is
+ * on demand, the cover photo, custom categories and whether AI labeling is
  * available. Data in, nothing rendered.
  */
 export function useListingPhotos(opts: {
@@ -39,7 +39,7 @@ export function useListingPhotos(opts: {
   // hours still downloads.
   const [originals, setOriginals] = useState<Record<string, string>>({});
   const [customCategories, setCustomCategories] = useState<string[]>(opts.initialCustomCategories ?? []);
-  // AI photo labelling — on only when the server has a key. Checked once.
+  // AI photo labeling — on only when the server has a key. Checked once.
   const [aiConfigured, setAiConfigured] = useState(false);
 
   useEffect(() => {

@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
 
 const MAX_RELABEL_LISTINGS = 500;
 
-/** Active listings that still have photos the labeller would consider. */
+/** Active listings that still have photos the labeler would consider. */
 async function unlabelledListingIds(svc: SupabaseClient): Promise<string[]> {
   const ids = new Set<string>();
   const PAGE = 1000;
@@ -151,7 +151,7 @@ async function normaliseParams(
   if (listingIds.length > MAX_RELABEL_LISTINGS) {
     return { error: `That's ${listingIds.length} listings — the limit is ${MAX_RELABEL_LISTINGS} per job.` };
   }
-  // Re-labelling photos the model already labelled costs money again; only
+  // Re-labeling photos the model already labeled costs money again; only
   // explicit lists may ask for it.
   const force = p.scope !== "unlabelled" && p.force === true;
   return { params: force ? { listingIds, force } : { listingIds } };

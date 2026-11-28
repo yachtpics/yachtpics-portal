@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     return await label(req, t0);
   } catch (err) {
     // Never let the platform answer with a non-JSON 500 — the page reads this.
-    const message = err instanceof Error ? err.message : "Labelling failed";
+    const message = err instanceof Error ? err.message : "Labeling failed";
     return NextResponse.json({ configured: true, updated: [], considered: 0, unsure: 0, remaining: 0, next: null, error: message }, { status: 500 });
   }
 }

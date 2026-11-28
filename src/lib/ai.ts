@@ -33,7 +33,7 @@ async function ask(blocks: Block[], opts: { system: string; maxTokens: number; t
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error("AI is not configured (ANTHROPIC_API_KEY is missing).");
   // Optional cap on the whole call, so a caller with a time budget (the photo
-  // labelling route) can still answer before the platform cuts it off.
+  // labeling route) can still answer before the platform cuts it off.
   const ctrl = opts.timeoutMs ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), opts.timeoutMs) : null;
   try {
@@ -279,7 +279,7 @@ export function cleanSiteDescription(raw: string | null | undefined): string {
  */
 export async function draftSiteDescription(listing: SiteDescribable, imageUrls: string[]): Promise<string> {
   const { system, blocks } = buildSiteDescriptionPrompt(listing, imageUrls);
-  // Public website copy is worth a stronger writer than the labelling model:
+  // Public website copy is worth a stronger writer than the labeling model:
   // it follows the "facts only, no judgements" rules far more reliably. If the
   // override is refused (unknown model on this account), fall back quietly.
   const model = process.env.SITE_TEXT_MODEL || SITE_TEXT_DEFAULT_MODEL;
@@ -328,7 +328,7 @@ export async function draftReelCopy(
   const system = [
     "You write social copy for a yacht brokerage that photographs the boats itself. The voice is premium and understated:",
     "specific, calm, confident — the register of Burgess or Edmiston, not a dealership.",
-    "You are given the exact photographs, in the order they appear in a short silent reel, each labelled with the space it shows.",
+    "You are given the exact photographs, in the order they appear in a short silent reel, each labeled with the space it shows.",
     "Write about what is actually visible in those photographs. Never invent equipment, materials, history, or numbers.",
     "Rules: no exclamation marks. No 'stunning', 'must-see', 'dream', 'turn-key', 'don't miss', 'welcome aboard'. No emoji.",
     "Do not state the price. Do not open with the vessel name — the film already shows it.",
