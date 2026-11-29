@@ -3,6 +3,9 @@
 import { useState } from "react";
 import ShareFromPhone, { fetchVideoFile, useCanShareFromPhone } from "@/components/ShareFromPhone";
 
+/** "Change it": the most the writer accepts (the server enforces it too). */
+const CHANGE_MAX = 300;
+
 export type DeliveredReel = {
   id: string; boat: string; angle: string; caption: string; deliveredAt: string | null;
   playUrl: string | null; brokerName: string | null;
@@ -20,6 +23,9 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
   const [copied, setCopied] = useState(false);
   const [caption, setCaption] = useState(reel.caption);
   const [rewriting, setRewriting] = useState(false);
+  // "Change it": a short request that revises the caption as it stands (text only).
+  const [changeReq, setChangeReq] = useState("");
+  const [revising, setRevising] = useState(false);
   // Read after mount so the server's markup and the browser's agree. When the
   // phone can share the file, Share from my phone leads and Download steps back.
   const touch = useCanShareFromPhone();
@@ -75,6 +81,28 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
     }
   }
 
+  /** Revise the current caption to the broker's request, saved on the reel. */
+  async function revise() {
+    const change = changeReq.trim().slice(0, CHANGE_MAX);
+    if (!change) return;
+    setErr("");
+    setRevising(true);
+    try {
+      const res = await fetch(`/api/reel-service/jobs/${reel.id}/caption`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "revise", change }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || typeof d?.caption !== "string") throw new Error(d?.error ?? "Couldn’t change the caption.");
+      setCaption(d.caption);
+      setChangeReq("");
+      setCopied(false);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn’t change the caption.");
+    } finally {
+      setRevising(false);
+    }
+  }
+
   return (
     <li id={`reel-${reel.id}`} className="bg-white border border-hairline rounded-card shadow-elev-1 p-4 flex gap-4 flex-col sm:flex-row">
       <div className="sm:w-[200px] shrink-0 flex justify-center">
@@ -104,7 +132,7 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
             <div className="flex items-center justify-between">
               <p className="label-caps text-ink-500">Caption</p>
               <div className="flex items-center gap-3">
-                <button onClick={() => void rewrite()} disabled={rewriting}
+                <button onClick={() => void rewrite()} disabled={rewriting || revising}
                   title="Write a fresh caption for this reel"
                   className="text-xs font-semibold text-accent-700 hover:underline disabled:opacity-50 disabled:no-underline">
                   {rewriting ? "Writing…" : "Rewrite"}
@@ -113,6 +141,25 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
               </div>
             </div>
             <p className="mt-1 text-sm text-ink-700 whitespace-pre-line bg-ink-50 rounded-ctl p-3 select-all">{caption}</p>
+            <div className="mt-3">
+              <label htmlFor={`reel-change-${reel.id}`} className="label-caps text-ink-500 block mb-1.5">Change it</label>
+              <div className="flex gap-2">
+                <input
+                  id={`reel-change-${reel.id}`}
+                  value={changeReq}
+                  onChange={(e) => setChangeReq(e.target.value.slice(0, CHANGE_MAX))}
+                  onKeyDown={(e) => { if (e.key === "Enter" && changeReq.trim() && !revising && !rewriting) { e.preventDefault(); void revise(); } }}
+                  maxLength={CHANGE_MAX}
+                  placeholder="e.g. Shorter. Warmer. Add that she's fully serviced."
+                  className="flex-1 min-w-0 text-sm border border-hairline-strong rounded-ctl px-3 py-2 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+                />
+                <button onClick={() => void revise()} disabled={!changeReq.trim() || revising || rewriting}
+                  className="text-xs font-medium px-3 py-1.5 rounded-ctl border border-hairline-strong bg-white text-ink-600 hover:border-ink-400 disabled:opacity-40 transition-colors shrink-0">
+                  {/* Not "Rewrite": that's the fresh write above. */}
+                  {revising ? "Changing…" : "Change"}
+                </button>
+              </div>
+            </div>
           </div>
         )}
         {err && <p className="mt-3 text-xs text-danger-700">{err}</p>}

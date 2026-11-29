@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { draftReelCopy, isAiConfigured, type DescribableListing } from "@/lib/ai";
+import { draftReelCopy, reviseReelCopy, isAiConfigured, REEL_DIRECTION_MAX, type AiUsage, type DescribableListing } from "@/lib/ai";
 import { orderPhotos } from "@/lib/photoOrder";
 import {
   photosForAngle, reelServiceCaption, REEL_SERVICE_ANGLES,
@@ -117,16 +117,37 @@ async function framesFor(svc: SupabaseClient, listing: CaptionListing, job: Capt
   }))).filter(Boolean) as { url: string; category: string | null }[];
 }
 
+/** One cost line per AI call — never the caption or the broker's words. */
+function logUsage(mode: "write" | "revise", u: AiUsage & { frames: number; ms: number }, direction: boolean) {
+  console.log(`[reel-service-caption] ${JSON.stringify({ mode, model: u.model, frames: u.frames, direction, ms: u.ms, in: u.inputTokens, out: u.outputTokens })}`);
+}
+
+/** Stored caption → its text and the hashtags paragraph at the end (if any). */
+function splitCaption(stored: string): { text: string; hashtags: string[] } {
+  const parts = stored.trim().split(/\n\s*\n/);
+  const last = (parts[parts.length - 1] ?? "").trim();
+  const tokens = last.split(/\s+/).filter(Boolean);
+  if (parts.length > 1 && tokens.length > 0 && tokens.every((t) => t.startsWith("#"))) {
+    return { text: parts.slice(0, -1).join("\n\n").trim(), hashtags: tokens };
+  }
+  return { text: stored.trim(), hashtags: [] };
+}
+
+/** Caption text + hashtags as stored, Reel Service's #YachtForSale first. */
+function joinCaption(text: string, hashtags: string[]): string {
+  const rest = hashtags.filter((t) => t.toLowerCase() !== "#yachtforsale");
+  return `${text}\n\n${["#YachtForSale", ...rest].join(" ")}`;
+}
+
 /** The AI caption + hashtags, Reel Service's #YachtForSale first. Null on any failure. */
 async function aiCaption(svc: SupabaseClient, listing: CaptionListing, job: CaptionJob, angle: ReelServiceAngle): Promise<string | null> {
   if (!isAiConfigured()) return null;
   try {
     const frames = await framesFor(svc, listing, job, angle);
     if (frames.length === 0) return null;
-    const copy = await draftReelCopy(listing, frames);
+    const copy = await draftReelCopy(listing, frames, { onUsage: (u) => logUsage("write", u, false) });
     if (!copy.caption) return null;
-    const rest = copy.hashtags.filter((t) => t.toLowerCase() !== "#yachtforsale");
-    return `${copy.caption}\n\n${["#YachtForSale", ...rest].join(" ")}`;
+    return joinCaption(copy.caption, copy.hashtags);
   } catch {
     return null;
   }
@@ -173,4 +194,63 @@ export async function rewriteReelServiceCaption(
   if (error && missingColumn(error)) ({ error } = await svc.from("reel_service_jobs").update({ caption }).eq("id", job.id));
   if (error) return { ok: false, error: error.message, status: 500 };
   return { ok: true, caption, source: fromAi ? "ai" : "template" };
+}
+
+/**
+ * "Change it" on Your Reels (Nov 29 2026): revise the reel's current caption
+ * to the broker's short request and save it. Text only — no photographs are
+ * sent (the cheap path). Counts toward MAX_CAPTION_REWRITES for brokers, but
+ * not the one-a-minute gap: that spaces fresh writes, and a broker trying
+ * "shorter", then "warmer", shouldn't have to wait between them. No template
+ * fall-back — without AI there's nothing to revise with.
+ */
+export async function reviseReelServiceCaption(
+  svc: SupabaseClient,
+  jobId: string,
+  change: string,
+  opts: { enforceLimit?: boolean } = {},
+): Promise<RewriteResult> {
+  const request = change.trim().slice(0, REEL_DIRECTION_MAX);
+  if (!request) return { ok: false, error: "Say what you’d like changed.", status: 400 };
+  if (!isAiConfigured()) return { ok: false, error: "Writing isn’t switched on for this portal yet — ask YachtPics to enable it.", status: 503 };
+
+  const { job, counters } = await loadJob(svc, jobId);
+  if (!job) return { ok: false, error: "Reel not found.", status: 404 };
+  if (!job.caption?.trim()) return { ok: false, error: "There’s no caption to change yet — tap Rewrite first.", status: 400 };
+  if (counters && opts.enforceLimit && (job.caption_rewrites ?? 0) >= MAX_CAPTION_REWRITES) {
+    return { ok: false, error: "That’s as many rewrites as this reel gets — edit the caption by hand after copying it.", status: 429 };
+  }
+
+  const [{ data: listing }, { data: prof }, { data: det }] = await Promise.all([
+    svc.from("listings").select(LISTING_SELECT).eq("id", job.listing_id).maybeSingle(),
+    // The reel's broker (the job's), for "credit the broker".
+    svc.from("profiles").select("first_name, last_name").eq("id", job.broker_id).maybeSingle(),
+    svc.from("broker_details").select("brokerage_name").eq("id", job.broker_id).maybeSingle(),
+  ]);
+  if (!listing) return { ok: false, error: "Listing not found.", status: 404 };
+  const brokerName = [prof?.first_name, prof?.last_name].filter(Boolean).join(" ") || null;
+
+  const { text, hashtags } = splitCaption(job.caption);
+  let caption: string;
+  try {
+    const out = await reviseReelCopy({
+      listing: listing as CaptionListing,
+      caption: text,
+      hashtags: hashtags.slice(0, 12),
+      change: request,
+      brokerName,
+      brokerage: (det?.brokerage_name as string | null) ?? null,
+      onUsage: (u) => logUsage("revise", u, true),
+    });
+    caption = joinCaption(out.caption, out.hashtags);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Couldn’t change the caption.", status: 502 };
+  }
+
+  const patch: Record<string, unknown> = { caption };
+  if (counters) patch.caption_rewrites = (job.caption_rewrites ?? 0) + 1;
+  let { error } = await svc.from("reel_service_jobs").update(patch).eq("id", job.id);
+  if (error && missingColumn(error)) ({ error } = await svc.from("reel_service_jobs").update({ caption }).eq("id", job.id));
+  if (error) return { ok: false, error: error.message, status: 500 };
+  return { ok: true, caption, source: "ai" };
 }

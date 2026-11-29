@@ -432,6 +432,16 @@ function newRenderId(): string {
 }
 
 /** Where the broker's Music choice is remembered (this browser only). */
+/** "Tell it what you want" / "Change it": the most the writer accepts (the server enforces it too). */
+const COPY_DIRECTION_MAX = 300;
+/** One-tap starts for "Tell it what you want": they fill the box (the broker can edit), never send. */
+const COPY_DIRECTION_CHIPS: { label: string; text: string }[] = [
+  { label: "Just listed", text: "This is a new listing. Say she has just come to market." },
+  { label: "Price improvement", text: "She has had a price improvement. Say so, without stating a figure." },
+  { label: "Boat show", text: "She will be on display at a boat show. I'll add which one: " },
+  { label: "Credit the broker", text: "Credit the listing broker by name." },
+];
+
 const MUSIC_STORE_KEY = "yp.reel.music";
 
 const BLANK_CARD: BrokerCard = { name: "", brokerage: null, phone: null, email: null, website: null, logoUrl: null };
@@ -569,6 +579,11 @@ export default function ReelMaker({
   const [hashtags, setHashtags] = useState<string[]>([]);
   const [writing, setWriting] = useState(false);
   const [copyError, setCopyError] = useState("");
+  // "Tell it what you want" (sent with a fresh write) and "Change it" (a
+  // text-only revision of the caption as it stands). Nov 29 2026.
+  const [direction, setDirection] = useState("");
+  const [changeReq, setChangeReq] = useState("");
+  const [revising, setRevising] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // "Send to my phone": the reel goes to the bucket for a day, comes back as a
@@ -3274,7 +3289,15 @@ export default function ReelMaker({
       const res = await fetch(`/api/listings/${listingId}/reel-copy`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photoIds: selectedPhotos.filter((p) => !p.clip).map((p) => p.id) }),
+        body: JSON.stringify({
+          photoIds: selectedPhotos.filter((p) => !p.clip).map((p) => p.id),
+          direction: direction.trim().slice(0, COPY_DIRECTION_MAX),
+          look: styleKey,
+          // What actually plays: no clips in it means every frame is a still photograph.
+          fromStills: selectedPhotos.every((p) => !p.clip),
+          hasMusic: musicChoice !== "off",
+          creditBrokerId: source.creditBrokerId ?? null,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? `Couldn't write the copy (${res.status}).`);
@@ -3292,6 +3315,48 @@ export default function ReelMaker({
       setCopyError(err instanceof Error ? err.message : "Couldn't write the copy.");
     } finally {
       setWriting(false);
+    }
+  }
+
+  /**
+   * "Change it": revise the caption as it stands now (the broker's edits
+   * included) with a short request. Text only — no photographs are sent. The
+   * headline, its tick and the finished film are left exactly as they are.
+   */
+  async function reviseCopy() {
+    const change = changeReq.trim().slice(0, COPY_DIRECTION_MAX);
+    if (!listingId || !change || !caption.trim()) return;
+    setRevising(true);
+    setCopyError("");
+    try {
+      const res = await fetch(`/api/listings/${listingId}/reel-copy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "revise",
+          caption,
+          headline,
+          hashtags,
+          change,
+          fromStills: selectedPhotos.every((p) => !p.clip),
+          creditBrokerId: source.creditBrokerId ?? null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? `Couldn't change the caption (${res.status}).`);
+      if (data.configured === false) {
+        setCopyError("Writing isn't switched on for this portal yet — ask YachtPics to enable it.");
+        return;
+      }
+      if (typeof data.caption !== "string" || !data.caption.trim()) throw new Error("Couldn't change the caption — try again.");
+      setCaption(data.caption);
+      if (Array.isArray(data.hashtags)) setHashtags(data.hashtags);
+      setChangeReq("");
+      setCopied(false);
+    } catch (err) {
+      setCopyError(err instanceof Error ? err.message : "Couldn't change the caption.");
+    } finally {
+      setRevising(false);
     }
   }
 
@@ -4207,13 +4272,47 @@ export default function ReelMaker({
               Click the button and we&rsquo;ll look at the photos you picked and write a headline for the opening frame plus a caption and hashtags for your post. Edit anything, then copy and go.
             </p>
           </div>
-          <button
-            onClick={writeCopy}
-            disabled={writing || busy || selectedPhotos.length === 0}
-            className="text-sm font-semibold px-5 py-2.5 rounded-ctl border border-hairline-strong text-ink-700 hover:border-ink-400 disabled:opacity-40 transition-colors"
-          >
-            {writing ? "Reading the photos…" : caption ? "Write it again" : "Write with AI"}
-          </button>
+        </div>
+
+        <div className="mt-4">
+          <label htmlFor="reel-copy-direction" className="label-caps text-ink-500 block mb-1.5">Tell it what you want (optional)</label>
+          <textarea
+            id="reel-copy-direction"
+            value={direction}
+            onChange={(e) => setDirection(e.target.value.slice(0, COPY_DIRECTION_MAX))}
+            maxLength={COPY_DIRECTION_MAX}
+            rows={2}
+            placeholder="e.g. Credit the listing broker. Mention she just had a price improvement."
+            className="w-full text-sm border border-hairline-strong rounded-ctl px-3 py-2 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+          />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {COPY_DIRECTION_CHIPS.map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                onClick={() => {
+                  setDirection(c.text);
+                  // Caret to the end, so "Boat show" can be finished straight away.
+                  requestAnimationFrame(() => {
+                    const el = document.getElementById("reel-copy-direction") as HTMLTextAreaElement | null;
+                    if (el) { el.focus(); el.setSelectionRange(c.text.length, c.text.length); }
+                  });
+                }}
+                className="text-xs font-medium px-3 py-1 rounded-full border border-hairline-strong bg-white text-ink-600 hover:border-ink-400 transition-colors"
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3">
+            <button
+              onClick={writeCopy}
+              disabled={writing || revising || busy || selectedPhotos.length === 0}
+              className="text-sm font-semibold px-5 py-2.5 rounded-ctl border border-hairline-strong text-ink-700 hover:border-ink-400 disabled:opacity-40 transition-colors"
+            >
+              {writing ? "Reading the photos…" : caption ? "Write it again" : "Write with AI"}
+            </button>
+          </div>
         </div>
 
         {copyError && <p className="mt-3 text-sm text-danger-700">{copyError}</p>}
@@ -4260,6 +4359,27 @@ export default function ReelMaker({
                 {hashtags.length > 0 && (
                   <p className="text-xs text-ink-500 mt-1.5 break-words">{hashtags.join(" ")}</p>
                 )}
+                <div className="mt-3">
+                  <label htmlFor="reel-copy-change" className="label-caps text-ink-500 block mb-1.5">Change it</label>
+                  <div className="flex gap-2">
+                    <input
+                      id="reel-copy-change"
+                      value={changeReq}
+                      onChange={(e) => setChangeReq(e.target.value.slice(0, COPY_DIRECTION_MAX))}
+                      onKeyDown={(e) => { if (e.key === "Enter" && changeReq.trim() && !revising && !writing) { e.preventDefault(); void reviseCopy(); } }}
+                      maxLength={COPY_DIRECTION_MAX}
+                      placeholder="e.g. Shorter. Warmer. Add that she's fully serviced."
+                      className="flex-1 min-w-0 text-sm border border-hairline-strong rounded-ctl px-3 py-2 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+                    />
+                    <button
+                      onClick={() => void reviseCopy()}
+                      disabled={!changeReq.trim() || revising || writing}
+                      className="text-xs font-medium px-3 py-1.5 rounded-ctl border border-hairline-strong bg-white text-ink-600 hover:border-ink-400 disabled:opacity-40 transition-colors shrink-0"
+                    >
+                      {revising ? "Rewriting…" : "Rewrite"}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
