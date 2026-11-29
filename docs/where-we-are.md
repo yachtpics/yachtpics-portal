@@ -1,6 +1,6 @@
 # Where we are — October 6, 2026
 
-## Reel captions take direction: "Tell it what you want" + "Change it" (Nov 29, 2026) — PUSHED · no migration · typecheck clean · `next build` passes · the AI itself NOT yet exercised (first real captions are Charlie's)
+## Reel captions take direction: "Tell it what you want" + "Change it" (Nov 29, 2026) — PUSHED · no migration · typecheck clean · `next build` passes · Charlie tried it Nov 29 3:46 PM: "Seems to be working"
 
 - **Why**: Charlie found the Portal's captions generic next to asking a writer directly ("Is there a way to ask it to write a description like I ask you?"). It had no way to take direction, didn't know the broker, was told reels were silent, and used the small model.
 - **What a broker notices** (reel maker, Write with AI block): a box **Tell it what you want (optional)** with four one-tap starters that fill it (Just listed · Price improvement · Boat show · Credit the broker), then Write with AI. Under the finished caption, **Change it** + Rewrite ("Shorter." "Warmer." "Add that she's fully serviced.") revises the caption as it stands. Changing the caption never clears the made reel or touches the headline tick. Your Reels cards get **Change it** + Change (their existing Rewrite stays the fresh write).
