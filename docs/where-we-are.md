@@ -1,6 +1,6 @@
 # Where we are — October 6, 2026
 
-## "Share from my phone" (Nov 29, 2026) — PUSHED · no migration · typecheck clean · `next build` passes · NOT yet tried on a real phone
+## "Share from my phone" (Nov 29, 2026) — PUSHED · no migration · typecheck clean · `next build` passes · Charlie shared a reel from his phone to Facebook Nov 29: worked
 
 - **What a broker notices**: on a phone, every finished reel or video now has **Share from my phone**. Tap it ("Getting your video ready…"), tap again ("Ready. Tap to share"), and the phone's own share menu opens with the video loaded: Instagram, Facebook, Messages, Save Video. The caption is copied automatically ("Caption copied. Paste it into your post."). This is the answer for personal Facebook profiles and personal Instagram, where no app may post. On a computer the button doesn't appear; Download does the job.
 - **Where**: Your Reels (replaces "Save or share"), the Delivered by YachtPics strip on a listing's Reel page (new), each video on the broker listing page (new, no caption), the reel maker (was "Save to camera roll"; now also copies caption + hashtags). Not on admin pages, client galleries, slideshows or the showroom.
