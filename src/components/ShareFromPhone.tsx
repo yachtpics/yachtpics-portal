@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { canShareFiles, isTouchDevice, saveBlob } from "@/lib/photoSave";
+import { copyTextNow } from "@/lib/copyTextNow";
 
 /**
  * "Share from my phone" — hands a finished video FILE to the phone's own
@@ -27,6 +28,8 @@ import { canShareFiles, isTouchDevice, saveBlob } from "@/lib/photoSave";
 export const SHARE_FROM_PHONE_MAX_BYTES = 150 * 1024 * 1024;
 
 const TOO_LARGE = "This video is too large to share from the browser. Download it instead.";
+const COPIED = "Caption copied. Press and hold in the post, then tap Paste.";
+const NOT_COPIED = "Couldn't copy the caption. Copy it by hand before you post.";
 const FETCH_FAILED = "Couldn't get the video. Check your connection and try again.";
 
 /** An error whose message is already fit to show a broker. */
@@ -145,6 +148,9 @@ export default function ShareFromPhone({ getFile, caption, onShared, variant = "
   async function prepare() {
     setErr("");
     setNote("");
+    // First chance at the caption: this tap has nothing else competing for it.
+    const early = (caption ?? "").trim();
+    if (early) copyTextNow(early);
     setState("working");
     try {
       const f = await getFile();
@@ -167,17 +173,19 @@ export default function ShareFromPhone({ getFile, caption, onShared, variant = "
     if (!file) return;
     const text = (caption ?? "").trim();
     if (text) {
-      // Ordering: the clipboard write is STARTED here but not awaited, and
-      // navigator.share is called straight after in the same tick. Both need
-      // the tap's user activation; awaiting the clipboard first would put a
-      // promise hop between the tap and share(), which iOS Safari can count
-      // as the tap being over and refuse the menu. Started first, the write
-      // still lands while the activation is fresh, and if it fails it only
-      // changes the note below, never the share.
-      navigator.clipboard?.writeText(text).then(
-        () => setNote("Caption copied. Paste it into your post."),
-        () => setNote("Couldn't copy the caption. Copy it by hand before you post."),
-      );
+      // The caption is copied with copyTextNow, which has finished by the
+      // time it returns, so the share menu opening on the next line cannot
+      // take the page's focus away mid-copy (that is what lost the caption
+      // on iOS with navigator.clipboard). Nothing is awaited, so the tap is
+      // still fresh for navigator.share. Only if that refuses do we start the
+      // later-finishing clipboard write as a second chance.
+      if (copyTextNow(text)) {
+        setNote(COPIED);
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => setNote(COPIED), () => setNote(NOT_COPIED));
+      } else {
+        setNote(NOT_COPIED);
+      }
     }
     try {
       await navigator.share({ files: [file] } as ShareData);

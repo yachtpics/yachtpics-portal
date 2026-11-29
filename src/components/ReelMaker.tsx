@@ -1,5 +1,6 @@
 "use client";
 
+import { copyTextNow } from "@/lib/copyTextNow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { BILLING_PATH, PLAN_GATE_LINE, PLAN_GATE_LINK, type AssistantPlanCopy } from "@/lib/planValue";
@@ -3424,11 +3425,17 @@ export default function ReelMaker({
   async function saveToCameraRoll() {
     if (!result || locked) return;
     // The caption goes on the clipboard first, so the broker just pastes it in
-    // Instagram or Facebook. Started, not awaited: an await here could cost
-    // the tap the share sheet needs. A failed copy only skips the note.
+    // Instagram or Facebook. Nothing is awaited: an await here could cost the
+    // tap the share sheet needs. A failed copy only skips the note.
     const shareText = [caption, hashtags.join(" ")].filter(Boolean).join("\n\n");
-    if (shareText && typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(shareText).then(() => setShareCaptionCopied(true), () => {});
+    if (shareText) {
+      // copyTextNow is done before it returns, so the share sheet opening
+      // next can't take focus away mid-copy (navigator.clipboard lost the
+      // caption that way on iOS). The later-finishing write is the fallback.
+      if (copyTextNow(shareText)) setShareCaptionCopied(true);
+      else if (typeof navigator !== "undefined" && navigator.clipboard) {
+        navigator.clipboard.writeText(shareText).then(() => setShareCaptionCopied(true), () => {});
+      }
     }
     const filename = `${safeName(listing.vessel_name)}-${result.format}.mp4`;
     // The share sheet only opens inside the tap that asked for it, and Safari
@@ -4391,7 +4398,7 @@ export default function ReelMaker({
               <p className="text-xs text-ink-500 text-center mt-2">Tap <span className="font-semibold">Share from my phone</span> once more to open the share menu.</p>
             )}
             {canSaveToCameraRoll && shareCaptionCopied && !locked && !allowanceSpent && (
-              <p className="text-xs text-ink-500 text-center mt-2">Caption copied. Paste it into your post.</p>
+              <p className="text-xs text-ink-500 text-center mt-2">Caption copied. Press and hold in the post, then tap Paste.</p>
             )}
             {phoneError && <p className="mt-3 text-sm text-danger-700 text-center">{phoneError}</p>}
             {showcaseNote && (
