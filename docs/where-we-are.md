@@ -33,6 +33,10 @@
 
 Charlie's brief and the build order are in `docs/publish-button-plan.md`. Read it before any YouTube or Meta work. Starts when he is back in Palm Beach; YouTube Google setup first (Mon Nov 30). Help: nothing yet.
 
+## PLANNED after Publish: "Save as my look" (agreed Nov 29, 2026) — NOT STARTED
+
+Brokers save their reel settings as a named look and reuse it in one tap. Scope and what was ruled out (no full reel builder) are in `docs/save-my-look-plan.md`. Needs a migration: ask Charlie first. One open point: whether the office house look is part of the first build.
+
 ## /see marketing videos: three captions corrected; voice-over planned (Nov 28, 2026) — PUSHED · no migration · typecheck clean
 
 - **Why**: Charlie is adding a voice track to the Portal marketing videos and wants voice, captions and the Portal itself to match.
