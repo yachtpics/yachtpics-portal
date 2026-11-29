@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { canShareFiles, isTouchDevice, saveBlob } from "@/lib/photoSave";
+import { useState } from "react";
+import ShareFromPhone, { fetchVideoFile, useCanShareFromPhone } from "@/components/ShareFromPhone";
 
 export type DeliveredReel = {
   id: string; boat: string; angle: string; caption: string; deliveredAt: string | null;
@@ -16,15 +16,13 @@ async function freshLinks(id: string): Promise<{ url: string; downloadUrl: strin
 }
 
 function ReelCard({ reel }: { reel: DeliveredReel }) {
-  const [state, setState] = useState<"" | "working" | "ready">("");
-  const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
   const [caption, setCaption] = useState(reel.caption);
   const [rewriting, setRewriting] = useState(false);
-  // Read after mount so the server's markup and the browser's agree.
-  const [touch, setTouch] = useState(false);
-  useEffect(() => { setTouch(isTouchDevice()); }, []);
+  // Read after mount so the server's markup and the browser's agree. When the
+  // phone can share the file, Share from my phone leads and Download steps back.
+  const touch = useCanShareFromPhone();
 
   /** Desktop (or a phone that can't share files): a plain download. */
   async function download() {
@@ -42,43 +40,10 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
     }
   }
 
-  /**
-   * Phone: fetch the MP4 first, then a second tap opens the share sheet (iOS
-   * only opens it from a fresh tap, and the fetch uses up the first one —
-   * same pattern as the photo Save / share on the listing page).
-   */
-  async function prepareShare() {
-    setErr("");
-    setState("working");
-    try {
-      const l = await freshLinks(reel.id);
-      const res = await fetch(l.url);
-      if (!res.ok) throw new Error(`Couldn’t fetch the reel (${res.status}).`);
-      const blob = await res.blob();
-      const f = new File([blob], l.filename, { type: "video/mp4" });
-      if (!canShareFiles([f])) {
-        saveBlob(blob, l.filename);
-        setState("");
-        return;
-      }
-      setFile(f);
-      setState("ready");
-    } catch (e) {
-      setState("");
-      setErr(e instanceof Error ? e.message : "Couldn’t get the reel.");
-    }
-  }
-
-  async function share() {
-    if (!file) return;
-    try {
-      await navigator.share({ files: [file] } as ShareData);
-      setState("");
-      setFile(null);
-    } catch (e) {
-      const name = (e as { name?: string } | null)?.name;
-      if (name !== "AbortError") { saveBlob(file, file.name); setState(""); setFile(null); }
-    }
+  /** Phone: a fresh link, then the MP4 itself for the share menu. */
+  async function getFile(): Promise<File> {
+    const l = await freshLinks(reel.id);
+    return fetchVideoFile(l.url, l.filename);
   }
 
   async function copy() {
@@ -126,18 +91,9 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
           {reel.brokerName ? ` · ${reel.brokerName}` : ""}
           {reel.deliveredAt ? ` · ${new Date(reel.deliveredAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}` : ""}
         </p>
-        <div className="flex gap-2 flex-wrap mt-3">
-          {touch && state !== "ready" && (
-            <button onClick={() => void prepareShare()} disabled={state === "working"}
-              className="bg-accent-500 hover:bg-accent-400 disabled:opacity-40 text-ink-950 text-sm font-semibold px-4 py-2 rounded-ctl">
-              {state === "working" ? "Getting the reel…" : "Save or share"}
-            </button>
-          )}
-          {touch && state === "ready" && (
-            <button onClick={() => void share()} className="bg-accent-500 hover:bg-accent-400 text-ink-950 text-sm font-semibold px-4 py-2 rounded-ctl">
-              Reel ready &mdash; tap to save or share
-            </button>
-          )}
+        <div className="flex gap-2 flex-wrap items-start mt-3">
+          {/* The current caption, so a rewritten one is what gets copied. */}
+          <ShareFromPhone getFile={getFile} caption={caption} />
           <button onClick={() => void download()}
             className={touch ? "text-sm font-medium px-4 py-2 rounded-ctl border border-hairline-strong text-ink-700" : "bg-accent-500 hover:bg-accent-400 text-ink-950 text-sm font-semibold px-4 py-2 rounded-ctl"}>
             Download

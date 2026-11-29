@@ -25,6 +25,7 @@ import BoatShowCard from "@/components/BoatShowCard";
 import DockCardButton from "@/components/DockCardButton";
 import ReelServiceListingCard from "@/components/ReelServiceListingCard";
 import SortableVideoList from "@/components/SortableVideoList";
+import ShareFromPhone, { fetchVideoFile } from "@/components/ShareFromPhone";
 import CoverSlotNotice from "@/components/CoverSlotNotice";
 import { useCoverSlot } from "@/lib/useCoverSlot";
 // Photo management (grid, upload, replace, delete, order, categories, cover,
@@ -645,6 +646,24 @@ export default function BrokerListingPage() {
     a.href = data.url;
     a.download = filename ?? "video.mp4";
     a.click();
+  }
+
+  /**
+   * Share from my phone: the video as a file for the phone's share menu. The
+   * videos table stores no file size, so the size cap is enforced by
+   * fetchVideoFile from the response's Content-Length (and a running byte
+   * count) before the file can fill the phone's memory. Plain playback link,
+   * not the download one: both are fetchable, this one isn't an attachment.
+   */
+  async function getVideoFile(videoId: string, filename: string | null): Promise<File> {
+    const res = await fetch("/api/videos/signed-urls", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ videoId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.url) throw new Error(data.error ?? `HTTP ${res.status}`);
+    return fetchVideoFile(data.url, filename ?? "video.mp4");
   }
 
   async function sendToClient() {
@@ -1518,6 +1537,11 @@ export default function BrokerListingPage() {
                   >
                     Download
                   </button>
+                  <ShareFromPhone
+                    variant="compact"
+                    className="shrink-0"
+                    getFile={() => getVideoFile(video.id, video.filename)}
+                  />
                   <button
                     onClick={() => setPendingVideoDelete({
                       id: video.id,

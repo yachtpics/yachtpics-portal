@@ -617,6 +617,8 @@ export default function ReelMaker({
   const [claimedIds, setClaimedIds] = useState<Record<string, true>>({});
   /** Set when a share sheet was refused because the claim ate the tap's activation. */
   const [shareAgain, setShareAgain] = useState(false);
+  /** Share from my phone put the caption on the clipboard. */
+  const [shareCaptionCopied, setShareCaptionCopied] = useState(false);
   const usedUp = !!allowance && !allowance.unlimited && allowance.remaining === 0;
   const [added, setAdded] = useState(false);
   const cancelRef = useRef(false);
@@ -1458,6 +1460,7 @@ export default function ReelMaker({
     const watermark = !auto && (locked || usedUp);
     const renderId = newRenderId();
     setShareAgain(false);
+    setShareCaptionCopied(false);
 
     // Whose film is this? The broker's, or — admin only — YachtPics' own ad.
     const yp = ypBrand && isAdmin;
@@ -3409,7 +3412,8 @@ export default function ReelMaker({
   }
 
   /**
-   * Save it to the camera roll.
+   * Share from my phone (it was "Save to camera roll"): the share sheet,
+   * which offers Instagram, Facebook, Messages and Save Video.
    *
    * A web page cannot write to the photo library, but the share sheet can:
    * on iOS, navigator.share with a video file offers "Save Video", which is
@@ -3419,6 +3423,13 @@ export default function ReelMaker({
    */
   async function saveToCameraRoll() {
     if (!result || locked) return;
+    // The caption goes on the clipboard first, so the broker just pastes it in
+    // Instagram or Facebook. Started, not awaited: an await here could cost
+    // the tap the share sheet needs. A failed copy only skips the note.
+    const shareText = [caption, hashtags.join(" ")].filter(Boolean).join("\n\n");
+    if (shareText && typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(shareText).then(() => setShareCaptionCopied(true), () => {});
+    }
     const filename = `${safeName(listing.vessel_name)}-${result.format}.mp4`;
     // The share sheet only opens inside the tap that asked for it, and Safari
     // counts an awaited network call as the tap being over. So when the claim
@@ -4348,11 +4359,12 @@ export default function ReelMaker({
                     </div>
                   )}
                   {/* Already on the phone that made it: the share sheet is the
-                      only door to the camera roll, and only iOS opens it. */}
+                      only door to the camera roll and the phone's apps. */}
                   {canSaveToCameraRoll && (
                     <button onClick={saveToCameraRoll}
+                      title="Opens your phone's share menu: Instagram, Facebook, Messages, or Save Video to your camera roll"
                       className="bg-accent-500 hover:bg-accent-400 text-ink-950 text-sm font-semibold px-6 py-2.5 rounded-ctl transition-colors">
-                      📲 Save to camera roll
+                      📲 Share from my phone
                     </button>
                   )}
                   {/* The pickup link is signed against the listing, so it only
@@ -4376,7 +4388,10 @@ export default function ReelMaker({
               <p className="text-xs text-ink-400 text-center mt-2">Included with this listing: {allowance!.remaining} of 2 left.</p>
             )}
             {shareAgain && !allowanceSpent && (
-              <p className="text-xs text-ink-500 text-center mt-2">Tap <span className="font-semibold">Save to camera roll</span> once more to open the share sheet.</p>
+              <p className="text-xs text-ink-500 text-center mt-2">Tap <span className="font-semibold">Share from my phone</span> once more to open the share menu.</p>
+            )}
+            {canSaveToCameraRoll && shareCaptionCopied && !locked && !allowanceSpent && (
+              <p className="text-xs text-ink-500 text-center mt-2">Caption copied. Paste it into your post.</p>
             )}
             {phoneError && <p className="mt-3 text-sm text-danger-700 text-center">{phoneError}</p>}
             {showcaseNote && (

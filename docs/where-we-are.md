@@ -1,5 +1,17 @@
 # Where we are — October 6, 2026
 
+## "Share from my phone" (Nov 29, 2026) — PUSHED · no migration · typecheck clean · `next build` passes · NOT yet tried on a real phone
+
+- **What a broker notices**: on a phone, every finished reel or video now has **Share from my phone**. Tap it ("Getting your video ready…"), tap again ("Ready. Tap to share"), and the phone's own share menu opens with the video loaded: Instagram, Facebook, Messages, Save Video. The caption is copied automatically ("Caption copied. Paste it into your post."). This is the answer for personal Facebook profiles and personal Instagram, where no app may post. On a computer the button doesn't appear; Download does the job.
+- **Where**: Your Reels (replaces "Save or share"), the Delivered by YachtPics strip on a listing's Reel page (new), each video on the broker listing page (new, no caption), the reel maker (was "Save to camera roll"; now also copies caption + hashtags). Not on admin pages, client galleries, slideshows or the showroom.
+- **Why two taps**: a phone only opens its share menu straight after a tap, and fetching the file uses the first one.
+- **Size cap**: 150 MB (`SHARE_FROM_PHONE_MAX_BYTES`). The `videos` table has no size column, so the cap is checked on the response's Content-Length and a running byte count; over it: "This video is too large to share from the browser. Download it instead."
+- **Files**: new `src/components/ShareFromPhone.tsx` (component, `fetchVideoFile`, `useCanShareFromPhone`); `src/app/dashboard/reels/ReelList.tsx`, `reels/page.tsx`, `src/components/DeliveredReelStrip.tsx`, `src/app/dashboard/listings/[id]/page.tsx`, `src/components/ReelMaker.tsx` (label, caption copy, note only; claim/allowance logic untouched), `src/lib/reelServiceEmail.ts` (delivery email wording). Read only: no new routes, nothing for demoGuard.
+- **Help**: updated (Videos, Billing reel-count line, Reel section, "Where can the Portal post your reels?", Your Reels, one quick-reference row). **PDF rebuild still owed** on Charlie's computer.
+- **To check (Charlie, on his phone)**: portal.yachtpics.com → Your Reels → Share from my phone → wait → Ready. Tap to share → pick Instagram or Facebook → paste: the caption should be there. Then a listing → Videos → same button on a short video.
+- **Unverified until a phone tries it**: the caption really lands on the clipboard (the copy is started, not awaited, so the share menu keeps the tap); MOV files in the share menu; memory near 150 MB; the R2 bucket's cross-origin rule on the live bucket (Your Reels already relies on it).
+- **Noticed, not changed**: user-facing "colours" (Help, reel maker "Your colours", Website look picker) is British spelling; Your Reels intro and the delivery email say reels are "silent on purpose" while Help says they come with YachtPics music.
+
 ## NEXT UP: one Publish button for YouTube, Facebook Page and Instagram (brief Nov 29, 2026) — NOT STARTED
 
 Charlie's brief and the build order are in `docs/publish-button-plan.md`. Read it before any YouTube or Meta work. Starts when he is back in Palm Beach; YouTube Google setup first (Mon Nov 30). Help: nothing yet.

@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  *
  * A broker sees their own delivered reels; an assistant sees those of every
  * broker they're linked to; an admin sees the latest across everyone. Newest
- * first, each with an inline preview, Download / Save or share, and the
+ * first, each with an inline preview, Download / Share from my phone, and the
  * caption to copy. Playback links are signed here (6 hours); Download and
  * Share ask /api/reel-service/jobs/[id]/url for fresh ones.
  */
@@ -105,7 +105,7 @@ export default async function YourReelsPage() {
       <h1 className="text-display text-ink-900">Your reels</h1>
       <p className="text-ink-500 mt-1 text-sm max-w-2xl">
         Social reels made for you by YachtPics for the boats enrolled in the Reel Service. Each is silent on purpose &mdash; add a trending track when you post.
-        On a phone, <strong>Save or share</strong> sends it straight to Instagram or your camera roll.
+        On a phone, <strong>Share from my phone</strong> opens your phone&rsquo;s share menu for Instagram, Facebook or Save Video, and copies the caption for you.
       </p>
       {enrolledBoats.length > 0 && (
         <p className="text-ink-600 mt-3 text-sm max-w-2xl">

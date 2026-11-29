@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ShareFromPhone, { fetchVideoFile } from "@/components/ShareFromPhone";
 
 /**
  * "Delivered by YachtPics" — on a listing's Reel page, the Reel Service reels
- * delivered for THIS listing (Oct 24), newest first, each with Play and
- * Download. Links are fetched fresh from /api/reel-service/jobs/[id]/url
+ * delivered for THIS listing (Oct 24), newest first, each with Play,
+ * Download and (on a phone) Share from my phone, which copies the caption. Links are fetched fresh from /api/reel-service/jobs/[id]/url
  * (the same route Your Reels uses). Renders nothing when there are none.
  */
 
 type Delivered = { id: string; angle: string; caption: string; deliveredAt: string | null };
 
-async function links(id: string): Promise<{ url: string; downloadUrl: string }> {
+async function links(id: string): Promise<{ url: string; downloadUrl: string; filename: string }> {
   const res = await fetch(`/api/reel-service/jobs/${id}/url`, { cache: "no-store" });
   const d = await res.json().catch(() => ({}));
   if (!res.ok || !d.url) throw new Error(d?.error ?? "Couldn’t get a link to this reel.");
@@ -36,6 +37,10 @@ function Item({ reel }: { reel: Delivered }) {
       document.body.appendChild(a); a.click(); a.remove();
     } catch (e) { setErr(e instanceof Error ? e.message : "Download failed."); }
   }
+  async function getFile(): Promise<File> {
+    const l = await links(reel.id);
+    return fetchVideoFile(l.url, l.filename || "reel.mp4");
+  }
 
   return (
     <div className="w-40 shrink-0">
@@ -52,7 +57,10 @@ function Item({ reel }: { reel: Delivered }) {
       {reel.deliveredAt && (
         <p className="text-[11px] text-ink-500">{new Date(reel.deliveredAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}</p>
       )}
-      <button type="button" onClick={download} className="mt-1 text-xs font-semibold text-accent-700 hover:underline">Download</button>
+      <div className="mt-1 flex flex-col items-start gap-1">
+        <button type="button" onClick={download} className="text-xs font-semibold text-accent-700 hover:underline">Download</button>
+        <ShareFromPhone variant="compact" getFile={getFile} caption={reel.caption} />
+      </div>
       {err && <p className="text-[11px] text-danger-700 mt-1">{err}</p>}
     </div>
   );

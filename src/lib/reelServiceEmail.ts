@@ -82,7 +82,7 @@ export function reelServiceEmailHtml(opts: { firstName: string; jobs: JobForEmai
       <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#111827;">${n === 1 ? "Your reel is ready" : "Your reels are ready"}${firstName ? `, ${esc(firstName)}` : ""}</h1>
       <p style="margin:0 0 20px;font-size:15px;color:#374151;line-height:1.6;">${intro} Each one is silent on purpose: add a trending track when you post.</p>
       ${items}
-      <p style="margin:20px 0 0;font-size:14px;color:#6b7280;line-height:1.6;">On your phone, open the link and tap <strong>Save or share</strong> to put the reel straight into Instagram or your camera roll.</p>
+      <p style="margin:20px 0 0;font-size:14px;color:#6b7280;line-height:1.6;">On your phone, open the link and tap <strong>Share from my phone</strong> to open your phone&rsquo;s share menu for Instagram, Facebook or Save Video. The caption is copied for you.</p>
     </div>
     <div style="padding:20px 40px;border-top:1px solid #f3f4f6;">
       <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;">YachtPics &middot; Reel Service<br>Questions? Just reply to this email.</p>
