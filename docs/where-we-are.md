@@ -1,5 +1,9 @@
 # Where we are — October 6, 2026
 
+## NEXT UP: one Publish button for YouTube, Facebook Page and Instagram (brief Nov 29, 2026) — NOT STARTED
+
+Charlie's brief and the build order are in `docs/publish-button-plan.md`. Read it before any YouTube or Meta work. Starts when he is back in Palm Beach; YouTube Google setup first (Mon Nov 30). Help: nothing yet.
+
 ## /see marketing videos: three captions corrected; voice-over planned (Nov 28, 2026) — PUSHED · no migration · typecheck clean
 
 - **Why**: Charlie is adding a voice track to the Portal marketing videos and wants voice, captions and the Portal itself to match.
