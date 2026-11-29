@@ -25,9 +25,28 @@ that alone is half her battle.
 - Posting to brokers' accounts needs Meta App Review and business verification: privacy policy
   page, data-deletion page, a screen recording of the flow. Expect weeks. Start early.
 - Tokens stored encrypted; an expired token shows a clear "reconnect" message brokers can't miss.
+- **Confirm all of the above against Meta's current docs before building.**
+
+## Personal pages (no auto-posting possible) — added Nov 29
+- Meta doesn't let apps post to personal Facebook profiles. **Do NOT build anything that logs
+  in as the broker or automates their browser**: it breaks Meta's rules and can get their
+  account shut down.
+- Instead, a **"Share from my phone"** button next to Publish. On a phone it hands the finished
+  video file to the phone's own share menu (Web Share API with files); the broker picks Facebook
+  or Instagram, the app opens with the video loaded, and they post it themselves. Pre-copy the
+  caption to the clipboard so they just paste. Fall back to a Download button on desktop or
+  where sharing files isn't supported.
+- In the Instagram connect step, tell brokers with a personal Instagram that switching to a free
+  professional (creator or business) account takes a minute in Instagram settings, and then the
+  Portal can post for them automatically. Short, plain how-to, no pressure.
+- Build notes (Fable, Nov 29): the phone only opens its share menu straight after a tap, and the
+  video has to be on the phone first. So the button is two beats: tap once, "Getting your video
+  ready…" while it downloads, then it turns into "Share" for the tap that opens the menu. Check
+  `navigator.canShare({ files })` before offering it. Needs no Meta or Google approval, so it
+  can ship first, on its own. Broker-visible: Help page + PDF in the same change.
 
 ## Order
-1. Panel + YouTube live.
+1. Panel + YouTube live, plus the Share from my phone button (it needs no Meta approval).
 2. Meta app set up and tested on Charlie's own Page and @yachtpicscc in development mode.
 3. Submit App Review.
 4. Open to brokers once approved. **No marketing claims about Facebook/Instagram posting until then.**
