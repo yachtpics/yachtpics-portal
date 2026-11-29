@@ -174,8 +174,8 @@ export async function saveBookendImage(svc: SupabaseClient, target: BookendTarge
 }
 
 /**
- * Switch on or off, and/or set the colour. Turning on needs at least one image
- * and a valid colour (the one sent, or the one already saved).
+ * Switch on or off, and/or set the color. Turning on needs at least one image
+ * and a valid color (the one sent, or the one already saved).
  */
 export async function saveBookendSettings(
   svc: SupabaseClient,
@@ -191,7 +191,7 @@ export async function saveBookendSettings(
       ground = null;
     } else {
       const g = normalizeHex(body.ground);
-      if (!g) return { ok: false, error: "Enter the colour as a hex code, like #040847.", status: 400 };
+      if (!g) return { ok: false, error: "Enter the color as a hex code, like #040847.", status: 400 };
       ground = g;
     }
     fields.bookend_ground = ground;
@@ -201,10 +201,10 @@ export async function saveBookendSettings(
     if (on && !current.openUrl && !current.closeUrl) {
       return { ok: false, error: "Upload an opening or closing logo first.", status: 400 };
     }
-    if (on && !ground) return { ok: false, error: "Pick a background colour first.", status: 400 };
+    if (on && !ground) return { ok: false, error: "Pick a background color first.", status: 400 };
     fields.bookend_on = on;
   }
-  // Clearing the colour while on switches it off (a frame needs a colour).
+  // Clearing the color while on switches it off (a frame needs a color).
   if (ground === null && (fields.bookend_on ?? current.on) === true) fields.bookend_on = false;
   if (Object.keys(fields).length === 0) return { ok: true, settings: current };
   const w = await writeRow(svc, target, fields);

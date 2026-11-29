@@ -9,7 +9,7 @@ import { LOGO_ANALYSIS_MAX, LOGO_PLATE_COLOR, analyseLogoContrast, isDarkBackgro
 
 type LogoSource = CanvasImageSource & { width: number; height: number };
 
-// Per logo object, per background colour — drawn every frame, analysed once.
+// Per logo object, per background color — drawn every frame, analysed once.
 const cache = new WeakMap<object, Map<string, LogoContrast>>();
 
 function smallCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas | null {

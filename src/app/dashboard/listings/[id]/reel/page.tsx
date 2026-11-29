@@ -14,7 +14,7 @@ import DeliveredReelStrip from "@/components/DeliveredReelStrip";
  * The loader. Everything that makes the film — the looks, the lengths, the
  * framing, the end card, the encoder — lives in <ReelMaker>, which the admin
  * Reel Studio uses too. This page's only job is to assemble the listing's half
- * of it: the boat, the broker's card and colours, and the photographs in
+ * of it: the boat, the broker's card and colors, and the photographs in
  * walk-through order. (The included-reel allowance is ReelMaker's and the
  * server's business — see /api/reels/claim.)
  */
@@ -37,7 +37,7 @@ export default function ListingReelPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // Admin's Credit chip: swap the card and colours to the picked broker
+  // Admin's Credit chip: swap the card and colors to the picked broker
   // (owner or a co-broker), keeping everything else on the page as it is.
   async function changeCredit(brokerId: string) {
     const c = await fetchReelCredit(id, brokerId);

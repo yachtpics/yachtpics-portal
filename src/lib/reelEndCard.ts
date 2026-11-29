@@ -126,8 +126,8 @@ export function drawReelEndCard(ctx: CanvasRenderingContext2D, o: ReelEndCardOpt
     ctx.textAlign = "center";
     ctx.fillText(text, cx, y + nameSize * 0.8); ctx.textAlign = "left";
   } });
-  const capsLine = (text: string, colour: string, size = capSize - 3 * sc, gap = 22 * sc) => ({ h: size + gap, draw: (y: number) => {
-    ctx.fillStyle = colour; ctx.font = `600 ${size}px ${sans}`;
+  const capsLine = (text: string, color: string, size = capSize - 3 * sc, gap = 22 * sc) => ({ h: size + gap, draw: (y: number) => {
+    ctx.fillStyle = color; ctx.font = `600 ${size}px ${sans}`;
     fillTrackedCentered(ctx, text.toUpperCase(), cx, y + size, 7 * sc);
   } });
   const contactLine = (text: string) => ({ h: capSize + 48 * sc, draw: (y: number) => {

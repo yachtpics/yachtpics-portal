@@ -154,7 +154,7 @@ export type Unit =
   | { kind: "end"; hold: number }
   /**
    * Logo bookends (Nov 25, src/lib/logoBookends.ts): the broker's or office's
-   * logo centred on its own colour, before the first unit and after the end
+   * logo centred on its own color, before the first unit and after the end
    * card. Added by addBookends, outside every look's own plan.
    */
   | { kind: "bookend"; side: "open" | "close"; hold: number };

@@ -103,7 +103,7 @@ function BrandCard({ brand }: { brand: BillingBrand }) {
           <Field label="Name" value={f.display_name} onChange={set("display_name")} />
           <Field label="Legal name" value={f.legal_name} onChange={set("legal_name")} />
           <Field label="Invoice prefix" value={f.invoice_prefix} onChange={set("invoice_prefix")} placeholder="YP" />
-          <Field label="Accent colour" value={f.accent_color} onChange={set("accent_color")} placeholder="#c39e4e" />
+          <Field label="Accent color" value={f.accent_color} onChange={set("accent_color")} placeholder="#c39e4e" />
           <Field label="Logo link" value={f.logo_url} onChange={set("logo_url")} placeholder="https://… or /brand/…" wide />
           <Field label="Address" value={f.address} onChange={set("address")} wide />
           <Field label="Phone" value={f.phone} onChange={set("phone")} />

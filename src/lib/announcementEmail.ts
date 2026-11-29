@@ -194,7 +194,7 @@ export const ANNOUNCEMENT_FLIBS26_SEND_AFTER = "2026-10-19T00:00:00Z";
 export const ANNOUNCEMENT_FLIBS26_SEND_BEFORE = "2026-10-27T13:00:00Z";
 const FLIBS26_BUTTON_URL = "https://portal.yachtpics.com/dashboard/listings?show=flibs26";
 
-/** The dark call-to-action button, in the email header's colour. */
+/** The dark call-to-action button, in the email header's color. */
 const button = (href: string, label: string) => `<div style="margin:4px 0 28px;">
         <a href="${href}" style="display:inline-block;background:#050b14;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:8px;">${label}</a>
       </div>`;

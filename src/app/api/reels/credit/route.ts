@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/reels/credit?listingId=…[&brokerId=…]
  * The broker a listing reel credits for the signed-in user, with their card
- * and colours (src/lib/reelCredit.ts). brokerId is honoured for admins only,
+ * and colors (src/lib/reelCredit.ts). brokerId is honoured for admins only,
  * and only when it's the owner or a co-broker of the listing.
  */
 export async function GET(req: Request) {

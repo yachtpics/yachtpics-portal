@@ -14,7 +14,7 @@
 // Everyday ("evergreen") variant (Nov 1): no show. Leave showName/showShort/
 // showDates out and the card is not tied to a date — the QR caption moves
 // from under the code into the footer, right-aligned beneath the code in the
-// accent colour ("SCAN FOR EVERY PHOTO AND THE VIDEO"), the code sits centred
+// accent color ("SCAN FOR EVERY PHOTO AND THE VIDEO"), the code sits centred
 // in the ivory panel, and the Portal mark takes the footer's left. The dark
 // band's third line is the boat's location (the route falls back to her
 // brokerage when the listing has none), so the band is never short a line.

@@ -187,7 +187,7 @@ export default function BrokerContactEditor({ brokerId, firstName, lastName, ema
         This name is what shows on the broker&rsquo;s Reel end card and their branded pages. It is
         stored separately from the brokerage they&rsquo;re linked to on the Brokerages page — moving
         them there sets this too, but if a broker has changed firms you can correct it here.
-        Logo and brand colours stay with the broker, on their own profile and reel page.
+        Logo and brand colors stay with the broker, on their own profile and reel page.
       </p>
       {error && <p className="text-xs text-danger-600 mb-2">{error}</p>}
       <div className="flex gap-2">

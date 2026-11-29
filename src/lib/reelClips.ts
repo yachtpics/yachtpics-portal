@@ -447,7 +447,7 @@ function signature(c: HTMLCanvasElement | OffscreenCanvas): Sig | null {
 
 /**
  * How different two frames are, 0–1: half the histogram distance (global
- * tone/colour of the shot) and half the grid distance (where things are —
+ * tone/color of the shot) and half the grid distance (where things are —
  * catches a cut between two similarly lit rooms), the grid scaled up because
  * its raw differences are small.
  */

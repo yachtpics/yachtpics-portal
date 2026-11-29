@@ -4,7 +4,7 @@
  * Owner rule: wherever a broker's logo is drawn on a DARK background and it
  * would not read there (dark lettering — e.g. black text beside a silver
  * mark), it sits on a soft light plate. Logos that already read on dark are
- * drawn exactly as uploaded. A broker's logo is never recoloured, inverted or
+ * drawn exactly as uploaded. A broker's logo is never recolored, inverted or
  * tinted (the logo-stack reel's light-plate silhouette is the one exception).
  *
  * Pure: works on raw RGBA bytes, so the same test runs in the browser (canvas
@@ -17,7 +17,7 @@
  * the silver mark is all above 5:1. See scripts/logo_contrast_check.ts.
  */
 
-/** Plate colour — a warm off-white, like a printed label. */
+/** Plate color — a warm off-white, like a printed label. */
 export const LOGO_PLATE_COLOR = "#f6f4ef";
 /** Padding on every side, as a share of the LOGO's height. */
 export const LOGO_PLATE_PAD = 0.18;
@@ -52,7 +52,7 @@ function channel(v: number): number {
   return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 }
 
-/** WCAG relative luminance of an sRGB colour. */
+/** WCAG relative luminance of an sRGB color. */
 export function relLuminance(r: number, g: number, b: number): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
@@ -65,7 +65,7 @@ export function hexToRgb(hex: string): [number, number, number] | null {
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }
 
-/** True when a background colour is dark enough that a logo could vanish on it. */
+/** True when a background color is dark enough that a logo could vanish on it. */
 export function isDarkBackground(bgHex: string): boolean {
   const rgb = hexToRgb(bgHex);
   if (!rgb) return false;
@@ -73,7 +73,7 @@ export function isDarkBackground(bgHex: string): boolean {
 }
 
 /**
- * Box-filter the logo down to ≤ `max` px on the long side. Colour is averaged
+ * Box-filter the logo down to ≤ `max` px on the long side. Color is averaged
  * weighted by alpha (so transparent pixels don't drag it toward black).
  */
 export function downsampleRgba(

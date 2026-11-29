@@ -11,7 +11,7 @@
  * (a small depth model, Depth Anything V2 Small, run in the broker's own
  * browser — see public/depth/v1/README.md), and then a WebGL shader moves a
  * virtual camera through the photograph. For every pixel on screen the shader
- * marches a ray into the depth map and takes the colour of the photograph
+ * marches a ray into the depth map and takes the color of the photograph
  * where the ray lands, so nearer things correctly pass in front of farther
  * ones. Every pixel on screen is sampled from the original photograph;
  * nothing is generated or filled in — the overscan below keeps every ray

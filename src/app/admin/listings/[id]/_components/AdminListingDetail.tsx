@@ -163,7 +163,7 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
   // Who gets the "ready" email. "assistant" keeps the broker's inbox quiet when
   // only their assistant needs to know the files have landed.
   const [notifyTo, setNotifyTo] = useState<"both" | "broker" | "assistant">("both");
-  // The banner under the header. `kind` picks the colour: a failure must never
+  // The banner under the header. `kind` picks the color: a failure must never
   // show up in the green success style.
   const [message, setMessageText] = useState("");
   const [messageKind, setMessageKind] = useState<"success" | "error" | "info">("success");

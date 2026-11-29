@@ -29,7 +29,7 @@ export type LogoStackOptions = {
   /**
    * Keep clear of Instagram/Facebook overlays: the bands occupy only
    * SAFE_TOP–SAFE_BOTTOM of the frame (the username/audio row above, the
-   * caption and right-hand buttons below), with the band colour filling the
+   * caption and right-hand buttons below), with the band color filling the
    * frame around them so it reads as one framed composition.
    */
   safeZone: boolean;
@@ -62,7 +62,7 @@ type MakeCanvas = (w: number, h: number) => HTMLCanvasElement;
  * block the bands occupy — the whole frame, or with `safe` the
  * SOCIAL_SAFE_TOP–SOCIAL_SAFE_BOTTOM block — and the photo bands split
  * what it leaves. `block` is that block; outside it the renderer fills the
- * band colour.
+ * band color.
  */
 export function logoStackBands(W: number, H: number, middle: LogoStackOptions["middle"], safe = false): { top: Rect; mid: Rect; bottom: Rect; block: Rect } {
   const y0 = safe ? Math.round(H * SOCIAL_SAFE_TOP) : 0;
@@ -78,7 +78,7 @@ export function logoStackBands(W: number, H: number, middle: LogoStackOptions["m
   };
 }
 
-/** The plate colour for an option; `accent` is the look's accent after the broker's colours. */
+/** The plate color for an option; `accent` is the look's accent after the broker's colors. */
 export function logoStackPlate(background: LogoStackOptions["background"], accent: string): string {
   if (background === "white") return "#ffffff";
   if (background === "accent") return accent;
@@ -92,11 +92,11 @@ export function plateIsLight(plate: string): boolean {
 /**
  * The logo ready for its plate. Most marks are drawn exactly as uploaded.
  * Only a transparent mark that would nearly vanish on the plate — a white
- * wordmark on the white plate, a navy one on navy — is recoloured to a flat
+ * wordmark on the white plate, a navy one on navy — is recolored to a flat
  * silhouette in the plate's ink. A logo on its own opaque background (a JPEG
- * box) is never touched: recolouring it would draw a solid rectangle.
+ * box) is never touched: recoloring it would draw a solid rectangle.
  *
- * Nov 12: on a DARK plate a logo is never recoloured any more — one that
+ * Nov 12: on a DARK plate a logo is never recolored any more — one that
  * doesn't read there (dark lettering) is drawn on the light logo plate inside
  * the band instead (drawLogoStackMiddle, src/lib/logoContrast.ts). The
  * silhouette is kept only for light plates (a white wordmark on white).

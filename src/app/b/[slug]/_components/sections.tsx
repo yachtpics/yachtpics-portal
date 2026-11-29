@@ -9,7 +9,7 @@ import { prettyPhone, type SiteSectionsShown } from "./SiteShell";
 
 /**
  * The home page's sections, shared by the three layouts (Oct 26). Same
- * content everywhere; `layout` changes composition only. Colours are the
+ * content everywhere; `layout` changes composition only. Colors are the
  * site's CSS variables (src/lib/siteStyle.ts); over photographs text is white.
  */
 

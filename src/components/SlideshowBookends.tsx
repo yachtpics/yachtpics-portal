@@ -7,7 +7,7 @@ import { BOOKEND_WIDE_ASPECT, SLIDESHOW_OPEN_CAP_MS, SLIDESHOW_OPEN_MS } from "@
  * Logo bookends on the buyer slideshow (Nov 25, 2026 — src/lib/logoBookends.ts).
  *
  * <BookendOpener>: the first thing a buyer sees — the broker's (or office's)
- * opening logo centred on its colour, over the whole screen, while the first
+ * opening logo centred on its color, over the whole screen, while the first
  * photograph loads underneath exactly as it always has. It leaves 2 s after
  * the logo has loaded, at the latest 2.6 s after it appeared, at once if the
  * logo can't be loaded, or the moment the buyer taps, clicks, swipes or
@@ -111,7 +111,7 @@ export function BookendOpener({ ground, src, onDone }: { ground: string; src: st
   );
 }
 
-/** The closing frame: the closing logo centred on its colour, filling its box. */
+/** The closing frame: the closing logo centred on its color, filling its box. */
 export function BookendFrame({ ground, src }: { ground: string; src: string }) {
   const [wide, setWide] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false);

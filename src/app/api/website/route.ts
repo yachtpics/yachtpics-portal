@@ -200,7 +200,7 @@ export async function GET(req: NextRequest) {
       license: d.license_number ?? "",
       brandAccent: d.brand_accent ?? null,
     },
-    // Layouts & colours switched on (migration 20261026d)?
+    // Layouts & colors switched on (migration 20261026d)?
     lookReady: ready ? !(await svc.from("broker_sites").select("layout").limit(1)).error : false,
     // Section order switched on (migration 20261026e)?
     orderReady: ready ? !(await svc.from("broker_sites").select("section_order").limit(1)).error : false,
@@ -270,7 +270,7 @@ export async function PUT(req: NextRequest) {
     if (body.accent === null || body.accent === "") style.accent = null;
     else {
       const hex = cleanHex(body.accent);
-      if (!hex) return NextResponse.json({ error: "That colour isn't a valid hex (e.g. #1f4e79).", field: "accent" }, { status: 400 });
+      if (!hex) return NextResponse.json({ error: "That color isn't a valid hex (e.g. #1f4e79).", field: "accent" }, { status: 400 });
       style.accent = hex;
     }
   }
@@ -291,7 +291,7 @@ export async function PUT(req: NextRequest) {
   if (error && Object.keys(style).length > 0 && isMissingSchema(error)) {
     // 20261026d not applied yet: save everything else.
     ({ error } = await svc.from("broker_sites").update(update).eq("broker_id", brokerId));
-    lookWarning = "Saved — but layouts and colours aren't switched on yet, so the look didn't change.";
+    lookWarning = "Saved — but layouts and colors aren't switched on yet, so the look didn't change.";
   }
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const { row: data } = await readSiteRow("broker_id", brokerId);

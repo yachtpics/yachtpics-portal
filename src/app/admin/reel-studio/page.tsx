@@ -485,7 +485,7 @@ export default function ReelStudioPage() {
             ))}
           </select>
           <p className="text-xs text-ink-400 mt-2">
-            Ours by default. Pick a broker and the end card carries their name, brokerage, numbers, logo and colours instead — the same card their own reels sign off with.
+            Ours by default. Pick a broker and the end card carries their name, brokerage, numbers, logo and colors instead — the same card their own reels sign off with.
           </p>
         </div>
       </div>

@@ -20,7 +20,7 @@ export type TransitionType =
   | "push"      // incoming shoves the outgoing off, no blur
   | "wipe"      // hard-edged reveal with a thin light seam
   | "zoom"      // outgoing blows up and fades, incoming settles in from large
-  | "dip"       // dip through the ground colour
+  | "dip"       // dip through the ground color
   | "softwipe"; // feathered wipe, both frames visible across a soft edge (Underway)
 
 export type Dir = "left" | "right" | "up" | "down" | "diag";

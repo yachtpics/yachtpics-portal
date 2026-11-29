@@ -23,7 +23,7 @@ const cases: { name: string; data: Uint8ClampedArray; w: number; h: number; bg: 
   { name: "all-white logo", data: img(W, H, (x, y) => inMark(x, y) || inText(x, y) ? [255, 255, 255, 255] : T), w: W, h: H, bg: "#050b14", want: false },
   { name: "silver-only mark on navy", data: img(W, H, (x, y) => inMark(x, y) ? silver(y) : T), w: W, h: H, bg: "#0b1d36", want: false },
   { name: "mid-grey mark on navy", data: img(W, H, (x, y) => inMark(x, y) ? [128, 128, 128, 255] : T), w: W, h: H, bg: "#0b1d36", want: false },
-  { name: "colour mark + dark navy text", data: img(W, H, (x, y) => inMark(x, y) ? [200, 40, 40, 255] : inText(x, y) ? [12, 30, 70, 255] : T), w: W, h: H, bg: "#050b14", want: true },
+  { name: "color mark + dark navy text", data: img(W, H, (x, y) => inMark(x, y) ? [200, 40, 40, 255] : inText(x, y) ? [12, 30, 70, 255] : T), w: W, h: H, bg: "#050b14", want: true },
   { name: "opaque white box + black text", data: img(W, H, (x, y) => inText(x, y) ? [0, 0, 0, 255] : [255, 255, 255, 255]), w: W, h: H, bg: "#050b14", want: false },
   { name: "black text + silver on LIGHT bg (Gallery)", data: img(W, H, (x, y) => inMark(x, y) ? silver(y) : inText(x, y) ? [10, 10, 10, 255] : T), w: W, h: H, bg: "#f4f2ed", want: false },
   { name: "white logo + small dark detail (~4%)", data: img(W, H, (x, y) => inMark(x, y) ? (y > 172 ? [20, 20, 20, 255] : [255, 255, 255, 255]) : T), w: W, h: H, bg: "#050b14", want: false },

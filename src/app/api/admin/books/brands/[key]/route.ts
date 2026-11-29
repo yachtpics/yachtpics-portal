@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { key: strin
   }
   if ("accent_color" in body) {
     const v = cleanText(body.accent_color, 7);
-    if (v && !/^#[0-9a-fA-F]{6}$/.test(v)) return NextResponse.json({ error: "Accent colour must look like #c39e4e." }, { status: 400 });
+    if (v && !/^#[0-9a-fA-F]{6}$/.test(v)) return NextResponse.json({ error: "Accent color must look like #c39e4e." }, { status: 400 });
     patch.accent_color = v;
   }
   if (typeof patch.logo_url === "string" && !/^(https:\/\/|\/)/.test(patch.logo_url)) {

@@ -71,7 +71,7 @@ export default function BrokerListingPage() {
   const [slideshowWorking, setSlideshowWorking] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
-  // Colour of the banner above. Most messages are confirmations (green);
+  // Color of the banner above. Most messages are confirmations (green);
   // flash(..., "error") shows a failure in red.
   const [messageTone, setMessageTone] = useState<"success" | "error" | "info">("success");
   // A button after the banner text (Nov 11: "Download as a zip instead"),

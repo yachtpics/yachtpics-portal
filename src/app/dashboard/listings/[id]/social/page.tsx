@@ -33,7 +33,7 @@ const DIMS: Record<Format, { w: number; h: number }> = {
   square: { w: 1080, h: 1080 },
   story: { w: 1080, h: 1920 },
 };
-// Canvas palette — monochrome by design. The boat supplies the only colour on
+// Canvas palette — monochrome by design. The boat supplies the only color on
 // the card; charcoal and bone carry everything else. (A 2D context can't read
 // Tailwind classes, so these mirror the tokens literally.)
 const INK = "#050b14";       // ink-950 — the letterbox ground behind the photo
@@ -153,7 +153,7 @@ export default function SocialGraphicPage() {
   const [badge, setBadge] = useState(NO_BADGE);
   const [caption, setCaption] = useState("");
   const [copied, setCopied] = useState(false);
-  // Admins only: sign the card as YachtPics itself — our mark, our colours, our
+  // Admins only: sign the card as YachtPics itself — our mark, our colors, our
   // number — so any boat we've photographed becomes our own advertising. The
   // same switch the Reel page carries, and brokers never see it.
   const [isAdmin, setIsAdmin] = useState(false);

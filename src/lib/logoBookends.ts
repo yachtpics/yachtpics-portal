@@ -2,8 +2,8 @@
  * "Open and close with our logo" — logo bookends (Nov 25, 2026). Browser-safe.
  *
  * An office (brokerage) or a solo broker sets an OPENING logo image, a CLOSING
- * logo image and a BACKGROUND colour. A bookend frame is the logo centred on
- * the solid colour, nothing else. With it on, every reel made for that broker
+ * logo image and a BACKGROUND color. A bookend frame is the logo centred on
+ * the solid color, nothing else. With it on, every reel made for that broker
  * starts on the opening frame and ends on the closing frame (outside the
  * photos — caps, holds and budgets are untouched; the reel simply runs about
  * three and a half seconds longer), and the buyer slideshow opens on the
@@ -55,7 +55,7 @@ export function bookendLogoRect(W: number, H: number, lw: number, lh: number): {
   return { x: (W - w) / 2, y: (H - h) / 2, w, h };
 }
 
-/** Under this contrast against the colour a logo pixel "doesn't read". */
+/** Under this contrast against the color a logo pixel "doesn't read". */
 const BOOKEND_MIN_CONTRAST = 2.2;
 /** A pixel this opaque or more counts as part of the logo (~40%). */
 const BOOKEND_ALPHA_MIN = 102;
@@ -63,9 +63,9 @@ const BOOKEND_ALPHA_MIN = 102;
 const BOOKEND_LOW_SHARE = 0.3;
 
 /**
- * Would this logo be hard to see on this colour? Pure (raw RGBA bytes), so it
+ * Would this logo be hard to see on this color? Pure (raw RGBA bytes), so it
  * runs on a canvas's getImageData. Unlike the dark-background plate test in
- * logoContrast.ts this works both ways: a white mark on a pale colour warns
+ * logoContrast.ts this works both ways: a white mark on a pale color warns
  * as readily as a navy mark on navy. A logo that carries its own opaque box
  * (a JPEG) never warns — its box is what shows.
  */

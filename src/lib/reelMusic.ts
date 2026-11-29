@@ -1816,7 +1816,7 @@ function composeGrooveLayers(g: {
     const mix = c.createGain(); mix.gain.value = 1;
     const g2 = c.createGain(); g2.gain.value = 0.45;
     o1.connect(mix); o2.connect(g2); g2.connect(mix);
-    // Formant-like colour: two resonant band passes plus a little of the body.
+    // Formant-like color: two resonant band passes plus a little of the body.
     const f1 = c.createBiquadFilter(); f1.type = "bandpass"; f1.frequency.value = 820; f1.Q.value = 4;
     const f2 = c.createBiquadFilter(); f2.type = "bandpass"; f2.frequency.value = 1250; f2.Q.value = 5;
     const bodyLp = c.createBiquadFilter(); bodyLp.type = "lowpass"; bodyLp.frequency.value = 1500;

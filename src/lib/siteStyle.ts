@@ -1,9 +1,9 @@
 /**
- * Broker Websites — layouts and colours (Oct 26). Client-safe.
+ * Broker Websites — layouts and colors (Oct 26). Client-safe.
  *
  * Curated, so a site can't be made ugly: three layouts, six palettes, and an
- * optional accent (the broker's brand colour or a custom pick) that replaces
- * only the palette's accent. A broker's colour is never rejected — its
+ * optional accent (the broker's brand color or a custom pick) that replaces
+ * only the palette's accent. A broker's color is never rejected — its
  * lightness is nudged until button text on it reads at 4.5:1 and it stands
  * at ~3:1 against the page.
  *
@@ -67,7 +67,7 @@ export function cleanHex(v: unknown): string | null {
   return null;
 }
 
-// ── Colour maths ─────────────────────────────────────────────────────────────
+// ── Color maths ─────────────────────────────────────────────────────────────
 
 function hexToRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
@@ -124,7 +124,7 @@ function hslToHex(h: number, s: number, l: number): string {
 const DARK_TEXT = "#050b14";
 const LIGHT_TEXT = "#ffffff";
 
-/** Black or white — whichever reads better on this colour. */
+/** Black or white — whichever reads better on this color. */
 export function inkOn(hex: string): string {
   return contrast(hex, DARK_TEXT) >= contrast(hex, LIGHT_TEXT) ? DARK_TEXT : LIGHT_TEXT;
 }
@@ -133,7 +133,7 @@ export function inkOn(hex: string): string {
  * Make an accent legible on a page: button text (black or white) at ≥ 4.5:1
  * and the accent itself at ≥ 3:1 against the page. Keeps the hue and
  * saturation; moves lightness the smallest amount that satisfies both (the
- * original if it already does). Returns the colour and whether it changed.
+ * original if it already does). Returns the color and whether it changed.
  */
 export function legibleAccent(hex: string, bg: string): { accent: string; onAccent: string; adjusted: boolean } {
   const ok = (c: string) => Math.max(contrast(c, DARK_TEXT), contrast(c, LIGHT_TEXT)) >= 4.5 && contrast(c, bg) >= 3;
@@ -179,7 +179,7 @@ export type ResolvedSiteStyle = {
   dark: boolean;
   accent: string;
   onAccent: string;
-  /** The broker's colour was nudged for legibility. */
+  /** The broker's color was nudged for legibility. */
   accentAdjusted: boolean;
   vars: Record<string, string>;
 };
@@ -192,7 +192,7 @@ export function resolveSiteStyle(input: SiteStyleInput): ResolvedSiteStyle {
   const groundOk = !!ground && (palette.dark ? luminance(ground) < 0.03 : luminance(ground) > 0.82);
   const bg = groundOk ? ground! : palette.bg;
   // The curated accents are designed for their palette (a filled button with
-  // the better of black/white text); a broker's own colour is made legible.
+  // the better of black/white text); a broker's own color is made legible.
   const custom = cleanHex(input.accent);
   const { accent, onAccent, adjusted } = custom
     ? legibleAccent(custom, bg)

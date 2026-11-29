@@ -332,18 +332,18 @@ export type ReelSource = {
   assistantGate?: AssistantPlanCopy | null;
   isOwner: boolean;
   locked: boolean;
-  /** The broker's remembered colours, where the source has them. */
+  /** The broker's remembered colors, where the source has them. */
   brand?: BrandColors;
   /**
    * The broker the reel credits (Nov 1): the owner, or the co-broker / the
    * assisted broker it was made under — src/lib/reelCredit.ts. The end card,
-   * caption and brand colours are theirs; records are filed under them.
+   * caption and brand colors are theirs; records are filed under them.
    * Left out (the Studio): the listing's broker_id.
    */
   creditBrokerId?: string;
   /** Admins only: who the reel can credit (owner + co-brokers), for the Credit chip. */
   creditOptions?: { id: string; name: string; isOwner: boolean }[] | null;
-  /** Admins only: switch who the reel credits (the page swaps the card and colours). */
+  /** Admins only: switch who the reel credits (the page swaps the card and colors). */
   onCreditChange?: (brokerId: string) => void;
   /** Videos already on the listing — the display order a new one takes. */
   videoCount?: number;
@@ -490,12 +490,12 @@ export default function ReelMaker({
   // builder; everyone else (and the Reel Service batch) gets the defaults.
   const [logoStackOpts, setLogoStackOpts] = useState<LogoStackOptions>(LOGO_STACK_DEFAULTS);
   const [blurScrollOpts, setBlurScrollOpts] = useState<BlurScrollOptions>(BLUR_SCROLL_DEFAULTS);
-  // The broker's own colours, remembered on their profile. Null = the look's.
+  // The broker's own colors, remembered on their profile. Null = the look's.
   const [brand, setBrand] = useState<BrandColors>(source.brand ?? {});
   const [matching, setMatching] = useState(false);
   const [brandError, setBrandError] = useState("");
   // Admins only: brand the reel as YachtPics itself — our logo, our contact,
-  // our colours, "Book a shoot" — so any boat we've photographed becomes our
+  // our colors, "Book a shoot" — so any boat we've photographed becomes our
   // own advertising. Brokers never see the switch.
   const [ypBrand, setYpBrand] = useState(source.defaultYpBrand ?? false);
   const [ypPhone, setYpPhone] = useState<YpPhone>("charlie");
@@ -672,9 +672,9 @@ export default function ReelMaker({
   }, []);
 
   /**
-   * A source that carries colours of its own — the listing broker's, or those
+   * A source that carries colors of its own — the listing broker's, or those
    * of the broker picked in the Studio — hands them over when they change. The
-   * listing's are set once, so this never fights the colour pickers below.
+   * listing's are set once, so this never fights the color pickers below.
    */
   useEffect(() => {
     if (source.brand) setBrand(source.brand);
@@ -1507,11 +1507,11 @@ export default function ReelMaker({
     const clipPool = createClipInputPool();
     let logo: ImageBitmap | null = null;
     // Logo bookends (Nov 25): the opening and closing logo images (null when
-    // off, or when one couldn't be loaded — that frame then draws its colour).
+    // off, or when one couldn't be loaded — that frame then draws its color).
     let bookendOpenBmp: ImageBitmap | null = null;
     let bookendCloseBmp: ImageBitmap | null = null;
     // Logo stack (Nov 7): YachtPics' mark when the band uses ours, and the
-    // recoloured copy of a mark that would vanish on its plate.
+    // recolored copy of a mark that would vanish on its plate.
     let lsYpLogo: ImageBitmap | null = null;
     let lsMarkCanvas: HTMLCanvasElement | null = null;
     // Blur scroll (Nov 7): the blurred backgrounds, a quarter of the frame each.
@@ -1744,7 +1744,7 @@ export default function ReelMaker({
       // end card's logo, or YachtPics' when the brokerage has none or the
       // admin chose ours (the white mark on a dark plate, the dark on a light).
       // Keep clear of social overlays (default on): the bands sit in the
-      // 11%–79% block and the band colour fills the frame around them.
+      // 11%–79% block and the band color fills the frame around them.
       const lsBands = logoStackBands(W, H, logoStackOpts.middle, logoStackOpts.safeZone);
       const lsPlate = logoStackPlate(logoStackOpts.background, st.accent);
       let lsMark: (CanvasImageSource & { width: number; height: number }) | null = null;
@@ -2227,7 +2227,7 @@ export default function ReelMaker({
           // The looks whose photograph never carries type keep that promise
           // for the caption too: it sits in the ground beneath the picture,
           // centred under it like a plate under a print, in the look's own
-          // quiet colour. No shadow — there's nothing to lift it off.
+          // quiet color. No shadow — there's nothing to lift it off.
           // On a reel it sits just ABOVE the picture, in the band the title
           // had — under the picture on a 9:16 frame is Instagram's caption,
           // not ours.
@@ -2733,7 +2733,7 @@ export default function ReelMaker({
        * Logo stack (Nov 7): Stack's band swaps in the top and bottom bands
        * (rows 0 and 1 of the unit's events), the logo band between them,
        * unchanging. No seams: the plate's own edge divides the frame. With
-       * the safe zone on, the frame outside the bands is the band colour too
+       * the safe zone on, the frame outside the bands is the band color too
        * (one framed composition, not a letterbox); every swap is clipped to
        * its band (drawBand), so nothing moves into the overlay areas.
        */
@@ -2760,7 +2760,7 @@ export default function ReelMaker({
        * alone, cropped the same way, with no drift, zoom or crossfade at all.
        *
        * Middle band — the ground, with the title block centred on it (drawn
-       * by drawTitle, so the fonts, casing and brand colours are the look's
+       * by drawTitle, so the fonts, casing and brand colors are the look's
        * own) and an accent hairline on its top and bottom edges. Static; the
        * type fades up over the first 0.6s and stays.
        *
@@ -2955,8 +2955,8 @@ export default function ReelMaker({
       };
 
       /**
-       * Logo bookends (Nov 25): the logo centred on its own colour, nothing
-       * else. If its image couldn't be loaded the frame is the colour alone.
+       * Logo bookends (Nov 25): the logo centred on its own color, nothing
+       * else. If its image couldn't be loaded the frame is the color alone.
        */
       const bookendGround = bookends?.ground ?? st.ground;
       const drawBookend = (side: "open" | "close", alpha: number) => {
@@ -3144,7 +3144,7 @@ export default function ReelMaker({
           };
           // A logo bookend fades against the ground too: the frame next to it
           // may not cover every pixel (a whole photo on a plain ground, an
-          // inset page), and its own colour must not linger round the edges.
+          // inset page), and its own color must not linger round the edges.
           const disjoint = placedAt(k) || placedAt(k - 1) || units[k].kind === "bookend" || units[k - 1].kind === "bookend";
           const join = joinFor(k, tr);
           if (join.type === "softwipe" && !joinScratch) joinScratch = document.createElement("canvas");
@@ -3241,10 +3241,10 @@ export default function ReelMaker({
   }
 
   /**
-   * Brand colours: applied to the preview at once, saved to the broker's
+   * Brand colors: applied to the preview at once, saved to the broker's
    * profile a moment later so every future reel on every listing remembers
    * them. Saving is best-effort — a viewer without rights to the row (an admin
-   * on a broker's boat) still gets the colours for this session.
+   * on a broker's boat) still gets the colors for this session.
    */
   function setBrandColor(next: BrandColors) {
     setBrand(next);
@@ -3252,7 +3252,7 @@ export default function ReelMaker({
     setPhase("idle");
     // Only the broker's own hand writes to their profile.
     // (isOwner = the credited broker is the one signed in — a co-broker's
-    // colours go on the co-broker's own profile.)
+    // colors go on the co-broker's own profile.)
     if (!listing || !isOwner) return;
     if (brandSaveRef.current) clearTimeout(brandSaveRef.current);
     brandSaveRef.current = setTimeout(() => {
@@ -3263,14 +3263,14 @@ export default function ReelMaker({
     }, 600);
   }
 
-  /** Pull the brand colour out of the logo itself. */
+  /** Pull the brand color out of the logo itself. */
   async function matchLogo() {
     if (!broker?.logoUrl) return;
     setMatching(true);
     try {
       const bmp = await loadBitmap(broker.logoUrl);
       const hex = dominantColor(bmp);
-      if (!hex) throw new Error("Couldn't find a strong colour in the logo — it may be mostly black, white or grey. Pick one by hand instead.");
+      if (!hex) throw new Error("Couldn't find a strong color in the logo — it may be mostly black, white or grey. Pick one by hand instead.");
       setBrandColor({ ...brand, accent: hex });
       setBrandError("");
     } catch (err) {
@@ -3718,7 +3718,7 @@ export default function ReelMaker({
         <p className="text-xs text-ink-400 -mt-4 mb-5">Reels reach furthest between 30 and 60 seconds — add a few more photos, or switch to Short.</p>
       )}
 
-      {/* Look — complete points of view, not colour swaps. Ten on a reel,
+      {/* Look — complete points of view, not color swaps. Ten on a reel,
           five on a film (Stack, Marquee, Marquee Still, Logo stack and Blur
           scroll are reel-only), plus
           Walkthrough and Underway on both — admins always, subscribers from
@@ -3766,7 +3766,7 @@ export default function ReelMaker({
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-ink-500 w-28">Band colour</span>
+              <span className="text-xs text-ink-500 w-28">Band color</span>
               {([["navy", "Dark navy"], ["white", "White"], ["accent", "Accent"]] as [LogoStackOptions["background"], string][]).map(([v, label]) => (
                 <button key={v} onClick={() => { setLogoStackOpts({ ...logoStackOpts, background: v }); setResult(null); setPhase("idle"); }} disabled={busy} className={chip(logoStackOpts.background === v)}>{label}</button>
               ))}
@@ -3798,7 +3798,7 @@ export default function ReelMaker({
               Keep clear of Instagram/Facebook overlays
             </label>
           </div>
-          <p className="text-xs text-ink-400 mt-2">The logo is the end card&rsquo;s; with no brokerage logo, YachtPics&rsquo; is used. Accent is the look&rsquo;s accent, or the broker&rsquo;s colour when set.</p>
+          <p className="text-xs text-ink-400 mt-2">The logo is the end card&rsquo;s; with no brokerage logo, YachtPics&rsquo; is used. Accent is the look&rsquo;s accent, or the broker&rsquo;s color when set.</p>
         </div>
       )}
       {isAdmin && !auto && format === "reel" && REEL_STYLES[styleKey].layout === "blur_scroll" && (
@@ -3834,9 +3834,9 @@ export default function ReelMaker({
         </div>
       )}
 
-      {/* Brand colours — the look's palette, or the broker's own. */}
+      {/* Brand colors — the look's palette, or the broker's own. */}
       <div className="mb-5">
-        <p className="label-caps text-ink-500 mb-2">Your colours</p>
+        <p className="label-caps text-ink-500 mb-2">Your colors</p>
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex items-center gap-2 text-sm text-ink-700 cursor-pointer">
             <input
@@ -3865,14 +3865,14 @@ export default function ReelMaker({
           )}
           {brandOn && (
             <button onClick={() => setBrandColor({})} disabled={busy} className="text-xs font-semibold text-ink-400 hover:underline">
-              Back to the look&rsquo;s colours
+              Back to the look&rsquo;s colors
             </button>
           )}
         </div>
         <p className="text-xs text-ink-400 mt-1.5">
           Accent is the fine lines and the lead-in; background is the bars, the end card and the page behind the photo.
-          {broker?.logoUrl ? " Match my logo pulls the main colour out of your logo." : ""}
-          {isOwner ? " Your choice is remembered for every listing." : " Colours chosen here apply to this session only — the broker's own settings are untouched."}
+          {broker?.logoUrl ? " Match my logo pulls the main color out of your logo." : ""}
+          {isOwner ? " Your choice is remembered for every listing." : " Colors chosen here apply to this session only — the broker's own settings are untouched."}
         </p>
         {brandError && <p className="mt-1.5 text-xs text-danger-700">{brandError}</p>}
       </div>
@@ -3891,7 +3891,7 @@ export default function ReelMaker({
               {o.name}{o.isOwner ? "" : " \u00b7 co-broker"}
             </button>
           ))}
-          <span className="text-xs text-ink-400">The end card, caption and colours follow who you pick.</span>
+          <span className="text-xs text-ink-400">The end card, caption and colors follow who you pick.</span>
         </div>
       )}
 
@@ -3924,7 +3924,7 @@ export default function ReelMaker({
             )}
           </div>
           <p className="text-xs text-ink-400 mt-1.5">
-            Our logo and colours; &ldquo;Photographed by YachtPics&rdquo; over the opening frame unless you write a headline. The end card credits the broker first — name, brokerage, phone, email — then &ldquo;Powered by the YachtPics Portal&rdquo;, the number you pick, and &ldquo;Your listings, delivered like this.&rdquo; For our own Instagram and Facebook — download it or send it to your phone; it can&rsquo;t be added to the listing.
+            Our logo and colors; &ldquo;Photographed by YachtPics&rdquo; over the opening frame unless you write a headline. The end card credits the broker first — name, brokerage, phone, email — then &ldquo;Powered by the YachtPics Portal&rdquo;, the number you pick, and &ldquo;Your listings, delivered like this.&rdquo; For our own Instagram and Facebook — download it or send it to your phone; it can&rsquo;t be added to the listing.
           </p>
         </div>
       )}

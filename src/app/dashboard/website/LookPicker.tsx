@@ -15,14 +15,14 @@ import {
 
 /**
  * Dashboard → Website → Look (Oct 26): three layouts, six palettes, the
- * broker's brand colour or a custom accent, with a live legibility note and a
+ * broker's brand color or a custom accent, with a live legibility note and a
  * Preview of the unsaved choice (/b/{slug}/preview — owner/team/admin only).
  */
 
 export type Look = { layout: string; palette: string; accent: string | null };
 
 function Mock({ layout, p, accent }: { layout: SiteLayout; p: Palette; accent: string }) {
-  // A tiny static sketch of each layout in the chosen colours (not a screenshot).
+  // A tiny static sketch of each layout in the chosen colors (not a screenshot).
   const photo = p.dark ? "#2a3446" : "#c9d3dc";
   const ink = p.ink;
   const rule = p.dark ? "#3a4456" : "#d9dde2";
@@ -109,7 +109,7 @@ export default function LookPicker({
     <div>
       {!ready && (
         <p className="mb-4 text-xs text-warn-800 bg-warn-50 border border-warn-200 rounded-ctl px-3 py-2">
-          Layouts and colours aren&rsquo;t switched on yet — you can try them with Preview, but saving won&rsquo;t change your site until they are.
+          Layouts and colors aren&rsquo;t switched on yet — you can try them with Preview, but saving won&rsquo;t change your site until they are.
         </p>
       )}
 
@@ -132,7 +132,7 @@ export default function LookPicker({
         ))}
       </div>
 
-      <p className="label-caps mt-6 mb-2">Colours</p>
+      <p className="label-caps mt-6 mb-2">Colors</p>
       <div className="flex flex-wrap gap-3">
         {PALETTES.map((p) => (
           <button
@@ -152,7 +152,7 @@ export default function LookPicker({
         ))}
       </div>
 
-      <p className="label-caps mt-6 mb-2">Accent colour</p>
+      <p className="label-caps mt-6 mb-2">Accent color</p>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -169,7 +169,7 @@ export default function LookPicker({
             aria-pressed={usingBrand}
             className={`inline-flex items-center gap-2 min-h-[44px] px-3 rounded-ctl border text-sm ${usingBrand ? "border-accent-500 ring-1 ring-accent-500" : "border-hairline-strong hover:border-ink-400"}`}
           >
-            <span className="h-4 w-4 rounded-full border border-hairline" style={{ background: brand }} /> My brand colour
+            <span className="h-4 w-4 rounded-full border border-hairline" style={{ background: brand }} /> My brand color
           </button>
         )}
         <label className={`inline-flex items-center gap-2 min-h-[44px] px-3 rounded-ctl border text-sm cursor-pointer ${custom && !usingBrand ? "border-accent-500 ring-1 ring-accent-500" : "border-hairline-strong hover:border-ink-400"}`}>
@@ -178,7 +178,7 @@ export default function LookPicker({
             value={custom ?? palette.accent}
             onChange={(e) => onChange({ ...look, accent: e.target.value })}
             className="h-6 w-6 p-0 border-0 bg-transparent cursor-pointer"
-            aria-label="Pick a custom accent colour"
+            aria-label="Pick a custom accent color"
           />
           Custom{custom && !usingBrand ? ` ${custom}` : ""}
         </label>

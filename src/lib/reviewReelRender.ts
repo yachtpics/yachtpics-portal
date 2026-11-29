@@ -84,7 +84,7 @@ export type ReviewResult = { file: Blob; seconds: number; notes: string[]; withM
 
 type Decoded = { bmp: ImageBitmap; backdrop: HTMLCanvasElement | null };
 
-/** The look: Editorial in YachtPics' colours — what a YachtPics-branded reel uses. */
+/** The look: Editorial in YachtPics' colors — what a YachtPics-branded reel uses. */
 export function reviewStyle(): ReelStyle {
   return applyBrand(REEL_STYLES.editorial, YACHTPICS_COLORS);
 }

@@ -8,11 +8,11 @@ import SiteHeader from "./SiteHeader";
 
 /**
  * The broker website's chrome, shared by the home page (/b/{slug}) and the
- * boat pages (/b/{slug}/yachts/{boat}): accent colours, sticky header with
+ * boat pages (/b/{slug}/yachts/{boat}): accent colors, sticky header with
  * the broker's logo or name and up to five anchors, footer with the
  * YachtPics credit, and the phone Call · Text · WhatsApp bar.
  *
- * Colours come from the resolved look (src/lib/siteStyle.ts) as CSS custom
+ * Colors come from the resolved look (src/lib/siteStyle.ts) as CSS custom
  * properties on the root — every site component uses var(--site-…).
  */
 

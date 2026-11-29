@@ -101,11 +101,11 @@ const sections = [
     num: "10",
     title: "Your Office Logo on Reels and Slideshows",
     steps: [
-      "Set it once for the whole office: on the Brokerage page, under Open and close with our logo, upload an opening logo and a closing logo, pick the background colour, and turn it on.",
+      "Set it once for the whole office: on the Brokerage page, under Open and close with our logo, upload an opening logo and a closing logo, pick the background color, and turn it on.",
       "Every reel made for a broker in your office then starts and ends on your logo, including reels made by their assistants or by YachtPics for them. The photos keep their time; a reel runs about three seconds longer.",
       "Their client slideshows open on your logo for a moment (the buyer can tap to skip) and end on it after the last photo.",
       "While it's on, your office's logo is used instead of any a broker has set for themselves. Reels already made don't change.",
-      "A transparent PNG works best. A white logo suits a dark colour.",
+      "A transparent PNG works best. A white logo suits a dark color.",
     ],
   },
 ];

@@ -12,7 +12,7 @@ import type { LogoBookends } from "@/lib/logoBookends";
 
 /**
  * Assemble a listing's half of a reel — the boat, the broker's card and
- * colours, the photographs in walk-through order and the videos offered as
+ * colors, the photographs in walk-through order and the videos offered as
  * clips — as a ReelSource for <ReelMaker>. Browser only (it signs storage URLs
  * with the viewer's own client and decodes bitmaps).
  *
@@ -109,7 +109,7 @@ export async function loadListingReelSource(supabase: SupabaseClient, id: string
     supabase.from("videos").select("id, title, filename, thumbnail_path, display_order").eq("listing_id", id).order("display_order"),
     subscriberCheck,
   ]);
-  // The credited broker's card and colours. If the credit lookup fails, the
+  // The credited broker's card and colors. If the credit lookup fails, the
   // owner's, read directly as before. (No placeholder name: an end card
   // reading "Broker" over a phone number is worse than no line at all.)
   let creditBrokerId: string = l.broker_id;
@@ -136,7 +136,7 @@ export async function loadListingReelSource(supabase: SupabaseClient, id: string
   }
   const brand = { accent: normalizeHex(brandRaw.accent), ground: normalizeHex(brandRaw.ground) };
   // "Owner" in ReelMaker's sense: the credited broker is the one at the
-  // keyboard, so colour changes save to their own profile.
+  // keyboard, so color changes save to their own profile.
   const isOwner = !!me && me.id === creditBrokerId;
 
   // Same order the slideshow uses: cover first, then the walk-through.

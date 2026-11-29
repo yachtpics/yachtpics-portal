@@ -19,7 +19,7 @@
  *  3. Restraint scales with price. The most expensive-looking work is the least
  *     decorated: a hairline, wide tracking, and room to breathe.
  *
- * Each style is a complete point of view, not a colour swap — different
+ * Each style is a complete point of view, not a color swap — different
  * backdrop, typography, alignment and motion. A broker picks the one that suits
  * the boat: a 120' tri-deck and a classic sloop should not present alike.
  */
@@ -30,7 +30,7 @@ export type Backdrop =
   | "scrim"      // full-bleed photo, type grounded on a bottom-up gradient
   | "letterbox"  // 1.85:1 window, type in the black bar below it (reels only)
   | "inset"      // photo inset on a light ground, type beneath
-  | "plate";     // photo above a solid colour plate, type on the plate (Marquee)
+  | "plate";     // photo above a solid color plate, type on the plate (Marquee)
 
 export type ReelStyle = {
   key: StyleKey;
@@ -39,7 +39,7 @@ export type ReelStyle = {
   blurb: string;
   /** Ground: letterbox bars, plate, or the page behind an inset photo. */
   ground: string;
-  /** Primary type colour. */
+  /** Primary type color. */
   text: string;
   soft: string;
   quiet: string;
@@ -174,11 +174,11 @@ export function readsDepth(st: ReelStyle): boolean {
 
 /**
  * Everything Marquee and Marquee Still share — palette, type, pace. Only the
- * name, blurb and `heroStill` differ, so a colour change lands on both.
+ * name, blurb and `heroStill` differ, so a color change lands on both.
  */
 /**
  * Everything Walkthrough and Underway share — palette, type, motion. The
- * name, blurb, pace and how photographs join differ, so a colour change
+ * name, blurb, pace and how photographs join differ, so a color change
  * lands on both.
  */
 const DEPTH_LOOK: Omit<ReelStyle, "key" | "name" | "blurb" | "holdScale"> = {
@@ -498,7 +498,7 @@ export const REEL_STYLES: Record<StyleKey, ReelStyle> = {
    * holds the hero photographs — the cover shot and any profiles, running
    * shots and aerials — one at a time, each held long under the same slow
    * drift as the brochure looks, dissolving into the next. The middle band is
-   * a plate in the ground colour carrying the title, edged top and bottom in
+   * a plate in the ground color carrying the title, edged top and bottom in
    * an accent hairline. The bottom band is every other photograph, one at a
    * time, each under a gentle drift and giving way to the next with a varied
    * move (crossfade, push, wipe, zoom-dissolve). Reels only: the bands need a
@@ -534,7 +534,7 @@ export const REEL_STYLES: Record<StyleKey, ReelStyle> = {
    * is always moving but never both at once. The middle band is a solid
    * plate with the end card's logo on it (YachtPics' when the brokerage has
    * none) and it never changes. Photographs alternate top/bottom in play
-   * order. Band height, plate colour, logo source and an optional name line
+   * order. Band height, plate color, logo source and an optional name line
    * are admin options (LogoStackOptions); the end card is the usual one.
    */
   logo_stack: {
@@ -608,12 +608,12 @@ export function isMarquee(key: StyleKey): boolean {
   return REEL_STYLES[key].layout === "marquee";
 }
 
-// ── Brand colours ────────────────────────────────────────────────────────────
+// ── Brand colors ────────────────────────────────────────────────────────────
 //
 // A broker can replace a look's accent and ground with their own, so a
 // Northrop & Johnson reel comes out navy and an Edmiston one red. Everything
-// downstream of the two colours — light/dark handling, text contrast, scrim
-// tint — is derived here, so a colour swap never leaves white type on a
+// downstream of the two colors — light/dark handling, text contrast, scrim
+// tint — is derived here, so a color swap never leaves white type on a
 // white page.
 
 export type BrandColors = { accent?: string | null; ground?: string | null };
@@ -646,7 +646,7 @@ export function rgba(hex: string, a: number): string {
   return `rgba(${r},${g},${b},${a})`;
 }
 
-/** Contrast ratio between two hex colours, 1..21 (WCAG). */
+/** Contrast ratio between two hex colors, 1..21 (WCAG). */
 function contrast(a: string, b: string): number {
   const la = luminance(a), lb = luminance(b);
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
@@ -661,7 +661,7 @@ function contrast(a: string, b: string): number {
  * navy or maroon: on Editorial's near-black ground a navy lands around 1.3:1,
  * which is a phone number nobody can read. So the hue is kept and only the
  * lightness moves, in small steps, until it clears 4.5:1. The broker still
- * gets their colour; they also get their number.
+ * gets their color; they also get their number.
  */
 function legibleAccent(accent: string, ground: string): string {
   if (contrast(accent, ground) >= 4.5) return accent;
@@ -678,7 +678,7 @@ function legibleAccent(accent: string, ground: string): string {
 }
 
 /**
- * A look with the broker's colours applied. Text colours follow the ground:
+ * A look with the broker's colors applied. Text colors follow the ground:
  * a light ground gets ink type and a dark one gets bone, whatever the look
  * started as. The accent keeps the broker's hue but is nudged until it can
  * actually be read on the ground it sits on.
@@ -687,7 +687,7 @@ export function applyBrand(base: ReelStyle, brand: BrandColors | null | undefine
   const ground = normalizeHex(brand?.ground) ?? base.ground;
   const accent = legibleAccent(normalizeHex(brand?.accent) ?? base.accent, ground);
   if (ground === base.ground && accent === base.accent) return base;
-  // Type colours only move when the ground does — a new accent alone must not
+  // Type colors only move when the ground does — a new accent alone must not
   // flatten Classic's warm bone or Cinematic's quieter greys into the generic set.
   const groundChanged = ground !== base.ground;
   const light = groundChanged ? luminance(ground) > 0.3 : base.light;
@@ -707,11 +707,11 @@ export function applyBrand(base: ReelStyle, brand: BrandColors | null | undefine
 }
 
 /**
- * The colour a logo is "mostly" — the one a designer would pull for the brand.
+ * The color a logo is "mostly" — the one a designer would pull for the brand.
  *
  * Reads the pixels, throws away anything near white, black or grey (those are
  * paper and ink, not brand), and returns the most common saturated hue. Good
- * enough to land within a shade of the real brand colour nine times out of
+ * enough to land within a shade of the real brand color nine times out of
  * ten, and the broker can nudge it from there.
  */
 export function dominantColor(bmp: ImageBitmap): string | null {

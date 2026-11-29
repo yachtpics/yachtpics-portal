@@ -1,5 +1,9 @@
 # Where we are — October 6, 2026
 
+## "colors", American spelling (Nov 29, 2026) — PUSHED · no migration · typecheck clean · `next build` passes
+
+- Charlie: "we should change colours". Every "colour / colours / recoloured" in `src/` and `scripts/` is now "color" (40 files, 138 lines): Help ("Reel — your colors", website look row), the reel maker ("Your colors"), Website look picker, error messages, AI prompt wording, comments, and one local variable in `reelEndCard.ts`. No code name, database column or API field used the British spelling, so nothing else moved. Applied migrations left as written. Help changed (two lines): **PDF rebuild still owed.**
+
 ## Reel captions take direction: "Tell it what you want" + "Change it" (Nov 29, 2026) — PUSHED · no migration · typecheck clean · `next build` passes · Charlie tried it Nov 29 3:46 PM: "Seems to be working"
 
 - **Why**: Charlie found the Portal's captions generic next to asking a writer directly ("Is there a way to ask it to write a description like I ask you?"). It had no way to take direction, didn't know the broker, was told reels were silent, and used the small model.

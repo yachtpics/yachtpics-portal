@@ -6,7 +6,7 @@ import { loadBitmap } from "@/lib/canvasText";
 import { LOGO_PLATE_COLOR, logoPlateBox } from "@/lib/logoContrast";
 import { logoNeedsPlateOn } from "@/lib/logoPlateCanvas";
 
-/** The dark swatch — ink-950, the spec sheet / report bar colour. */
+/** The dark swatch — ink-950, the spec sheet / report bar color. */
 const DARK_SWATCH = "#050b14";
 /** Logo height in the dark swatch preview (px), for sizing the plate. */
 const PREVIEW_LOGO_H = 36;

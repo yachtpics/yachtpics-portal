@@ -57,7 +57,7 @@ function useNaturalSize(url: string | null): { w: number; h: number } | null {
   return size;
 }
 
-/** Would this logo be hard to see on this colour? Fails quiet (false). */
+/** Would this logo be hard to see on this color? Fails quiet (false). */
 function useHardToSee(url: string | null, ground: string | null): boolean {
   const [hard, setHard] = useState(false);
   useEffect(() => {
@@ -165,8 +165,8 @@ export default function LogoBookendsCard({
   const openHard = useHardToSee(own?.openUrl ?? null, own?.ground ?? null);
   const closeHard = useHardToSee(own?.closeUrl ?? null, own?.ground ?? null);
 
-  // Save the colour as soon as a full hex is in the box (Nov 25): on a phone
-  // the box is often never blurred, so the colour looked set (the previews
+  // Save the color as soon as a full hex is in the box (Nov 25): on a phone
+  // the box is often never blurred, so the color looked set (the previews
   // use it) while nothing was saved and the switch stayed greyed out.
   const typedHex = hexOrNull(hexText);
   const savedGround = own?.ground ?? null;
@@ -249,7 +249,7 @@ export default function LogoBookendsCard({
   function commitHex(v: string) {
     const h = hexOrNull(v);
     if (!h) {
-      if (v.trim()) setError("Enter the colour as a hex code, like #040847.");
+      if (v.trim()) setError("Enter the color as a hex code, like #040847.");
       return;
     }
     if (h === own?.ground) return;
@@ -270,7 +270,7 @@ export default function LogoBookendsCard({
         <div className="h-28 rounded-ctl border border-hairline flex items-center justify-center p-3 overflow-hidden" style={{ background: ground }}>
           {u ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={u} alt={`${label} on the background colour`} className="max-h-full max-w-full object-contain" />
+            <img src={u} alt={`${label} on the background color`} className="max-h-full max-w-full object-contain" />
           ) : (
             <span className="text-xs" style={{ color: luminance(ground) > 0.4 ? "rgba(20,26,33,0.55)" : "rgba(255,255,255,0.6)" }}>No logo yet</span>
           )}
@@ -329,13 +329,13 @@ export default function LogoBookendsCard({
         {tile("open")}
         {tile("close")}
       </div>
-      <p className="text-ink-500 text-xs mb-4">A transparent PNG works best. A white logo suits a dark colour. PNG, JPG or WebP, up to 2 MB. One logo alone is used at both ends.</p>
+      <p className="text-ink-500 text-xs mb-4">A transparent PNG works best. A white logo suits a dark color. PNG, JPG or WebP, up to 2 MB. One logo alone is used at both ends.</p>
 
       <div className="flex flex-wrap items-center gap-3 mb-2">
-        <label className="label-caps text-ink-500" htmlFor={`bookend-hex-${endpoint}`}>Background colour</label>
+        <label className="label-caps text-ink-500" htmlFor={`bookend-hex-${endpoint}`}>Background color</label>
         <input
           type="color"
-          aria-label="Pick the background colour"
+          aria-label="Pick the background color"
           value={hexOrNull(hexText) ?? ground}
           disabled={!!busy}
           onChange={(e) => setHexText(e.target.value)}
@@ -358,10 +358,10 @@ export default function LogoBookendsCard({
         />
       </div>
       {hardToSee && (
-        <p className="text-xs text-warn-700 mb-2">The logo may be hard to see on this colour.</p>
+        <p className="text-xs text-warn-700 mb-2">The logo may be hard to see on this color.</p>
       )}
       {!own.on && !canTurnOn && (
-        <p className="text-xs text-ink-400 mb-2">{hasImage ? "Type the background colour as a hex code, like #040847, to turn this on." : "Upload a logo and pick a colour to turn this on."}</p>
+        <p className="text-xs text-ink-400 mb-2">{hasImage ? "Type the background color as a hex code, like #040847, to turn this on." : "Upload a logo and pick a color to turn this on."}</p>
       )}
 
       {hasImage && (

@@ -56,7 +56,7 @@ type Payload = {
   site: BrokerSiteRow | null;
   suggestedSlug: string;
   broker: { name: string; firstName: string; phone: string; email: string; bio: string; logoUrl: string | null; brokerageName: string; license: string; brandAccent?: string | null };
-  /** Layouts & colours switched on (migration 20261026d). */
+  /** Layouts & colors switched on (migration 20261026d). */
   lookReady?: boolean;
   /** Section order switched on (migration 20261026e). */
   orderReady?: boolean;
@@ -521,7 +521,7 @@ export default function WebsiteEditor({ initialBrokerId }: { initialBrokerId: st
       {/* Look */}
       <section className={card}>
         <h2 className="text-h2 text-ink-900">Look</h2>
-        <p className="text-sm text-ink-500 mt-1 mb-4">Choose a layout and colours. Everything is designed to work together, so any choice looks right.</p>
+        <p className="text-sm text-ink-500 mt-1 mb-4">Choose a layout and colors. Everything is designed to work together, so any choice looks right.</p>
         <LookPicker
           look={look}
           onChange={(next) => { setLook(next); touch(); }}

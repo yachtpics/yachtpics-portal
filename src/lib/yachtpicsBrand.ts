@@ -19,7 +19,7 @@ export type BrokerCard = {
 
 /**
  * YachtPics as the "broker" — for our own advertising. An admin flips the
- * switch on any listing's Reel or Social Post page and the end card, colours
+ * switch on any listing's Reel or Social Post page and the end card, colors
  * and call to action become ours. The logo is the white-on-transparent mark in
  * /public/brand; the card carries the site, not a person.
  */
