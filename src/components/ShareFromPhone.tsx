@@ -28,6 +28,7 @@ import { copyTextNow } from "@/lib/copyTextNow";
 export const SHARE_FROM_PHONE_MAX_BYTES = 150 * 1024 * 1024;
 
 const TOO_LARGE = "This video is too large to share from the browser. Download it instead.";
+const PASTE_HINT = "Your caption is copied. In the post, press and hold, then tap Paste.";
 const COPIED = "Caption copied. Press and hold in the post, then tap Paste.";
 const NOT_COPIED = "Couldn't copy the caption. Copy it by hand before you post.";
 const FETCH_FAILED = "Couldn't get the video. Check your connection and try again.";
@@ -215,6 +216,12 @@ export default function ShareFromPhone({ getFile, caption, onShared, variant = "
       >
         {label}
       </button>
+      {/* Said BEFORE the share menu opens: once they are in Facebook or
+          Instagram this page is out of sight, and the caption never fills in
+          by itself (Charlie, Nov 29: "Didn't realize I had to hit paste"). */}
+      {state === "ready" && !note && (caption ?? "").trim() && (
+        <p className={`${small ? "text-[11px]" : "text-xs"} text-ink-500 mt-1`}>{PASTE_HINT}</p>
+      )}
       {note && <p className={`${small ? "text-[11px]" : "text-xs"} text-ink-500 mt-1`}>{note}</p>}
       {err && <p className={`${small ? "text-[11px]" : "text-xs"} text-danger-700 mt-1`}>{err}</p>}
     </div>

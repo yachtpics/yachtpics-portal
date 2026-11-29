@@ -4397,6 +4397,10 @@ export default function ReelMaker({
             {shareAgain && !allowanceSpent && (
               <p className="text-xs text-ink-500 text-center mt-2">Tap <span className="font-semibold">Share from my phone</span> once more to open the share menu.</p>
             )}
+            {/* Said before the share menu opens: the caption never fills in by itself. */}
+            {canSaveToCameraRoll && !shareCaptionCopied && !!caption.trim() && !locked && !allowanceSpent && (
+              <p className="text-xs text-ink-500 text-center mt-2">Share from my phone copies your caption. In the post, press and hold, then tap Paste.</p>
+            )}
             {canSaveToCameraRoll && shareCaptionCopied && !locked && !allowanceSpent && (
               <p className="text-xs text-ink-500 text-center mt-2">Caption copied. Press and hold in the post, then tap Paste.</p>
             )}
