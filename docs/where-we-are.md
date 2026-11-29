@@ -10,7 +10,8 @@
 - **Help**: updated (Videos, Billing reel-count line, Reel section, "Where can the Portal post your reels?", Your Reels, one quick-reference row). **PDF rebuild still owed** on Charlie's computer.
 - **To check (Charlie, on his phone)**: portal.yachtpics.com → Your Reels → Share from my phone → wait → Ready. Tap to share → pick Instagram or Facebook → paste: the caption should be there. Then a listing → Videos → same button on a short video.
 - **Unverified until a phone tries it**: the caption really lands on the clipboard (the copy is started, not awaited, so the share menu keeps the tap); MOV files in the share menu; memory near 150 MB; the R2 bucket's cross-origin rule on the live bucket (Your Reels already relies on it).
-- **Noticed, not changed**: user-facing "colours" (Help, reel maker "Your colours", Website look picker) is British spelling; Your Reels intro and the delivery email say reels are "silent on purpose" while Help says they come with YachtPics music.
+- **Reels and music (Nov 29, Charlie)**: reels come with Portal music or can be silent. Your Reels intro and the "your reels are ready" email no longer say "silent on purpose"; both now say they come with original YachtPics music, with a silent version on request (matches Help).
+- **Noticed, not changed**: user-facing "colours" (Help, reel maker "Your colours", Website look picker) is British spelling.
 
 ## NEXT UP: one Publish button for YouTube, Facebook Page and Instagram (brief Nov 29, 2026) — NOT STARTED
 

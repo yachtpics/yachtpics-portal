@@ -80,7 +80,7 @@ export function reelServiceEmailHtml(opts: { firstName: string; jobs: JobForEmai
     </div>
     <div style="padding:40px;">
       <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#111827;">${n === 1 ? "Your reel is ready" : "Your reels are ready"}${firstName ? `, ${esc(firstName)}` : ""}</h1>
-      <p style="margin:0 0 20px;font-size:15px;color:#374151;line-height:1.6;">${intro} Each one is silent on purpose: add a trending track when you post.</p>
+      <p style="margin:0 0 20px;font-size:15px;color:#374151;line-height:1.6;">${intro} Each one comes with original YachtPics music, free to post anywhere. Prefer a trending sound? Ask us for a silent version.</p>
       ${items}
       <p style="margin:20px 0 0;font-size:14px;color:#6b7280;line-height:1.6;">On your phone, open the link and tap <strong>Share from my phone</strong> to open your phone&rsquo;s share menu for Instagram, Facebook or Save Video. The caption is copied for you.</p>
     </div>

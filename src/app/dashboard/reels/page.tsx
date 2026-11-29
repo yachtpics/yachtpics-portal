@@ -104,7 +104,7 @@ export default async function YourReelsPage() {
     <div className="px-6 py-8 max-w-4xl mx-auto">
       <h1 className="text-display text-ink-900">Your reels</h1>
       <p className="text-ink-500 mt-1 text-sm max-w-2xl">
-        Social reels made for you by YachtPics for the boats enrolled in the Reel Service. Each is silent on purpose &mdash; add a trending track when you post.
+        Social reels made for you by YachtPics for the boats enrolled in the Reel Service. Each comes with original YachtPics music, free to post anywhere. Prefer a trending sound? Ask us for a silent version.
         On a phone, <strong>Share from my phone</strong> opens your phone&rsquo;s share menu for Instagram, Facebook or Save Video, and copies the caption for you.
       </p>
       {enrolledBoats.length > 0 && (
