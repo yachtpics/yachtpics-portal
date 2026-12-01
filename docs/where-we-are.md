@@ -37,7 +37,7 @@
 - **Reels and music (Nov 29, Charlie)**: reels come with Portal music or can be silent. Your Reels intro and the "your reels are ready" email no longer say "silent on purpose"; both now say they come with original YachtPics music, with a silent version on request (matches Help).
 - **Noticed, not changed**: user-facing "colours" (Help, reel maker "Your colours", Website look picker) is British spelling.
 
-## Publish panel, PHASE 1 (built Nov 30 / Dec 1, 2026) — PUSHED · ADMIN ONLY · migration `20261201_publish_panel.sql` **NOT APPLIED** (needs Charlie's go-ahead) · typecheck clean · `next build` passes · `scripts/youtube_upload_check.ts` 87/87 · **nothing exercised live yet**
+## Publish panel, PHASE 1 (built Nov 30 / Dec 1, 2026) — PUSHED · ADMIN ONLY · migration `20261201_publish_panel.sql` **APPLIED Dec 1** (verified: 8 new columns, both channels still house, no open grants, demo gaps empty) · typecheck clean · `next build` passes · `scripts/youtube_upload_check.ts` 87/87 · **nothing exercised live yet**
 
 Brief and order: `docs/publish-button-plan.md`. Brokers see none of this (`PUBLISH_FOR_BROKERS = false` in `src/lib/publish/config.ts`; Facebook/Instagram also still behind `SOCIAL_PUBLISHING_FOR_BROKERS`). Help unchanged for that reason; what Help needs when it opens is listed at the bottom.
 

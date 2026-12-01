@@ -1,7 +1,7 @@
 -- Dec 1, 2026 — The Publish panel (phase 1): one dialog that sends a reel or a
 -- listing video to YouTube, a Facebook Page and/or Instagram.
 --
--- *** NOT APPLIED *** — Charlie runs this in the Supabase SQL editor when the
+-- APPLIED Dec 1, 2026 by Claude (Charlie: "apply it"). Checked: 8 new columns, both live channels still house (owner/brokerage null), no grants on youtube_*, page_token_enc not readable, demo_readonly_gaps() empty. Original note: run when the
 -- panel is ready to grow past the YachtPics house channels. Until then the
 -- code keeps working exactly as before (admin YouTube upload of listing
 -- videos, admin Facebook / Instagram posting); only the NEW parts (YouTube
