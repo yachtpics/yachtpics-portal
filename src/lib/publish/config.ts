@@ -9,10 +9,12 @@
  * stays behind SOCIAL_PUBLISHING_FOR_BROKERS (src/lib/meta/config.ts).
  *
  * Before PUBLISH_FOR_BROKERS flips to true, ALL of these must be true:
- *   1. Google's YouTube API audit has passed (YOUTUBE_APP_AUDITED = true in
- *      src/lib/youtube/config.ts) AND the Google sign-in screen is published
- *      (otherwise broker uploads stay Private and their connections expire
- *      every 7 days). docs/youtube-setup.md, "Getting uploads to go public".
+ *   1. The Google sign-in screen is verified and published (otherwise only
+ *      listed test users can connect and their connections expire every 7
+ *      days). The YouTube API audit is NOT needed for this: since Nov 2, 2026
+ *      YouTube no longer locks unaudited uploads to Private; the audit is only
+ *      for a bigger daily upload allowance. docs/youtube-setup.md, "What
+ *      brokers DO need".
  *   2. Meta App Review has passed and SOCIAL_PUBLISHING_FOR_BROKERS is true
  *      (src/lib/meta/config.ts, docs/meta-setup.md) — or the panel opens for
  *      brokers with YouTube only, on purpose.

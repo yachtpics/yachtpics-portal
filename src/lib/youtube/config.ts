@@ -36,12 +36,17 @@ export const YOUTUBE_CALLBACK_PATH = "/api/admin/youtube/callback";
 export const YOUTUBE_BROKER_CALLBACK_PATH = "/api/youtube/callback";
 
 /**
- * Until Google's YouTube API audit passes, YouTube locks every upload made
- * through the API to Private. While this is false the upload dialog says so in
- * one line. Flip to true once the audit is approved (docs/youtube-setup.md,
- * "Getting uploads to go public").
+ * Whether uploads may go Public or Unlisted. TRUE since Dec 1, 2026.
+ *
+ * From July 2020 YouTube locked every upload from an unaudited API project to
+ * Private. YouTube reversed that on Nov 2, 2026 (YouTube Data API revision
+ * history): uploads from unverified projects are "no longer restricted to
+ * private viewing mode", so the privacy the uploader picks is what YouTube
+ * uses. The API audit is now only for asking for more than the default daily
+ * upload allowance. While this was false the dialogs showed the note below;
+ * set it back to false only if YouTube brings the lock back.
  */
-export const YOUTUBE_APP_AUDITED = false;
+export const YOUTUBE_APP_AUDITED = true;
 export const YOUTUBE_PRIVATE_UNTIL_AUDIT_NOTE =
   "Until Google approves the Portal's app, YouTube keeps uploads private. You can still open them in YouTube Studio.";
 

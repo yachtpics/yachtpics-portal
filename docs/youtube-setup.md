@@ -95,21 +95,12 @@ If something goes wrong, the line under the video says what happened in a senten
 
 ---
 
-## Getting uploads to go public: Google's audit
+## Uploads and visibility (changed Nov 2, 2026)
 
-Until Google audits the Portal's app, **YouTube locks every upload made through the Portal to Private**, whatever you pick in the dialog. You can still open and watch the video in YouTube Studio. Don't count on switching it to Public there by hand: YouTube may show it as "locked" private until the audit passes **(check on the page)**. If you need a video public before then, upload that one from YouTube Studio yourself.
+YouTube used to lock every upload from an unaudited app to **Private**. It reversed that on Nov 2, 2026: the visibility you pick in the dialog (Public, Unlisted or Private) is what YouTube uses. The Portal no longer shows the "keeps uploads private" line (`YOUTUBE_APP_AUDITED = true` in `src/lib/youtube/config.ts`).
 
-To lift that:
+**The YouTube API audit form is now only for asking for a bigger daily upload allowance** (the default is 100 uploads a day for the whole Portal). Not needed until brokers are uploading at that volume.
 
-1. Fill in Google's **YouTube API Services audit and quota extension form**. Search for "YouTube API Services Audit and Quota Extension Form" **(check on the page)**.
-2. What they ask for (expect roughly this, **check on the page**):
-   - What the app does: "An internal tool for YachtPics, a yacht photography business. The owner uploads listing videos he made for yacht brokers to his own YouTube channels. No other users."
-   - Your Google Cloud project number (Cloud Console → the project's dashboard).
-   - A **privacy policy** web address, and usually terms of service. They have to describe what the Portal does with YouTube data (it only uploads videos and reads the channel name and the upload's processing status).
-   - Screenshots or a short screen recording of Connect a channel and Upload to YouTube.
-3. Google replies by email. It can take a few weeks.
-4. When it passes, tell Claude: one switch (`YOUTUBE_APP_AUDITED` in `src/lib/youtube/config.ts`) removes the "keeps uploads private" line from the dialog.
+## What brokers DO need: Google's sign-in verification
 
-Separately, so you don't have to reconnect every 7 days, the sign-in screen can be **published** (Audience → **Publish app** **(check on the page)**). Because the YouTube permissions are "sensitive", Google may ask for its own app verification before publishing, or keep showing the "hasn't verified this app" warning. That's a different review from the YouTube audit above **(check on the page)**.
-
-**Daily allowance**: a new Google Cloud project gets a daily allowance of YouTube API "units" (10,000 a day by default), and every upload uses a large share of it **(check the YouTube Data API's quota page for the current cost of an upload)**. If the allowance runs out, the upload stops with "YouTube's daily upload allowance for the Portal is used up. Try again tomorrow." The audit form above is also where you ask for more.
+While the app's sign-in screen is in **Testing**, only the test users you list can connect, and Google ends each connection after **7 days**. To open YouTube to brokers, the sign-in screen has to be verified and published (Google calls it brand verification plus sensitive scope verification; Google says it can take up to 10 days). The step-by-step packet is the doc "Google sign-in verification: submission packet" (linked from `docs/where-we-are.md`). In short: verify yachtpics.com in Google Search Console, fill in Branding (home page, privacy policy, logo), record a short screen video of connect + upload, paste the two permission justifications, submit.

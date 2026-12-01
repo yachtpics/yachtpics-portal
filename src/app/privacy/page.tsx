@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "How YachtPics Enterprises LLC collects, uses and protects information in the YachtPics Portal.",
 };
 
-const UPDATED = "October 18, 2026";
+const UPDATED = "December 1, 2026";
 
 /** Public — no login (middleware only guards /dashboard, /admin, /client). */
 export default function PrivacyPage() {
@@ -30,6 +30,7 @@ export default function PrivacyPage() {
           <li><strong>Client contacts</strong> — email addresses of the people a broker chooses to send a slideshow or gallery to, and whether they opened it.</li>
           <li><strong>Payments</strong> — subscriptions are processed by Stripe. Card details go directly to Stripe; we receive only limited information such as your plan, billing status and payment history.</li>
           <li><strong>Facebook and Instagram</strong> — only if you choose to connect them; see the section below.</li>
+          <li><strong>YouTube</strong> — only if you choose to connect a channel; see the section below.</li>
         </ul>
       </LegalSection>
 
@@ -70,6 +71,40 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection title="YouTube">
+        <p>
+          The Portal can upload a listing video or reel to a YouTube channel for you. It does this through <strong>YouTube API
+          Services</strong>. This is optional and only happens if you connect a channel. By connecting a channel you agree to be bound
+          by the <a href="https://www.youtube.com/t/terms" className="text-accent-700 underline" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>,
+          and Google&rsquo;s handling of your information is described in the{" "}
+          <a href="https://policies.google.com/privacy" className="text-accent-700 underline" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.
+        </p>
+        <p>When you connect, Google asks you which account and channel to use and which permissions to allow, and we store:</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>the channel&rsquo;s ID, name, handle and picture, so the Portal can show you which channel is connected;</li>
+          <li>the access and refresh tokens Google issues for that channel, stored encrypted (AES-256); and</li>
+          <li>for each video you upload: the title, description and visibility you chose, the upload&rsquo;s progress and status, and the resulting YouTube link.</li>
+        </ul>
+        <p>
+          We use this access <strong>only to upload the videos you choose</strong>, with the title, description and visibility you set,
+          to the channel you pick, and to show you whether YouTube has finished processing each one. We do not read your other videos,
+          comments, subscribers, analytics or viewing history, we do not change or delete anything on your channel, and we do not
+          upload anything you haven&rsquo;t asked us to. We do not sell this information, share it with third parties, or use it for
+          advertising. The Portal&rsquo;s use of information received from Google APIs adheres to the{" "}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" className="text-accent-700 underline" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
+          including the Limited Use requirements.
+        </p>
+        <p>
+          You can disconnect a channel at any time where you connected it in the Portal. Disconnecting deletes the stored tokens and
+          channel details from the Portal and asks Google to revoke the Portal&rsquo;s access. You can also remove the YachtPics Portal&rsquo;s
+          access yourself on the{" "}
+          <a href="https://myaccount.google.com/permissions" className="text-accent-700 underline" target="_blank" rel="noopener noreferrer">Google security settings page</a>;
+          when you do, we delete the related information within 30 days. Videos already uploaded to YouTube stay there until you
+          delete them on YouTube. For any privacy question or to ask us to delete your information, email{" "}
+          <a href="mailto:charlie@yachtpics.com" className="text-accent-700 underline">charlie@yachtpics.com</a>.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Service providers">
         <p>We use a small number of trusted providers to run the Portal. They process information only on our behalf and under their own security and privacy commitments:</p>
         <ul className="list-disc pl-5 space-y-2">
@@ -79,6 +114,7 @@ export default function PrivacyPage() {
           <li><strong>Stripe</strong> — subscription billing and payments.</li>
           <li><strong>Resend</strong> — sending the Portal&rsquo;s emails.</li>
           <li><strong>Meta (Facebook and Instagram)</strong> — only when you connect an account and ask us to post.</li>
+          <li><strong>Google (YouTube)</strong> — only when you connect a channel and ask us to upload.</li>
         </ul>
         <p>We may also disclose information if required by law, or to protect the rights, property or safety of YachtPics, our users or others.</p>
       </LegalSection>
@@ -86,7 +122,7 @@ export default function PrivacyPage() {
       <LegalSection title="Retention">
         <p>
           We keep account information and listing media for as long as your account is active, so the Portal can keep delivering and
-          sharing it. View analytics are kept while the related listing exists. Facebook and Instagram connection data is kept only
+          sharing it. View analytics are kept while the related listing exists. Facebook, Instagram and YouTube connection data is kept only
           until you disconnect. When an account is closed we delete or anonymise its personal information within 30 days, except where
           we must keep limited records (for example, billing records for tax purposes) or where backups roll over on their normal cycle.
         </p>
@@ -97,6 +133,7 @@ export default function PrivacyPage() {
           <li>Update your account details at any time in your Profile.</li>
           <li>Turn product emails off in your Profile or from the unsubscribe link.</li>
           <li>Disconnect Facebook and Instagram at any time in Profile &rarr; Social accounts.</li>
+          <li>Disconnect a YouTube channel at any time where you connected it, or on the Google security settings page.</li>
           <li>Ask us for a copy of your information, to correct it, or to delete your account and data by emailing <a href="mailto:charlie@yachtpics.com" className="text-accent-700 underline">charlie@yachtpics.com</a>. We respond within 30 days.</li>
         </ul>
       </LegalSection>

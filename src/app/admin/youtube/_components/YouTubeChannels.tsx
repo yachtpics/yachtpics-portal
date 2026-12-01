@@ -155,6 +155,12 @@ export default function YouTubeChannels({ connected, errorCode }: { connected: b
         <p className="text-xs text-ink-500 mt-2">
           One channel per Google sign-in. If the channel belongs to a Brand Account, pick it on Google&apos;s screen.
         </p>
+        <p className="text-xs text-ink-500 mt-2">
+          By connecting a channel you agree to the{" "}
+          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" className="underline">YouTube Terms of Service</a>.
+          See our <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a> and the{" "}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Google Privacy Policy</a>.
+        </p>
       </div>
 
       <ConfirmDeleteDialog

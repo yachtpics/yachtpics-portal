@@ -1,5 +1,15 @@
 # Where we are — October 6, 2026
 
+## Google paperwork: the plan CHANGED (Dec 1, 2026) — privacy page + setting PUSHED · packet doc written · waiting on Charlie
+
+- **What changed**: while preparing the "YouTube audit" packet I read Google's current pages. **YouTube reversed the private lock on Nov 2, 2026**: uploads from unaudited apps are no longer forced to Private (YouTube Data API revision history; `videos.insert` reference, both updated Nov 23, 2026). So the API audit is NOT needed to publish publicly; it is only for more than the default daily allowance (100 uploads a day). `YOUTUBE_APP_AUDITED` is now `true`, which removes the "keeps uploads private" line from the dialogs.
+- **What brokers actually need from Google**: the sign-in screen verified and published (brand verification + sensitive scope verification for `youtube.upload` and `youtube.readonly`). Google says up to 10 days. That removes the test-user list and the 7-day reconnect.
+- **Done for it**: Privacy Policy has a new **YouTube** section (YouTube API Services, YouTube Terms of Service + Google Privacy Policy links, what is stored, Limited Use statement, revoke on the Google security settings page, deletion), dated Dec 1, 2026; a "By connecting a channel you agree to the YouTube Terms of Service" line at both connect buttons (Admin → YouTube, and the closed broker section in Social accounts).
+- **Packet for Charlie**: Docs artifact "Google sign-in verification: submission packet" https://claude.ai/artifact/XSNSjBVoX5KbqysZbPjjC1 (steps, the two scope justifications, the screen-video shot list). He wants it submitted before/while he is in the Bahamas shooting the OBBWCC tournament.
+- **Charlie's steps** (about 40 minutes at his computer): verify yachtpics.com in Google Search Console with the Google account that owns the Cloud project; Branding (home page https://portal.yachtpics.com, privacy https://portal.yachtpics.com/privacy, logo, authorized domain yachtpics.com) → Verify branding → Publish; record the screen video (connect + upload, consent screen in English with the address bar visible), upload it Unlisted to YouTube; Verification Center → paste justifications + video link → submit.
+- **Not verified**: whether his Nov 30 test upload really shows as Unlisted in YouTube Studio (it should, under the new rule). Ask him.
+- Help: no change (admin only; the privacy page is public legal text, not Help).
+
 ## YouTube upload is ON for Charlie (set up Nov 30, 2026, evening) — WORKING · first real upload done
 
 - Charlie did Parts 1, 2, 4, 5 of `docs/youtube-setup.md`; Claude applied the migration (Part 3) with his go-ahead and verified it (2 tables, RLS on, no anon/authenticated grants, `demo_readonly_gaps()` empty).
