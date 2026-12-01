@@ -22,6 +22,8 @@ import BillForBoatButton from "./BillForBoatButton";
 import ListingEngagement from "@/components/ListingEngagement";
 import SortableVideoList from "@/components/SortableVideoList";
 import { YouTubeVideoControl, useYouTubeListing } from "@/components/admin/YouTubeUpload";
+import PublishDialog, { PublishSummary } from "@/components/PublishDialog";
+import { fetchVideoFile } from "@/components/ShareFromPhone";
 import { arrayMove } from "@dnd-kit/sortable";
 // Photo management (grid, upload, replace, delete, order, categories, cover,
 // lightbox, saving originals) is shared with the broker listing page.
@@ -247,6 +249,9 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
   const videoInputRef = useRef<HTMLInputElement>(null);
   // "Upload to YouTube" per video (admin only): one shared read for the listing.
   const youtube = useYouTubeListing(listing.id);
+  // The Publish panel (Dec 1, phase 1): a listing video → YouTube. Upload to
+  // YouTube above stays as it is for now.
+  const [publishVideo, setPublishVideo] = useState<Video | null>(null);
 
   // Slideshow toggle and reorder go through /api/admin/videos/[id] (service
   // role): the repo's videos RLS has no admin update policy, and an update RLS
@@ -1397,6 +1402,15 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
           </div>
         )}
 
+        {publishVideo && (
+          <PublishDialog
+            source={{ kind: "listing_video", id: publishVideo.id }}
+            title={`${listing.vessel_name ?? "Listing"} \u00b7 ${publishVideo.title || publishVideo.filename || "Video"}`}
+            defaultCaption=""
+            getShareFile={publishVideo.url ? () => fetchVideoFile(publishVideo.url as string, publishVideo.filename || "video.mp4") : undefined}
+            onClose={() => setPublishVideo(null)}
+          />
+        )}
         {videos.length === 0 ? (
           <div
             onClick={() => videoInputRef.current?.click()}
@@ -1440,6 +1454,15 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
                       />
                     </div>
                     <YouTubeVideoControl yt={youtube} videoId={video.id} />
+                    {youtube.state.kind === "ready" && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <button onClick={() => setPublishVideo(video)}
+                          className="text-xs font-medium text-accent-700 hover:text-accent-800 transition-colors duration-fast ease-quiet">
+                          Publish
+                        </button>
+                        <PublishSummary kind="listing_video" id={video.id} />
+                      </div>
+                    )}
                   </div>
                   <button
                     onClick={() => toggleVideoSlideshow(video.id, video.in_slideshow !== false)}

@@ -16,6 +16,9 @@ export const YOUTUBE_CONNECT_ERRORS: Record<string, string> = {
   channel_read: "Connected to Google, but couldn't read the YouTube channel. Try again in a minute.",
   scope: "Google didn't give permission to upload. Press Connect a channel again and tick both boxes on Google's screen.",
   save: "Couldn't save the channel. Try again.",
+  // Brokers' own channels (/api/youtube/*, Publish panel, Dec 1).
+  not_open: "Connecting a YouTube channel here isn't open yet.",
+  admin: "YachtPics channels are connected in Admin → YouTube.",
 };
 
 export function youtubeConnectError(code: string | null | undefined): string | null {

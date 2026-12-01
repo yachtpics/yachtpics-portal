@@ -1,6 +1,9 @@
 /**
  * Job `youtube_upload` — send one listing video to YouTube (Nov 27, 2026).
- * Admin only; started by POST /api/admin/youtube/uploads.
+ * Started by POST /api/admin/youtube/uploads (admin, listing videos) or by
+ * the Publish panel, POST /api/publish (Dec 1: listing videos AND reels —
+ * a row whose source_kind is reel_service_job / listing_reel carries its own
+ * video_path, see reelSource below).
  *
  * params: { uploadId } — the row in public.youtube_uploads. That row, not the
  * job cursor, is the source of truth (status, bytes_sent, the session URL,
@@ -25,6 +28,7 @@
  * an expected problem, so the runner's own retry counter only sees real bugs.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { r2SignedGetUrl, r2VideoConfigured } from "@/lib/r2";
 import { signVideoUrl } from "@/lib/videoUrls";
 import {
   YOUTUBE_CATEGORY_ID, YOUTUBE_CHUNK_BYTES, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_MAX_CONSECUTIVE_FAILURES,
@@ -146,7 +150,28 @@ async function onGoogleError(s: Step, v: GoogleErrorVerdict, where: string): Pro
 
 type Source = { url: string; filename: string | null };
 
+/**
+ * A reel (Publish panel, migration 20261201): the file is the key copied onto
+ * the row when the upload was started — a Reel Service reel's video_path, or
+ * a browser-made listing reel uploaded to social-uploads/. Both live in the
+ * private R2 video bucket; a fresh 1-hour signed link is made per batch.
+ */
+async function reelSource(s: Step): Promise<Source | StepResult> {
+  const path = s.row.video_path ?? "";
+  if (!path) return fail(s, "This upload has no video file.");
+  if (s.row.storage_host && s.row.storage_host !== "r2") return fail(s, `Reels stored on "${s.row.storage_host}" can't be sent to YouTube yet.`);
+  if (!r2VideoConfigured()) return transient(s, "Video storage isn't configured.");
+  try {
+    const url = await r2SignedGetUrl(path, { expiresIn: 3600 });
+    return { url, filename: path.split("/").pop() ?? "reel.mp4" };
+  } catch (e) {
+    return transient(s, `Couldn't open the reel in storage (${e instanceof Error ? e.message : String(e)}).`);
+  }
+}
+
 async function videoSource(s: Step): Promise<Source | StepResult> {
+  // Rows from before the Publish migration have no source_kind: listing videos.
+  if (s.row.source_kind && s.row.source_kind !== "listing_video") return reelSource(s);
   if (!s.row.video_id) return fail(s, "The video was deleted from the Portal.");
   const { data: v, error } = await s.svc
     .from("videos")

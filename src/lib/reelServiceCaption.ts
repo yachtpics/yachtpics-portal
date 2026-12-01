@@ -21,7 +21,7 @@ import { signResizedPath } from "@/lib/photoStore";
  * The "Every photo: {YachtPics share link}?via=social" line (Nov 1) is NOT
  * written into the stored caption — brokers see and copy these captions on
  * /dashboard/reels, and the share link is YachtPics' own (always live, views
- * reported as "YachtPics social"). SocialPostDialog appends it when WE post
+ * reported as "YachtPics social"). PublishDialog appends it when WE post
  * the reel to Facebook / Instagram (src/lib/ypShare.ts withSlideshowLine).
  *
  * Counters (migration 20261023b): caption_variant, caption_rewrites,

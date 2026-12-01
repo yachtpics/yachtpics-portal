@@ -1,18 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { youtubeConnectError } from "@/lib/youtube/messages";
 
 /**
  * Profile → Social accounts.
  *
  * Connect a Facebook Page (and the Instagram professional account linked to
- * it) so finished reels can be posted from the portal. Renders nothing unless
- * the server says the feature is open to this viewer (META_APP_ID set, and
- * admin — or brokers once SOCIAL_PUBLISHING_FOR_BROKERS is on).
+ * it) so finished reels can be posted from the portal. The Facebook part
+ * renders only when the server says it is open to this viewer (META_APP_ID
+ * set, and admin — or brokers once SOCIAL_PUBLISHING_FOR_BROKERS is on).
+ *
+ * YouTube (Publish panel, Dec 1): a broker's own channels and their office's,
+ * with Connect a YouTube channel. Shown only when GET /api/youtube/channels
+ * says it is open (PUBLISH_FOR_BROKERS, Google set up, migration 20261201);
+ * admins connect the YachtPics channels in Admin → YouTube instead, so for
+ * them this part stays hidden. Today it renders nothing for anyone.
  */
 
 type Connection = { id: string; page_id: string; page_name: string | null; ig_user_id: string | null; ig_username: string | null; connected_at: string };
 type PendingPage = { id: string; name: string; ig_user_id: string | null; ig_username: string | null; connected: boolean };
+type YouTubeChannel = { id: string; title: string | null; handle: string | null; thumbnailUrl: string | null; needsReconnect: boolean; scope: "mine" | "office" };
+type YouTubeState = { open: boolean; channels: YouTubeChannel[]; error?: string };
+
 type State = {
   configured: boolean; allowed: boolean; isAdmin: boolean; missing?: string[];
   connections: Connection[]; pending: PendingPage[] | null; pendingError?: string; error?: string;
@@ -25,6 +35,35 @@ export function pagePicture(pageId: string) {
 
 /** Help page entry on where the Portal can post (section id on the Help page). */
 const HELP_WHERE_TO_POST = "/dashboard/help#where-can-the-portal-post";
+
+/**
+ * The short how-to for a personal Instagram (Charlie's brief, Nov 29): plain,
+ * no pressure. Apps can't post to personal Instagram accounts; a free
+ * professional account can be posted to once it is linked to the Page.
+ */
+function PersonalInstagramHowTo() {
+  return (
+    <details className="mt-3 text-xs text-ink-600">
+      <summary className="cursor-pointer font-semibold text-ink-700">Have a personal Instagram?</summary>
+      <div className="mt-1.5 space-y-1 leading-relaxed">
+        <p>
+          Instagram only lets apps post to professional accounts. Switching is free and takes about a minute, and you keep
+          your posts and followers.
+        </p>
+        <ol className="list-decimal ml-4 space-y-0.5">
+          <li>In the Instagram app, open your profile, then the menu, then Settings.</li>
+          <li>Find Account type and tools, then Switch to professional account.</li>
+          <li>Choose Creator or Business, and link it to your Facebook Page when Instagram asks.</li>
+          <li>Come back here and click Connect Facebook &amp; Instagram again.</li>
+        </ol>
+        <p className="text-ink-500">
+          Instagram moves these menus now and then; look for the closest match. Rather keep it personal? Share from my
+          phone posts it from your phone instead.
+        </p>
+      </div>
+    </details>
+  );
+}
 
 /** Quiet note under a Page that has no Instagram account linked to it. */
 function NoInstagramNote() {
@@ -43,6 +82,17 @@ export default function SocialAccounts() {
   const [msg, setMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
 
+  const [yt, setYt] = useState<YouTubeState | null>(null);
+  const loadYouTube = useCallback(async () => {
+    try {
+      const res = await fetch("/api/youtube/channels", { cache: "no-store" });
+      if (!res.ok) { setYt(null); return; }
+      setYt((await res.json()) as YouTubeState);
+    } catch {
+      setYt(null);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/social/connections", { cache: "no-store" });
@@ -54,6 +104,20 @@ export default function SocialAccounts() {
       setS(null);
     }
   }, []);
+
+  useEffect(() => {
+    void loadYouTube();
+    // Back from Google (?youtube=connected / ?youtube_error=<code>).
+    const yq = new URLSearchParams(window.location.search);
+    if (yq.get("youtube") === "connected") setMsg({ type: "success", text: "YouTube channel connected." });
+    const ye = youtubeConnectError(yq.get("youtube_error"));
+    if (ye) setMsg({ type: "error", text: ye });
+    if (yq.get("youtube") || yq.get("youtube_error")) {
+      yq.delete("youtube"); yq.delete("youtube_error");
+      const rest = yq.toString();
+      window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+    }
+  }, [loadYouTube]);
 
   useEffect(() => {
     void load();
@@ -68,7 +132,23 @@ export default function SocialAccounts() {
     }
   }, [load]);
 
-  if (!s || !s.allowed) return null;
+  const metaOpen = !!s && s.allowed;
+  const ytOpen = !!yt && yt.open;
+  if (!metaOpen && !ytOpen) return null;
+
+  async function disconnectYouTube(c: YouTubeChannel) {
+    if (!window.confirm(`Disconnect ${c.title ?? "this channel"}? The Portal deletes its stored YouTube permission right away. Videos already on YouTube stay there.`)) return;
+    setBusy(c.id); setMsg(null);
+    try {
+      const res = await fetch(`/api/youtube/channels?id=${encodeURIComponent(c.id)}`, { method: "DELETE" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d?.error ?? "Couldn\u2019t disconnect.");
+      setMsg({ type: "success", text: `Disconnected ${c.title ?? "the channel"}.` });
+      await loadYouTube();
+    } catch (e) {
+      setMsg({ type: "error", text: e instanceof Error ? e.message : "Couldn\u2019t disconnect." });
+    } finally { setBusy(""); }
+  }
 
   async function choose() {
     if (picked.length === 0) return;
@@ -111,11 +191,15 @@ export default function SocialAccounts() {
     <section id="social-accounts" className="bg-white border border-hairline rounded-card shadow-elev-1 p-6 mb-5 scroll-mt-6">
       <div className="flex items-center gap-2 mb-1">
         <h2 className="text-h2 text-ink-900">Social accounts</h2>
-        {s.isAdmin && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-ink-100 text-ink-600">Admin only for now</span>}
+        {s?.isAdmin && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-ink-100 text-ink-600">Admin only for now</span>}
       </div>
       <p className="text-ink-500 text-sm mb-5">
-        Connect your Facebook Page and its linked Instagram account to post finished reels straight from the portal.
-        We only publish the reels you choose &mdash; we never read your messages, comments or followers.
+        {metaOpen && ytOpen
+          ? "Connect your YouTube channel, and your Facebook Page with its linked Instagram account, to publish videos and reels straight from the Portal."
+          : metaOpen
+            ? "Connect your Facebook Page and its linked Instagram account to post finished reels straight from the portal."
+            : "Connect your YouTube channel to publish videos and reels straight from the Portal."}
+        {" "}We only publish what you choose &mdash; we never read your messages, comments or followers.
       </p>
 
       {msg && (
@@ -123,6 +207,49 @@ export default function SocialAccounts() {
           {msg.text}
         </div>
       )}
+      {ytOpen && yt && (
+        <div className="mb-6">
+          <p className="label-caps mb-2">YouTube</p>
+          {yt.error && <p className="mb-2 text-sm text-danger-700">{yt.error}</p>}
+          {yt.channels.length > 0 && (
+            <ul className="divide-y divide-hairline mb-3">
+              {yt.channels.map((c) => (
+                <li key={c.id} className="py-3 flex items-center gap-3">
+                  {c.thumbnailUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.thumbnailUrl} alt="" className="h-10 w-10 rounded-full bg-ink-100 object-cover" />
+                  ) : (
+                    <span className="h-10 w-10 rounded-full bg-ink-100" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-ink-900 truncate">{c.title ?? c.handle ?? "YouTube channel"}</p>
+                    {c.needsReconnect
+                      ? <p className="text-xs font-semibold text-danger-700">YouTube needs this channel connected again.</p>
+                      : <p className="text-xs text-ink-500">{c.scope === "office" ? "Your office\u2019s channel" : c.handle ?? "Your channel"}</p>}
+                  </div>
+                  {c.needsReconnect && c.scope === "mine" && (
+                    <a href="/api/youtube/connect" className="text-xs font-semibold text-danger-700 hover:underline">Connect again</a>
+                  )}
+                  {c.scope === "mine" && (
+                    <button onClick={() => void disconnectYouTube(c)} disabled={!!busy}
+                      className="text-xs text-danger-600 hover:text-danger-700 disabled:opacity-50">
+                      {busy === c.id ? "Disconnecting\u2026" : "Disconnect"}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <a href="/api/youtube/connect" className="inline-flex items-center gap-2 bg-ink-900 hover:bg-ink-800 text-white text-sm font-semibold px-4 py-2.5 rounded-ctl transition-colors duration-fast ease-quiet">
+            {yt.channels.some((c) => c.scope === "mine") ? "Connect another YouTube channel" : "Connect a YouTube channel"}
+          </a>
+          <p className="text-ink-500 text-xs mt-2">Google asks which account and channel to use. One sign-in connects one channel.</p>
+        </div>
+      )}
+
+      {metaOpen && s && (
+      <>
+      {ytOpen && <p className="label-caps mb-2">Facebook &amp; Instagram</p>}
       {s.error && <p className="mb-4 text-sm text-danger-700">{s.error}</p>}
 
       {!s.configured ? (
@@ -202,7 +329,10 @@ export default function SocialAccounts() {
             <a href={HELP_WHERE_TO_POST} className="underline hover:text-ink-700">Show me how</a>{" · "}
             <a href="/privacy" className="underline hover:text-ink-700">Privacy</a>
           </p>
+          <PersonalInstagramHowTo />
         </>
+      )}
+      </>
       )}
     </section>
   );

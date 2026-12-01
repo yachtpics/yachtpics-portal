@@ -1,0 +1,819 @@
+/**
+ * The Publish panel — server side (Dec 1, 2026). Server only, service role.
+ *
+ *   publishViewer()   who is asking, whether the panel is open to them, and
+ *                     which channel TYPES are.
+ *   resolveSource()   the thing being published, after the SAME access check
+ *                     the existing routes use for it.
+ *   listTargets()     "Where to publish": the channels this viewer may send
+ *                     this source to, and why the others can't be ticked.
+ *   sourceStatus()    one merged list across social_posts and youtube_uploads.
+ *   publish()         fans out to the existing machinery: publishSocial()
+ *                     (the body of /api/social/publish) for Facebook /
+ *                     Instagram, a youtube_uploads row + the youtube_upload
+ *                     job for YouTube. One failed target never stops another.
+ *
+ * Nothing here returns a token, a sealed token or an upload session URL:
+ * every query names its columns, and none of them is a token column or
+ * upload_session_url.
+ *
+ * Works with migration 20261201_publish_panel.sql unapplied: every new column
+ * is probed first (youtubeChannelScopeReady / youtubeUploadSourceReady /
+ * socialOfficeReady) and only the parts that need it say "not set up yet".
+ */
+import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { assertListingAccess } from "@/lib/assertListingAccess";
+import { demoGuard } from "@/lib/demoServer";
+import { createClient as createServerClient } from "@/lib/supabase/server";
+import { enqueueJob, jobsBaseUrl, kickWorker } from "@/lib/jobs/queue";
+import { MAX_CAPTION, SOCIAL_PUBLISHING_FOR_BROKERS, metaConfigured, type SocialPlatform } from "@/lib/meta/config";
+import { publishSocial } from "@/lib/meta/publishRequest";
+import { advancePost, socialViewer, POST_COLUMNS, type SocialPostRow, type SocialViewer } from "@/lib/meta/server";
+import {
+  YOUTUBE_APP_AUDITED, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_NOT_SET_UP, isYouTubePrivacy, youtubeConfigured,
+  type YouTubePrivacy,
+} from "@/lib/youtube/config";
+import { sanitizeDescription, sanitizeTitle } from "@/lib/youtube/metadata";
+import {
+  isMissingYouTubeSchema, listingPrefill, settleStalledUploads, youtubeChannelScopeReady, youtubeReadiness,
+  youtubeUploadSourceReady, type UploadRow,
+} from "@/lib/youtube/server";
+import { r2VideoConfigured, r2VideoSize } from "@/lib/r2";
+import { SOCIAL_UPLOAD_PREFIX } from "@/lib/videoUploadTarget";
+import {
+  CHANNEL_LABEL, PUBLISH_FOR_BROKERS, PUBLISH_NOT_SET_UP,
+  type ChannelScope, type ChannelType, type PublishSourceKind, type PublishState, type PublishStatus, type PublishTarget,
+} from "./config";
+
+// ─── who is asking ──────────────────────────────────────────────────────────
+
+export type PublishViewer = {
+  userId: string;
+  isAdmin: boolean;
+  isBroker: boolean;
+  demo: boolean;
+  brokerageId: string | null;
+  isOfficeAdmin: boolean;
+  /** The panel is shown to this viewer at all. Never true for a demo account. */
+  panel: boolean;
+  /** Which channel types are open to this viewer (connections and config aside). */
+  types: Record<ChannelType, boolean>;
+  svc: SupabaseClient;
+  social: SocialViewer;
+};
+
+/**
+ * The signed-in viewer, or null. Builds on socialViewer() so Facebook /
+ * Instagram are open exactly when they are today (its `allowed`).
+ *   panel   — admin; or a broker once PUBLISH_FOR_BROKERS; never a demo account
+ *             (the read-only demo AND the filming account).
+ *   youtube — admin now; brokers when PUBLISH_FOR_BROKERS.
+ */
+export async function publishViewer(): Promise<PublishViewer | null> {
+  const social = await socialViewer();
+  if (!social) return null;
+  const svc = social.svc;
+  const { data: me } = await svc
+    .from("profiles")
+    .select("role, brokerage_id, is_brokerage_admin")
+    .eq("id", social.userId)
+    .maybeSingle();
+  const role = (me?.role as string | null) ?? null;
+  const isAdmin = social.isAdmin;
+  const isBroker = role === "broker" || !role;
+  const demo = social.demo;
+  const panel = !demo && (isAdmin || (PUBLISH_FOR_BROKERS && isBroker));
+  const brokerageId = (me?.brokerage_id as string | null) ?? null;
+  const youtube = panel && (isAdmin || PUBLISH_FOR_BROKERS);
+  const meta = panel && social.allowed;
+  return {
+    userId: social.userId,
+    isAdmin,
+    isBroker,
+    demo,
+    brokerageId,
+    isOfficeAdmin: me?.is_brokerage_admin === true && !!brokerageId,
+    panel,
+    types: { youtube, facebook: meta, instagram: meta },
+    svc,
+    social,
+  };
+}
+
+// ─── the source ─────────────────────────────────────────────────────────────
+
+export type SourceRef = {
+  kind: PublishSourceKind;
+  /** listing_video: videos.id · reel_service_job: reel_service_jobs.id · listing_reel: listings.id */
+  id: string;
+};
+
+export type ResolvedSource = SourceRef & {
+  /** Whose post this is (the listing's or reel's broker). */
+  brokerId: string;
+  listingId: string | null;
+  /** Reel Service reels: the job's file (copied onto a YouTube upload row). */
+  videoPath: string | null;
+  storageHost: string | null;
+  jobStatus: string | null;
+};
+
+type Refusal = { response: NextResponse };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function refuse(status: number, error: string): Refusal {
+  return { response: NextResponse.json({ error }, { status }) };
+}
+
+/**
+ * Load a source after the same access check the existing routes use:
+ *   listing_video / listing_reel — assertListingAccess (owner, admin,
+ *     assistant, office admin; never a co-broker).
+ *   reel_service_job — the rule of /api/reel-service/jobs/[id]/url: an admin;
+ *     else the broker or a linked assistant, delivered reels only.
+ */
+export async function resolveSource(v: PublishViewer, ref: SourceRef): Promise<ResolvedSource | Refusal> {
+  if (!UUID.test(ref.id)) return refuse(400, "Unknown video.");
+  const svc = v.svc;
+
+  if (ref.kind === "listing_video") {
+    const { data: video } = await svc.from("videos").select("id, listing_id").eq("id", ref.id).maybeSingle();
+    if (!video?.listing_id) return refuse(404, "Video not found.");
+    const access = await assertListingAccess(svc, video.listing_id as string, v.userId);
+    if (access instanceof NextResponse) return { response: access };
+    return { ...ref, brokerId: access.brokerId, listingId: video.listing_id as string, videoPath: null, storageHost: null, jobStatus: null };
+  }
+
+  if (ref.kind === "listing_reel") {
+    const access = await assertListingAccess(svc, ref.id, v.userId);
+    if (access instanceof NextResponse) return { response: access };
+    return { ...ref, brokerId: access.brokerId, listingId: ref.id, videoPath: null, storageHost: null, jobStatus: null };
+  }
+
+  const { data: job } = await svc
+    .from("reel_service_jobs")
+    .select("id, broker_id, listing_id, status, video_path, storage_host")
+    .eq("id", ref.id)
+    .maybeSingle();
+  if (!job) return refuse(404, "Reel not found.");
+  if (!v.isAdmin) {
+    if (job.status !== "delivered") return refuse(404, "Reel not found.");
+    let allowed = job.broker_id === v.userId;
+    if (!allowed) {
+      const { data: link } = await svc.from("broker_assistants").select("id")
+        .eq("broker_id", job.broker_id).eq("assistant_id", v.userId).maybeSingle();
+      allowed = !!link;
+    }
+    if (!allowed) return refuse(404, "Reel not found.");
+  }
+  return {
+    ...ref,
+    brokerId: job.broker_id as string,
+    listingId: (job.listing_id as string | null) ?? null,
+    videoPath: (job.video_path as string | null) ?? null,
+    storageHost: (job.storage_host as string | null) ?? null,
+    jobStatus: (job.status as string | null) ?? null,
+  };
+}
+
+/**
+ * May this viewer post this source to Facebook / Instagram? Mirrors
+ * /api/social/publish exactly: listing reels admin only; Reel Service reels
+ * admin, or (SOCIAL_PUBLISHING_FOR_BROKERS) the broker's own delivered reel.
+ * Listing videos (16:9, long) aren't sent to Facebook / Instagram here.
+ */
+function socialSourceProblem(v: PublishViewer, src: ResolvedSource): string | null {
+  if (src.kind === "listing_video") return "Facebook and Instagram take reels. Make a reel of this boat to post it there.";
+  if (v.isAdmin) return null;
+  if (src.kind === "listing_reel") return "Only YachtPics can post this reel to Facebook or Instagram for now.";
+  if (!SOCIAL_PUBLISHING_FOR_BROKERS || src.brokerId !== v.userId || src.jobStatus !== "delivered") {
+    return "Only your own delivered reels can be posted.";
+  }
+  return null;
+}
+
+// ─── wording ────────────────────────────────────────────────────────────────
+
+function youtubeConnectHref(v: PublishViewer): string {
+  return v.isAdmin ? "/admin/youtube" : "/dashboard/profile#social-accounts";
+}
+function youtubeConnectPlace(v: PublishViewer): string {
+  return v.isAdmin ? "Admin → YouTube" : "Profile → Social accounts";
+}
+const SOCIAL_CONNECT_HREF = "/dashboard/profile#social-accounts";
+
+function youtubeReconnectLine(v: PublishViewer, label: string): string {
+  return `YouTube needs ${label} connected again. Go to ${youtubeConnectPlace(v)} and connect it.`;
+}
+function metaReconnectLine(label: string): string {
+  return `Facebook needs ${label} connected again. Go to Profile → Social accounts and click Connect Facebook & Instagram.`;
+}
+
+/**
+ * A Meta error that means the stored Page permission no longer works (token
+ * expired or revoked, password changed, app removed, permission withdrawn).
+ * social_posts.error keeps Meta's own sentence; this reads it.
+ */
+export function isMetaTokenProblem(message: string | null | undefined): boolean {
+  const m = message ?? "";
+  return /\(#190\)|access token|session has expired|session is invalid|validating access token|not authorized application|has not authorized|changed (his|her|their) password|permissions? (error|to)|requires (the )?pages_|was removed/i.test(m);
+}
+
+// ─── schema probes for the social side ──────────────────────────────────────
+
+let socialOfficeSeen = false;
+/** social_connections has brokerage_id (migration 20261201). */
+export async function socialOfficeReady(svc: SupabaseClient): Promise<boolean> {
+  if (socialOfficeSeen) return true;
+  const { error } = await svc.from("social_connections").select("brokerage_id").limit(1);
+  if (!error) socialOfficeSeen = true;
+  return socialOfficeSeen;
+}
+
+// ─── targets ────────────────────────────────────────────────────────────────
+
+type ChannelRowLite = {
+  id: string; title: string | null; handle: string | null; needs_reconnect: boolean;
+  owner_id?: string | null; brokerage_id?: string | null;
+};
+
+type ConnectionLite = {
+  id: string; broker_id: string; page_id: string; page_name: string | null; ig_user_id: string | null; ig_username: string | null;
+  updated_at: string | null; connected_at: string | null; brokerage_id?: string | null;
+};
+
+const CONNECTION_COLUMNS = "id, broker_id, page_id, page_name, ig_user_id, ig_username, updated_at, connected_at";
+
+function channelLabel(c: { title: string | null; handle: string | null }): string {
+  return c.title || c.handle || "YouTube channel";
+}
+
+/** YouTube channels this viewer may upload to, with their scope. */
+async function youtubeChannelsFor(v: PublishViewer): Promise<{ channels: (ChannelRowLite & { scope: ChannelScope })[]; problem?: string }> {
+  const svc = v.svc;
+  const scoped = await youtubeChannelScopeReady(svc);
+  if (v.isAdmin) {
+    let q = svc.from("youtube_channels").select("id, title, handle, needs_reconnect").order("created_at", { ascending: true });
+    if (scoped) q = q.is("owner_id", null).is("brokerage_id", null);
+    const { data, error } = await q;
+    if (error) return { channels: [], problem: isMissingYouTubeSchema(error) ? YOUTUBE_NOT_SET_UP : error.message };
+    return { channels: ((data ?? []) as ChannelRowLite[]).map((c) => ({ ...c, scope: "yachtpics" as ChannelScope })) };
+  }
+  // Brokers: their own channels and their office's. Needs the migration.
+  if (!scoped) return { channels: [], problem: PUBLISH_NOT_SET_UP };
+  const filters = [`owner_id.eq.${v.userId}`];
+  if (v.brokerageId) filters.push(`brokerage_id.eq.${v.brokerageId}`);
+  const { data, error } = await svc
+    .from("youtube_channels")
+    .select("id, title, handle, needs_reconnect, owner_id, brokerage_id")
+    .or(filters.join(","))
+    .order("created_at", { ascending: true });
+  if (error) return { channels: [], problem: error.message };
+  return {
+    channels: ((data ?? []) as ChannelRowLite[]).map((c) => ({ ...c, scope: (c.owner_id === v.userId ? "mine" : "office") as ChannelScope })),
+  };
+}
+
+/** Facebook Pages this viewer may post to, with their scope (mirrors today's admin picker: an admin may use any connected Page). */
+async function socialConnectionsFor(v: PublishViewer, src: ResolvedSource): Promise<(ConnectionLite & { scope: ChannelScope; ownerName?: string })[]> {
+  const svc = v.svc;
+  const office = await socialOfficeReady(svc);
+  const cols = office ? `${CONNECTION_COLUMNS}, brokerage_id` : CONNECTION_COLUMNS;
+  let rows: ConnectionLite[] = [];
+  if (v.isAdmin) {
+    const { data } = await svc.from("social_connections").select(cols).order("connected_at", { ascending: true });
+    rows = (data ?? []) as unknown as ConnectionLite[];
+  } else {
+    const { data: own } = await svc.from("social_connections").select(cols).eq("broker_id", v.userId).order("connected_at", { ascending: true });
+    rows = (own ?? []) as unknown as ConnectionLite[];
+    // An office Page, for a source of a broker in the same office.
+    if (office && v.brokerageId) {
+      const { data: owner } = await svc.from("profiles").select("brokerage_id").eq("id", src.brokerId).maybeSingle();
+      if (owner?.brokerage_id && owner.brokerage_id === v.brokerageId) {
+        const { data: off } = await svc.from("social_connections").select(cols).eq("brokerage_id", v.brokerageId).order("connected_at", { ascending: true });
+        ((off ?? []) as unknown as ConnectionLite[]).forEach((c) => { if (!rows.some((r) => r.id === c.id)) rows.push(c); });
+      }
+    }
+  }
+  const others = rows.filter((c) => c.broker_id !== v.userId && !c.brokerage_id).map((c) => c.broker_id);
+  const names: Record<string, string> = {};
+  if (others.length) {
+    const { data: people } = await svc.from("profiles").select("id, first_name, last_name, display_email")
+      .in("id", others.filter((x, i, a) => a.indexOf(x) === i));
+    (people ?? []).forEach((p: { id: string; first_name: string | null; last_name: string | null; display_email: string | null }) => {
+      names[p.id] = [p.first_name, p.last_name].filter(Boolean).join(" ") || p.display_email || "Broker";
+    });
+  }
+  return rows.map((c) => {
+    if (c.brokerage_id) return { ...c, scope: "office" as ChannelScope };
+    if (c.broker_id === v.userId) return { ...c, scope: (v.isAdmin ? "yachtpics" : "mine") as ChannelScope };
+    return { ...c, scope: "broker" as ChannelScope, ownerName: names[c.broker_id] ?? "Broker" };
+  });
+}
+
+/**
+ * Pages whose stored permission Meta has refused: the newest post on that
+ * connection failed with a token error after the connection was last saved.
+ * (social_connections has no needs-reconnect flag of its own; connecting the
+ * Page again updates updated_at, which clears this.)
+ */
+async function metaReconnectIds(svc: SupabaseClient, conns: ConnectionLite[]): Promise<Record<string, boolean>> {
+  const out: Record<string, boolean> = {};
+  if (!conns.length) return out;
+  const { data } = await svc
+    .from("social_posts")
+    .select("connection_id, status, error, updated_at")
+    .in("connection_id", conns.map((c) => c.id))
+    .order("updated_at", { ascending: false })
+    .limit(200);
+  const seen: Record<string, boolean> = {};
+  ((data ?? []) as { connection_id: string; status: string; error: string | null; updated_at: string | null }[]).forEach((p) => {
+    if (seen[p.connection_id]) return;
+    if (p.status === "cancelled") return;
+    seen[p.connection_id] = true;
+    const conn = conns.filter((c) => c.id === p.connection_id)[0];
+    const savedAt = Date.parse(conn?.updated_at ?? conn?.connected_at ?? "") || 0;
+    if (p.status === "failed" && isMetaTokenProblem(p.error) && (Date.parse(p.updated_at ?? "") || 0) > savedAt) out[p.connection_id] = true;
+  });
+  return out;
+}
+
+export type YouTubePrefill = { title: string; description: string; listingHasLink: boolean; privateUntilAudit: boolean };
+
+export type TargetsAnswer = {
+  open: boolean;
+  targets: PublishTarget[];
+  youtube: YouTubePrefill | null;
+  /** Facebook / Instagram scheduling is offered (Meta posting is open for this source). */
+  canSchedule: boolean;
+};
+
+/** "Where to publish" for one source. */
+export async function listTargets(v: PublishViewer, src: ResolvedSource): Promise<TargetsAnswer> {
+  const targets: PublishTarget[] = [];
+  let youtube: YouTubePrefill | null = null;
+
+  // YouTube
+  if (v.types.youtube) {
+    const href = youtubeConnectHref(v);
+    const ready = await youtubeReadiness(v.svc);
+    const reelNeedsMigration = src.kind !== "listing_video" && !(await youtubeUploadSourceReady(v.svc));
+    if (!ready.configured) {
+      targets.push({ type: "youtube", connectionId: "", label: "YouTube", scope: "yachtpics", needsReconnect: false, reason: YOUTUBE_NOT_SET_UP });
+    } else if (!ready.ready) {
+      targets.push({ type: "youtube", connectionId: "", label: "YouTube", scope: "yachtpics", needsReconnect: false, reason: "The database update for YouTube hasn't been applied yet." });
+    } else if (reelNeedsMigration) {
+      targets.push({ type: "youtube", connectionId: "", label: "YouTube", scope: "yachtpics", needsReconnect: false, reason: "Publishing reels to YouTube isn't set up yet." });
+    } else {
+      const list = await youtubeChannelsFor(v);
+      if (list.problem) {
+        targets.push({ type: "youtube", connectionId: "", label: "YouTube", scope: v.isAdmin ? "yachtpics" : "mine", needsReconnect: false, reason: list.problem });
+      } else if (list.channels.length === 0) {
+        targets.push({
+          type: "youtube", connectionId: "", label: "YouTube", scope: v.isAdmin ? "yachtpics" : "mine", needsReconnect: false,
+          reason: "No YouTube channel is connected yet.", connectHref: href,
+        });
+      } else {
+        list.channels.forEach((c) => {
+          const label = channelLabel(c);
+          targets.push({
+            type: "youtube", connectionId: c.id, label, scope: c.scope, needsReconnect: !!c.needs_reconnect,
+            reason: c.needs_reconnect ? youtubeReconnectLine(v, label) : undefined,
+            connectHref: c.needs_reconnect ? href : undefined,
+          });
+        });
+      }
+      if (src.listingId) {
+        const pre = await listingPrefill(v.svc, src.listingId);
+        if (pre) {
+          youtube = {
+            title: pre.title,
+            description: src.kind === "listing_video" ? pre.description : "",
+            listingHasLink: !!pre.youtubeUrl,
+            privateUntilAudit: !YOUTUBE_APP_AUDITED,
+          };
+        }
+      }
+    }
+  }
+
+  // Facebook / Instagram
+  let canSchedule = false;
+  if (src.kind !== "listing_video") {
+    if (v.isAdmin && !metaConfigured()) {
+      targets.push({ type: "facebook", connectionId: "", label: "Facebook Page", scope: "yachtpics", needsReconnect: false, reason: "Facebook isn't configured on the portal yet." });
+    } else if (v.types.facebook) {
+      const problem = socialSourceProblem(v, src);
+      if (problem) {
+        targets.push({ type: "facebook", connectionId: "", label: "Facebook Page", scope: "mine", needsReconnect: false, reason: problem });
+      } else {
+        const conns = await socialConnectionsFor(v, src);
+        if (conns.length === 0) {
+          targets.push({
+            type: "facebook", connectionId: "", label: "Facebook Page", scope: v.isAdmin ? "yachtpics" : "mine", needsReconnect: false,
+            reason: "No Facebook Page is connected yet.", connectHref: SOCIAL_CONNECT_HREF,
+          });
+        } else {
+          canSchedule = true;
+          const stale = await metaReconnectIds(v.svc, conns);
+          conns.forEach((c) => {
+            const page = c.page_name ?? "Facebook Page";
+            const re = !!stale[c.id];
+            const common = { pageId: c.page_id, preferred: c.broker_id === src.brokerId };
+            targets.push({
+              ...common, type: "facebook", connectionId: c.id, label: page, scope: c.scope, ownerName: c.ownerName, needsReconnect: re,
+              reason: re ? metaReconnectLine(page) : undefined, connectHref: re ? SOCIAL_CONNECT_HREF : undefined,
+            });
+            if (c.ig_user_id) {
+              const ig = c.ig_username ? `@${c.ig_username}` : `Instagram on ${page}`;
+              targets.push({
+                ...common, type: "instagram", connectionId: c.id, label: ig, scope: c.scope, ownerName: c.ownerName, needsReconnect: re,
+                reason: re ? metaReconnectLine(page) : undefined, connectHref: re ? SOCIAL_CONNECT_HREF : undefined,
+              });
+            } else {
+              targets.push({
+                ...common, type: "instagram", connectionId: c.id, label: `Instagram on ${page}`, scope: c.scope, ownerName: c.ownerName, needsReconnect: false,
+                reason: "No Instagram professional account is linked to this Page.", connectHref: SOCIAL_CONNECT_HREF,
+              });
+            }
+          });
+        }
+      }
+    }
+  }
+
+  return { open: v.panel, targets, youtube, canSchedule };
+}
+
+// ─── status ─────────────────────────────────────────────────────────────────
+
+const UPLOAD_STATUS_COLUMNS = "id, channel_id, job_id, status, bytes_sent, bytes_total, youtube_url, error, created_at, updated_at, finished_at";
+type UploadLite = Pick<UploadRow, "id" | "channel_id" | "job_id" | "status" | "bytes_sent" | "bytes_total" | "youtube_url" | "error" | "created_at" | "updated_at" | "finished_at">;
+
+/** youtube_uploads for a source (newest first). Reels need the migration; before it there are none. */
+async function uploadsForSource(svc: SupabaseClient, src: ResolvedSource): Promise<UploadLite[]> {
+  if (!(await youtubeReadiness(svc)).ready) return [];
+  let q = svc.from("youtube_uploads").select(UPLOAD_STATUS_COLUMNS).order("created_at", { ascending: false }).limit(30);
+  if (src.kind === "listing_video") q = q.eq("video_id", src.id);
+  else if (await youtubeUploadSourceReady(svc)) q = q.eq("source_kind", src.kind).eq("source_id", src.id);
+  else return [];
+  const { data, error } = await q;
+  if (error) return [];
+  const rows = (data ?? []) as unknown as UploadLite[];
+  await settleStalledUploads(svc, rows);
+  return rows;
+}
+
+function pctOf(u: UploadLite): number {
+  const total = Number(u.bytes_total) || 0;
+  return total ? Math.max(0, Math.min(100, Math.floor(((Number(u.bytes_sent) || 0) / total) * 100))) : 0;
+}
+
+/**
+ * One list across social_posts and youtube_uploads: each channel's newest
+ * outcome for this source (cancelled ones skipped). While an Instagram reel
+ * is still processing, a short check moves it on (as the old dialog's
+ * "check" call did), so polling this is enough.
+ */
+export async function sourceStatus(v: PublishViewer, src: ResolvedSource, opts: { advance?: boolean } = {}): Promise<PublishStatus[]> {
+  const svc = v.svc;
+  const out: PublishStatus[] = [];
+  const key = (t: ChannelType, id: string) => `${t}:${id}`;
+  const seen: Record<string, boolean> = {};
+
+  // YouTube
+  if (v.types.youtube) {
+    const ups = await uploadsForSource(svc, src);
+    const chIds = ups.map((u) => u.channel_id).filter((x): x is string => !!x).filter((x, i, a) => a.indexOf(x) === i);
+    const chans: Record<string, ChannelRowLite> = {};
+    if (chIds.length) {
+      const { data } = await svc.from("youtube_channels").select("id, title, handle, needs_reconnect").in("id", chIds);
+      ((data ?? []) as ChannelRowLite[]).forEach((c) => { chans[c.id] = c; });
+    }
+    ups.forEach((u) => {
+      if (u.status === "cancelled") return;
+      const id = u.channel_id ?? "";
+      const k = key("youtube", id);
+      if (seen[k]) return;
+      seen[k] = true;
+      const ch = chans[id];
+      const label = ch ? channelLabel(ch) : "YouTube channel";
+      const at = u.finished_at ?? u.updated_at ?? u.created_at;
+      let state: PublishState;
+      let detail: string | null = null;
+      if (u.status === "queued") { state = "queued"; detail = "Getting ready to upload."; }
+      else if (u.status === "uploading") { state = "posting"; detail = `Uploading: ${pctOf(u)}%`; }
+      else if (u.status === "processing") { state = "processing"; detail = "YouTube is processing it."; }
+      else if (u.status === "done") { state = "posted"; }
+      else {
+        const reconnect = !!ch?.needs_reconnect || /connected again|isn't connected any more|disconnected/i.test(u.error ?? "");
+        state = reconnect ? "needs_reconnect" : "failed";
+        detail = reconnect ? youtubeReconnectLine(v, label) : (u.error ?? "Something went wrong.");
+      }
+      out.push({
+        type: "youtube", connectionId: id, label, state, detail, link: state === "posted" ? u.youtube_url : null, at,
+        pct: state === "posting" ? pctOf(u) : undefined,
+        connectHref: state === "needs_reconnect" ? youtubeConnectHref(v) : undefined,
+      });
+    });
+  }
+
+  // Facebook / Instagram
+  if (v.types.facebook && src.kind !== "listing_video") {
+    let q = svc.from("social_posts").select(POST_COLUMNS).eq("source_kind", src.kind).eq("source_id", src.id)
+      .order("created_at", { ascending: false }).limit(30);
+    if (!v.isAdmin) q = q.eq("broker_id", v.userId);
+    const { data } = await q;
+    let posts = (data ?? []) as SocialPostRow[];
+    if (opts.advance) {
+      // Move on Instagram reels still processing (at most two, a few seconds each).
+      const waiting = posts.filter((p) => p.status === "posting").slice(0, 2);
+      for (let i = 0; i < waiting.length; i++) {
+        const row = await advancePost(svc, waiting[i], Date.now() + 4_000).catch(() => null);
+        if (row) posts = posts.map((p) => (p.id === row.id ? row : p));
+      }
+    }
+    const connIds = posts.map((p) => p.connection_id).filter((x): x is string => !!x).filter((x, i, a) => a.indexOf(x) === i);
+    const pages: Record<string, { page_name: string | null; ig_username: string | null }> = {};
+    if (connIds.length) {
+      const { data: cs } = await svc.from("social_connections").select("id, page_name, ig_username").in("id", connIds);
+      (cs ?? []).forEach((c: { id: string; page_name: string | null; ig_username: string | null }) => { pages[c.id] = c; });
+    }
+    posts.forEach((p) => {
+      if (p.status === "cancelled") return;
+      const id = p.connection_id ?? p.page_id;
+      const k = key(p.platform, id);
+      if (seen[k]) return;
+      seen[k] = true;
+      const pg = p.connection_id ? pages[p.connection_id] : undefined;
+      const pageName = pg?.page_name ?? "Facebook Page";
+      const label = p.platform === "instagram" ? (pg?.ig_username ? `@${pg.ig_username}` : `Instagram on ${pageName}`) : pageName;
+      let state: PublishState;
+      let detail: string | null = null;
+      if (p.status === "scheduled") {
+        state = "queued";
+        detail = p.scheduled_for ? `Scheduled for ${new Date(p.scheduled_for).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET.` : "Scheduled.";
+      } else if (p.status === "posting") {
+        state = p.platform === "instagram" && p.external_id ? "processing" : "posting";
+        detail = state === "processing" ? "Instagram is processing the video." : null;
+      } else if (p.status === "posted") {
+        state = "posted";
+      } else {
+        const reconnect = isMetaTokenProblem(p.error) || /connection was removed/i.test(p.error ?? "");
+        state = reconnect ? "needs_reconnect" : "failed";
+        detail = reconnect ? metaReconnectLine(pageName) : (p.error ?? "Something went wrong.");
+      }
+      out.push({
+        type: p.platform, connectionId: id, label, state, detail, link: state === "posted" ? p.permalink : null,
+        at: p.posted_at ?? p.updated_at ?? p.created_at,
+        scheduledFor: p.status === "scheduled" ? p.scheduled_for ?? undefined : undefined,
+        postId: p.id,
+        connectHref: state === "needs_reconnect" ? SOCIAL_CONNECT_HREF : undefined,
+      });
+    });
+  }
+
+  const order: ChannelType[] = ["youtube", "facebook", "instagram"];
+  return out.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+}
+
+// ─── publish ────────────────────────────────────────────────────────────────
+
+export type PublishTargetInput = { type: ChannelType; connectionId: string; caption?: string };
+
+export type PublishBody = {
+  source: SourceRef;
+  caption: string;
+  targets: PublishTargetInput[];
+  youtube?: { title?: string; privacy?: string; setListingLink?: boolean };
+  /** listing_reel: the uploaded file and its checks (same fields /api/social/publish takes). */
+  reel?: { videoPath?: string; coverPath?: string; durationSec?: number; width?: number; height?: number; creditBrokerId?: string | null };
+  /** Facebook / Instagram only (ISO time). */
+  scheduledFor?: string | null;
+};
+
+export type TargetResult = { type: ChannelType; connectionId: string; ok: boolean; error?: string };
+
+const ALREADY_SOCIAL = "This is already on its way there. Wait for it to finish, or cancel the scheduled post first.";
+const ALREADY_YOUTUBE = "This video is already on its way to that YouTube channel. Wait for that upload to finish.";
+
+function captionFor(body: PublishBody, t: PublishTargetInput): string {
+  return (typeof t.caption === "string" ? t.caption : body.caption).trim();
+}
+
+/** Check the whole request; null when fine. */
+export function publishBodyProblem(body: PublishBody): string | null {
+  if (!Array.isArray(body.targets) || body.targets.length === 0) return "Tick at least one place to publish.";
+  if (body.targets.length > 20) return "Too many places at once.";
+  const main = (body.caption ?? "").trim();
+  if (main.length > YOUTUBE_DESCRIPTION_MAX) return `The caption is too long (${YOUTUBE_DESCRIPTION_MAX} characters at most).`;
+  for (let i = 0; i < body.targets.length; i++) {
+    const t = body.targets[i];
+    const c = captionFor(body, t);
+    if (t.type !== "youtube" && c.length > MAX_CAPTION) return `The ${CHANNEL_LABEL[t.type]} caption is too long (Instagram allows ${MAX_CAPTION} characters).`;
+    if (t.type === "youtube" && c.length > YOUTUBE_DESCRIPTION_MAX) return `The YouTube description is too long (${YOUTUBE_DESCRIPTION_MAX} characters at most).`;
+  }
+  if (body.scheduledFor && body.targets.some((t) => t.type === "youtube")) return "YouTube uploads go up now; scheduling is for Facebook and Instagram. Untick YouTube or choose Post now.";
+  return null;
+}
+
+/** Fan out. Each target's result is independent. */
+export type RequestLike = { nextUrl?: { origin: string }; url?: string };
+
+export async function publish(req: RequestLike, v: PublishViewer, src: ResolvedSource, body: PublishBody): Promise<TargetResult[]> {
+  const avail = await listTargets(v, src);
+  const usable = (t: PublishTargetInput) =>
+    avail.targets.some((a) => a.type === t.type && a.connectionId === t.connectionId && !!a.connectionId && !a.reason);
+
+  const results: TargetResult[] = [];
+  const social: PublishTargetInput[] = [];
+  const yt: PublishTargetInput[] = [];
+  body.targets.forEach((t) => {
+    if (!usable(t)) {
+      const a = avail.targets.filter((x) => x.type === t.type && x.connectionId === t.connectionId)[0];
+      results.push({ type: t.type, connectionId: t.connectionId, ok: false, error: a?.reason ?? "That channel isn't available here." });
+    } else if (t.type === "youtube") yt.push(t);
+    else social.push(t);
+  });
+
+  const jobs: Promise<TargetResult[]>[] = [];
+  // Facebook / Instagram: one publishSocial() call per Page, both platforms together.
+  const byConn: Record<string, PublishTargetInput[]> = {};
+  social.forEach((t) => { (byConn[t.connectionId] = byConn[t.connectionId] || []).push(t); });
+  Object.keys(byConn).forEach((connId) => jobs.push(publishToPage(v, src, body, connId, byConn[connId])));
+  yt.forEach((t) => jobs.push(publishToYouTube(req, v, src, body, t).then((r) => [r])));
+
+  const all = await Promise.all(jobs);
+  all.forEach((list) => list.forEach((r) => results.push(r)));
+  return results;
+}
+
+async function publishToPage(v: PublishViewer, src: ResolvedSource, body: PublishBody, connId: string, ts: PublishTargetInput[]): Promise<TargetResult[]> {
+  const fail = (error: string) => ts.map((t) => ({ type: t.type, connectionId: connId, ok: false, error }));
+  if (!metaConfigured()) return fail("Facebook isn't configured on the portal yet.");
+  const platforms = ts.map((t) => t.type as SocialPlatform);
+
+  // Refuse a second post of the same source to the same Page while one is on its way.
+  let dupQ = v.svc.from("social_posts").select("id, platform").eq("source_kind", src.kind).eq("source_id", src.id)
+    .eq("connection_id", connId).in("status", ["scheduled", "posting"]).in("platform", platforms);
+  if (src.kind === "listing_reel" && body.reel?.videoPath) dupQ = dupQ.eq("video_path", body.reel.videoPath);
+  const { data: dup } = await dupQ;
+  const busy = ((dup ?? []) as { platform: string }[]).map((d) => d.platform);
+  const out: TargetResult[] = [];
+  const go = ts.filter((t) => {
+    if (busy.indexOf(t.type) >= 0) { out.push({ type: t.type, connectionId: connId, ok: false, error: ALREADY_SOCIAL }); return false; }
+    return true;
+  });
+  if (!go.length) return out;
+
+  const captions: Partial<Record<SocialPlatform, string>> = {};
+  go.forEach((t) => { captions[t.type as SocialPlatform] = captionFor(body, t); });
+  const reqBody: Record<string, unknown> = src.kind === "listing_reel"
+    ? {
+        sourceKind: "listing_reel", listingId: src.id, videoPath: body.reel?.videoPath ?? "", coverPath: body.reel?.coverPath ?? "",
+        durationSec: body.reel?.durationSec, width: body.reel?.width, height: body.reel?.height, creditBrokerId: body.reel?.creditBrokerId ?? null,
+      }
+    : { jobId: src.id };
+  const r = await publishSocial(v.social, {
+    ...reqBody, connectionId: connId, platforms: go.map((t) => t.type), caption: (body.caption ?? "").trim(), captions,
+    scheduledFor: body.scheduledFor ?? undefined,
+  }, { inlineBudgetMs: 40_000 });
+  if (r.status !== 200 || !r.body.posts) {
+    go.forEach((t) => out.push({ type: t.type, connectionId: connId, ok: false, error: r.body.error ?? "Couldn't post." }));
+    return out;
+  }
+  go.forEach((t) => {
+    const p = (r.body.posts ?? []).filter((x) => x.platform === t.type)[0];
+    out.push(p && p.status !== "failed"
+      ? { type: t.type, connectionId: connId, ok: true }
+      : { type: t.type, connectionId: connId, ok: false, error: p?.error ?? "Couldn't post." });
+  });
+  return out;
+}
+
+async function publishToYouTube(req: RequestLike, v: PublishViewer, src: ResolvedSource, body: PublishBody, t: PublishTargetInput): Promise<TargetResult> {
+  const fail = (error: string): TargetResult => ({ type: "youtube", connectionId: t.connectionId, ok: false, error });
+  const svc = v.svc;
+  if (!youtubeConfigured()) return fail(YOUTUBE_NOT_SET_UP);
+  const sourceCols = await youtubeUploadSourceReady(svc);
+  if (src.kind !== "listing_video" && !sourceCols) return fail("Publishing reels to YouTube isn't set up yet.");
+
+  const pre = src.listingId ? await listingPrefill(svc, src.listingId) : null;
+  const title = sanitizeTitle(body.youtube?.title) || pre?.title || "Listing video";
+  const description = sanitizeDescription(captionFor(body, t));
+  const privacy: YouTubePrivacy = isYouTubePrivacy(body.youtube?.privacy) ? body.youtube!.privacy as YouTubePrivacy : "public";
+
+  // The file. listing_video: the videos row (as Upload to YouTube does).
+  // Reels: copied onto the row so the job never depends on the source again.
+  let videoPath: string | null = null;
+  let storageHost: string | null = null;
+  if (src.kind === "reel_service_job") {
+    if (!src.videoPath) return fail("That reel has no video file.");
+    if (src.jobStatus !== "ready" && src.jobStatus !== "delivered") return fail("That reel isn't finished yet.");
+    if (src.storageHost && src.storageHost !== "r2") return fail(`Reels stored on "${src.storageHost}" can't be sent yet.`);
+    videoPath = src.videoPath;
+    storageHost = "r2";
+  } else if (src.kind === "listing_reel") {
+    const p = body.reel?.videoPath ?? "";
+    // Only a file the upload route put under this listing's social-uploads/ folder (same rule as Facebook / Instagram).
+    if (!p.startsWith(`${SOCIAL_UPLOAD_PREFIX}${src.id}/`) || p.indexOf("..") >= 0 || !/\.mp4$/.test(p)) return fail("That file doesn't belong to this listing.");
+    if (!r2VideoConfigured()) return fail("Video storage isn't configured.");
+    if (!(await r2VideoSize(p))) return fail("The reel didn't finish uploading. Try again.");
+    videoPath = p;
+    storageHost = "r2";
+  }
+
+  const [{ data: channel, error: chErr }, active] = await Promise.all([
+    svc.from("youtube_channels").select("id, title, handle, needs_reconnect").eq("id", t.connectionId).maybeSingle(),
+    activeUploadFor(svc, src, t.connectionId, videoPath, sourceCols),
+  ]);
+  if (chErr) return fail(isMissingYouTubeSchema(chErr) ? YOUTUBE_NOT_SET_UP : chErr.message);
+  if (!channel) return fail("That YouTube channel isn't connected any more.");
+  if (channel.needs_reconnect) return fail(youtubeReconnectLine(v, channelLabel(channel as ChannelRowLite)));
+  if (active) return fail(ALREADY_YOUTUBE);
+
+  const setLink = src.kind === "listing_video" && body.youtube?.setListingLink === true;
+  const row: Record<string, unknown> = {
+    listing_id: src.listingId,
+    video_id: src.kind === "listing_video" ? src.id : null,
+    channel_id: t.connectionId,
+    title,
+    description,
+    privacy,
+    set_listing_link: setLink,
+    replace_listing_link: setLink && !!pre?.youtubeUrl,
+    status: "queued",
+    started_by: v.userId,
+  };
+  // The new columns only once the migration is in; a listing video before it
+  // is inserted exactly as Upload to YouTube inserts it.
+  if (sourceCols) {
+    row.broker_id = src.brokerId;
+    row.source_kind = src.kind;
+    row.source_id = src.kind === "listing_video" ? null : src.id;
+    row.video_path = videoPath;
+    row.storage_host = storageHost;
+  }
+  const { data: inserted, error: insErr } = await svc.from("youtube_uploads").insert(row).select("id").single();
+  if (insErr || !inserted) {
+    if (insErr?.code === "23505") return fail(ALREADY_YOUTUBE);
+    return fail(insErr?.message ?? "Couldn't start the upload.");
+  }
+  const uploadId = inserted.id as string;
+  const q = await enqueueJob("youtube_upload", { uploadId }, v.userId, svc);
+  if (q.error !== undefined) {
+    const now = new Date().toISOString();
+    await svc.from("youtube_uploads").update({ status: "failed", error: q.error, finished_at: now, updated_at: now }).eq("id", uploadId);
+    return fail(q.notReady ? "Background jobs aren't set up, so the upload can't run." : q.error);
+  }
+  await svc.from("youtube_uploads").update({ job_id: q.job.id, updated_at: new Date().toISOString() }).eq("id", uploadId);
+  kickWorker(jobsBaseUrl(req));
+  return { type: "youtube", connectionId: t.connectionId, ok: true };
+}
+
+async function activeUploadFor(svc: SupabaseClient, src: ResolvedSource, channelId: string, videoPath: string | null, sourceCols: boolean): Promise<boolean> {
+  let q = svc.from("youtube_uploads").select("id").in("status", ["queued", "uploading", "processing"]).limit(1);
+  // A listing video: one active upload per video, whatever the channel — the
+  // same rule (and unique index) as Upload to YouTube.
+  if (src.kind === "listing_video") q = q.eq("video_id", src.id);
+  else if (sourceCols) {
+    q = q.eq("channel_id", channelId).eq("source_kind", src.kind).eq("source_id", src.id);
+    if (videoPath) q = q.eq("video_path", videoPath);
+  } else return false;
+  const { data } = await q;
+  return ((data ?? []) as unknown[]).length > 0;
+}
+
+
+// ─── brokers' own YouTube channels (/api/youtube/*) ─────────────────────────
+
+export const YOUTUBE_NOT_OPEN = "Connecting a YouTube channel here isn't open yet.";
+
+export type BrokerYouTubeGate =
+  | { ok: true; v: PublishViewer }
+  | { ok: false; status: number; code: "signin" | "demo" | "not_open" | "admin" | "not_set_up" | "migration"; error: string; response?: NextResponse };
+
+/**
+ * Who may connect a YouTube channel of their OWN (owner_id = them): a signed-in
+ * broker, never a demo account (demoGuard right after getUser), only when
+ * publishViewer opens YouTube to them (PUBLISH_FOR_BROKERS), with Google set
+ * up and migration 20261201 applied. Admins connect the YachtPics house
+ * channels in Admin → YouTube instead, so they are sent there.
+ */
+export async function brokerYouTubeGate(): Promise<BrokerYouTubeGate> {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, status: 401, code: "signin", error: "Not signed in" };
+  const blocked = demoGuard(user);
+  if (blocked) return { ok: false, status: 403, code: "demo", error: "The demo is read-only.", response: blocked };
+  const v = await publishViewer();
+  if (!v) return { ok: false, status: 401, code: "signin", error: "Not signed in" };
+  if (v.isAdmin) return { ok: false, status: 403, code: "admin", error: "Connect YachtPics channels in Admin → YouTube." };
+  if (!v.types.youtube) return { ok: false, status: 403, code: "not_open", error: YOUTUBE_NOT_OPEN };
+  if (!youtubeConfigured()) return { ok: false, status: 409, code: "not_set_up", error: YOUTUBE_NOT_SET_UP };
+  const ready = await youtubeReadiness(v.svc);
+  if (!ready.ready || !(await youtubeChannelScopeReady(v.svc))) return { ok: false, status: 409, code: "migration", error: PUBLISH_NOT_SET_UP };
+  return { ok: true, v };
+}

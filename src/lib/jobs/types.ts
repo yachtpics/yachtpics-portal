@@ -46,7 +46,7 @@ export const JOB_LABELS: Record<JobKind, string> = {
   demo_rw_reset: "Filming account — remove its listings and files",
   site_text_drafts: "Draft website text for live boats (AI, for review)",
   video_codec_scan: "Check stored videos for H.265",
-  youtube_upload: "Upload a listing video to YouTube",
+  youtube_upload: "Upload a video or reel to YouTube",
 };
 
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";

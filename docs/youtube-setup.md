@@ -91,7 +91,7 @@ The secret also locks the YouTube permissions the Portal stores. If you ever mak
 5. You can close the page while it uploads. Come back later and it carries on showing where it got to.
 6. Click **Open**. The video is on YouTube, and **Private** for now (see below). Open **YouTube Studio** to see it.
 
-If something goes wrong, the line under the video says what happened in a sentence. Admin → Jobs shows the upload's log too ("Upload a listing video to YouTube").
+If something goes wrong, the line under the video says what happened in a sentence. Admin → Jobs shows the upload's log too ("Upload a video or reel to YouTube").
 
 ---
 

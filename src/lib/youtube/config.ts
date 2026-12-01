@@ -26,6 +26,14 @@ export const YOUTUBE_UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/
 
 /** Path of the OAuth callback; the full redirect URI is `${origin}${this}`. */
 export const YOUTUBE_CALLBACK_PATH = "/api/admin/youtube/callback";
+/**
+ * Brokers' own channels (Publish panel, Dec 1): Connect starts at
+ * /api/youtube/connect and Google returns here. The full URI
+ * https://portal.yachtpics.com/api/youtube/callback must be added to the
+ * OAuth client's Authorized redirect URIs in Google Cloud before any broker
+ * can connect (src/lib/publish/config.ts).
+ */
+export const YOUTUBE_BROKER_CALLBACK_PATH = "/api/youtube/callback";
 
 /**
  * Until Google's YouTube API audit passes, YouTube locks every upload made

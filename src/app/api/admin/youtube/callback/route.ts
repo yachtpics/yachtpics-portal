@@ -4,7 +4,7 @@ import { YOUTUBE_SCOPES, googleClientSecret, youtubeConfigured } from "@/lib/you
 import { sealYouTubeToken } from "@/lib/youtube/crypto";
 import { exchangeCode, myChannel } from "@/lib/youtube/google";
 import { YOUTUBE_STATE_COOKIE, verifyState } from "@/lib/youtube/oauthState";
-import { isMissingYouTubeSchema, youtubeSiteOrigin } from "@/lib/youtube/server";
+import { isMissingYouTubeSchema, youtubeChannelScopeReady, youtubeSiteOrigin } from "@/lib/youtube/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,11 +50,11 @@ export async function GET(req: NextRequest) {
   if (!ch.channel) return done(ch.status === 200 ? "no_channel" : "channel_read");
 
   const svc = auth.admin;
-  const { data: existing, error: readErr } = await svc
-    .from("youtube_channels")
-    .select("id, needs_reconnect")
-    .eq("channel_id", ch.channel.id)
-    .maybeSingle();
+  // After the Publish migration (20261201) a channel can also be connected by
+  // a broker or an office; Admin → YouTube only ever updates the house row.
+  let lookup = svc.from("youtube_channels").select("id, needs_reconnect").eq("channel_id", ch.channel.id);
+  if (await youtubeChannelScopeReady(svc)) lookup = lookup.is("owner_id", null).is("brokerage_id", null);
+  const { data: existing, error: readErr } = await lookup.maybeSingle();
   if (readErr) return done(isMissingYouTubeSchema(readErr) ? "migration" : "save");
 
   // Without a refresh token the Portal can't upload with the browser closed.

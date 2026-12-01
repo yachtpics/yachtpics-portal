@@ -10,7 +10,7 @@
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { requestOrigin } from "@/lib/meta/oauth";
-import { YOUTUBE_CALLBACK_PATH, youtubeConfigured } from "./config";
+import { YOUTUBE_BROKER_CALLBACK_PATH, YOUTUBE_CALLBACK_PATH, youtubeConfigured } from "./config";
 import { openYouTubeToken, sealYouTubeToken } from "./crypto";
 import { refreshAccessToken } from "./google";
 import { youtubeDescription, youtubeTitle } from "./metadata";
@@ -41,6 +41,11 @@ export function youtubeSiteOrigin(req: Request): string {
 
 export function youtubeRedirectUri(req: Request): string {
   return `${youtubeSiteOrigin(req)}${YOUTUBE_CALLBACK_PATH}`;
+}
+
+/** The redirect URI for a broker connecting their own channel (/api/youtube/callback). */
+export function youtubeBrokerRedirectUri(req: Request): string {
+  return `${youtubeSiteOrigin(req)}${YOUTUBE_BROKER_CALLBACK_PATH}`;
 }
 
 export type Readiness =
@@ -105,8 +110,43 @@ export function toPublicChannel(r: Pick<ChannelRow, "id" | "channel_id" | "title
   };
 }
 
+// ─── Publish panel columns (migration 20261201_publish_panel.sql) ───────────
+// The Publish panel adds owner / office columns to youtube_channels and
+// source columns to youtube_uploads. Until that migration is applied every
+// probe below answers false and the code behaves exactly as before. A true
+// answer is remembered for the life of the server process (columns don't
+// disappear); a false one is asked again next time, so applying the
+// migration takes effect without a redeploy.
+
+let channelScopeSeen = false;
+let uploadSourceSeen = false;
+
+/** youtube_channels has owner_id + brokerage_id. */
+export async function youtubeChannelScopeReady(svc: SupabaseClient): Promise<boolean> {
+  if (channelScopeSeen) return true;
+  const { error } = await svc.from("youtube_channels").select("owner_id, brokerage_id").limit(1);
+  if (!error) channelScopeSeen = true;
+  return channelScopeSeen;
+}
+
+/** youtube_uploads has broker_id, source_kind, source_id, video_path, storage_host. */
+export async function youtubeUploadSourceReady(svc: SupabaseClient): Promise<boolean> {
+  if (uploadSourceSeen) return true;
+  const { error } = await svc.from("youtube_uploads").select("broker_id, source_kind, source_id, video_path, storage_host").limit(1);
+  if (!error) uploadSourceSeen = true;
+  return uploadSourceSeen;
+}
+
+/**
+ * The YachtPics house channels (what Admin → YouTube and the admin listing
+ * page upload to). Before the Publish migration every channel is a house
+ * channel; after it, only rows with no owner and no office — a broker's or an
+ * office's channel never shows up in the admin pickers.
+ */
 export async function listChannels(svc: SupabaseClient): Promise<{ channels: PublicChannel[]; error?: string; missing?: boolean }> {
-  const { data, error } = await svc.from("youtube_channels").select(PUBLIC_CHANNEL_COLUMNS).order("created_at", { ascending: true });
+  let q = svc.from("youtube_channels").select(PUBLIC_CHANNEL_COLUMNS).order("created_at", { ascending: true });
+  if (await youtubeChannelScopeReady(svc)) q = q.is("owner_id", null).is("brokerage_id", null);
+  const { data, error } = await q;
   if (error) return { channels: [], error: error.message, missing: isMissingYouTubeSchema(error) };
   return { channels: ((data ?? []) as unknown as ChannelRow[]).map(toPublicChannel) };
 }
@@ -195,6 +235,13 @@ export type UploadRow = {
   started_at: string | null;
   uploaded_at: string | null;
   finished_at: string | null;
+  // Publish panel (migration 20261201_publish_panel.sql). Absent before it is
+  // applied: a row without source_kind is a listing video, as every row was.
+  broker_id?: string | null;
+  source_kind?: string | null;
+  source_id?: string | null;
+  video_path?: string | null;
+  storage_host?: string | null;
 };
 
 /** What the browser sees of an upload (never the session URL). */
@@ -250,7 +297,20 @@ export async function listingUploads(svc: SupabaseClient, listingId: string): Pr
     .limit(50);
   if (error) return { uploads: [], error: error.message, missing: isMissingYouTubeSchema(error) };
   const rows = (data ?? []) as unknown as (UploadRow & { job_id: string | null })[];
+  await settleStalledUploads(svc, rows);
+  return { uploads: rows.map(toPublicUpload) };
+}
 
+/**
+ * Rows still "in flight" whose job is no longer queued/running (cancelled or
+ * failed from Admin → Jobs, or the runner gave up) are marked failed — in the
+ * database and in `rows` — so no page shows a progress bar nobody is moving.
+ * Used by the listing page's YouTube line and the Publish panel's status.
+ */
+export async function settleStalledUploads(
+  svc: SupabaseClient,
+  rows: Pick<UploadRow, "id" | "status" | "error" | "finished_at" | "job_id">[]
+): Promise<void> {
   const inFlight = rows.filter((r) => ["queued", "uploading", "processing"].indexOf(r.status) >= 0 && r.job_id);
   if (inFlight.length) {
     const ids = Array.from(new Set(inFlight.map((r) => r.job_id as string)));
@@ -279,7 +339,6 @@ export async function listingUploads(svc: SupabaseClient, listingId: string): Pr
       }
     }
   }
-  return { uploads: rows.map(toPublicUpload) };
 }
 
 /** The prefilled title / description for a listing, plus its current YouTube link. */

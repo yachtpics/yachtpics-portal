@@ -90,15 +90,16 @@ keeps working without it; only listing-reel posts need it.
 1. Open `https://portal.yachtpics.com/dashboard/profile` → **Social accounts** →
    **Connect Facebook & Instagram**. Allow your Page (and its Instagram account)
    when Facebook asks. You come back to Profile; tick the Page → **Connect selected**.
-2. Admin → **Reel Service** → a ready or delivered reel → **Post to Facebook / Instagram**.
-   Pick the Page, tick Facebook and/or Instagram, check the caption, **Post now**.
-   Facebook usually finishes inside the request; Instagram can take a minute —
-   keep the dialog open and it goes live, then shows **View**.
+2. Admin → **Reel Service** → a ready or delivered reel → **Publish** (the Publish panel; it was "Post to Facebook / Instagram" before Dec 1).
+   Under **Where to publish**, tick the Page's Facebook and/or Instagram row,
+   check the caption, **Publish**. Facebook usually finishes inside the
+   request; Instagram can take a minute — the status list at the bottom of the
+   dialog moves on by itself and then shows **Open** and **Copy link**.
 
 ## Posting a listing reel (admin only)
 
 Open a listing → **Reel** → make a **Reel (9:16)** → next to **Download MP4**,
-**Post to Facebook / Instagram** (shown only to admins, once Meta is configured
+**Publish** (shown only to admins, once Meta is configured
 and a Page is connected). The dialog is the same one Reel Service uses; the
 caption is drafted from the listing (name, year / make / model / length,
 location, broker and brokerage) and ends "Delivered through the YachtPics

@@ -40,7 +40,7 @@ import { drawTransition, type Transition } from "@/lib/reelTransitions";
 import { drawReelEndCard } from "@/lib/reelEndCard";
 import RetryImg from "@/components/RetryImg";
 import ReelClipTrimmer from "@/components/ReelClipTrimmer";
-import SocialPostDialog from "@/components/SocialPostDialog";
+import PublishDialog, { PublishSummary } from "@/components/PublishDialog";
 import { SHOWCASE_LOOKS, showcaseBoatForListing, type ShowcaseLook } from "@/content/showcase";
 import { composeReelMusic, isMusicChoice, moodForLook, musicCanCompose, nextMusicSeed, resolveMood, seedFromString, MUSIC_BLURB, MUSIC_CHOICES, MUSIC_LABEL, MUSIC_SAMPLE_RATE, type ComposeOptions, type MusicChoice, type MusicMood } from "@/lib/reelMusic";
 import {
@@ -239,7 +239,7 @@ const SOCIAL_MAX_SEC = 90;
  * The draft caption for posting a listing reel (admin): only what the listing
  * and the broker's card say — name, year / make / model / length, where she
  * lies, who presents her — and a quiet sign-off. Editable in the dialog.
- * SocialPostDialog then appends "Every photo: {YachtPics share link}?via=social"
+ * PublishDialog then appends "Every photo: {YachtPics share link}?via=social"
  * when the boat has a published slideshow (Nov 1, src/lib/ypShare.ts).
  */
 function socialCaption(listing: ListingData, broker: BrokerCard | null): string {
@@ -604,8 +604,9 @@ export default function ReelMaker({
   // past the opening logo frame when the reel has bookends. Absent: the default.
   const [result, setResult] = useState<{ url: string; blob: Blob; format: Format; seconds: number; duration?: number; renderId: string; music?: string | null; posterSec?: number } | null>(null);
   /**
-   * Admin: "Post to Facebook / Instagram" from the listing. Shown once the
-   * portal says Meta is configured and a Page is connected. The upload is
+   * Admin: "Publish" (the Publish panel) from the listing. Shown once the
+   * panel is open and has somewhere usable to publish (a Facebook Page, or a
+   * YouTube channel once reels can go there). The upload is
    * remembered per render, so posting the same reel again doesn't re-upload.
    */
   const [socialReady, setSocialReady] = useState(false);
@@ -725,15 +726,17 @@ export default function ReelMaker({
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [result]);
 
-  // Admin on a listing: is Facebook / Instagram posting set up (configured + a Page connected)?
+  // Admin on a listing: is the Publish panel open, with somewhere to publish
+  // (a connected Facebook Page, or a YouTube channel once reels can go there)?
   useEffect(() => {
     if (!isAdmin || !listingId || auto) return;
     let gone = false;
     void (async () => {
       try {
-        const res = await fetch("/api/social/connections?all=1", { cache: "no-store" });
+        const res = await fetch(`/api/publish/targets?kind=listing_reel&id=${encodeURIComponent(listingId)}`, { cache: "no-store" });
         const d = await res.json().catch(() => ({}));
-        if (!gone) setSocialReady(res.ok && !!d?.allowed && !!d?.configured && Array.isArray(d?.connections) && d.connections.length > 0);
+        const usable = Array.isArray(d?.targets) && d.targets.some((t: { connectionId?: string; reason?: string; needsReconnect?: boolean }) => !!t.connectionId && (!t.reason || t.needsReconnect));
+        if (!gone) setSocialReady(res.ok && !!d?.open && usable);
       } catch { /* no button — the rest of the page is unaffected */ }
     })();
     return () => { gone = true; };
@@ -4459,11 +4462,11 @@ export default function ReelMaker({
               ) : (
                 <>
                   <button onClick={download} className="bg-ink-950 hover:bg-ink-800 text-white text-sm font-semibold px-6 py-2.5 rounded-ctl transition-colors">⬇ Download MP4</button>
-                  {/* Admin only: straight to the connected Facebook Page / Instagram. */}
+                  {/* Admin only: the Publish panel (YouTube, Facebook Page, Instagram). */}
                   {showSocial && (
                     <button onClick={() => setSocialOpen(true)} disabled={!!socialBlocked} title={socialBlocked ?? undefined}
                       className="bg-white border border-hairline-strong hover:border-ink-400 disabled:opacity-50 disabled:cursor-not-allowed text-ink-800 text-sm font-semibold px-6 py-2.5 rounded-ctl transition-colors">
-                      Post to Facebook / Instagram
+                      Publish
                     </button>
                   )}
                   {/* Admin only: one of the public /see page's two reels. */}
@@ -4531,8 +4534,11 @@ export default function ReelMaker({
             {showSocial && socialBlocked && !locked && !allowanceSpent && (
               <p className="mt-2 text-xs text-warn-800 text-center">{socialBlocked}</p>
             )}
+            {showSocial && listingId && (
+              <PublishSummary kind="listing_reel" id={listingId} className="justify-center mt-2" />
+            )}
             {socialOpen && showSocial && listingId && !socialBlocked && (
-              <SocialPostDialog
+              <PublishDialog
                 source={{
                   kind: "listing_reel", id: listingId, upload: uploadForSocial,
                   durationSec: socialSeconds, width: SPEC[result.format].w, height: SPEC[result.format].h,

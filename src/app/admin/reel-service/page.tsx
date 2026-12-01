@@ -3,6 +3,7 @@ import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { isPeriod, loadReelServiceEnrolment, periodET, periodLabel, plannedListingIds } from "@/lib/reelService";
 import { parseShotInfo } from "@/lib/reelClips";
 import { metaAppIdConfigured } from "@/lib/meta/config";
+import { youtubeConfigured } from "@/lib/youtube/config";
 import ReelServiceBoard, { type BoardJob, type BoardSub, type BoardVideo } from "./ReelServiceBoard";
 import ReelServiceQueue, { type QueueRow, type QueueStatus } from "./ReelServiceQueue";
 
@@ -199,7 +200,7 @@ export default async function ReelServicePage({ searchParams }: { searchParams: 
         </p>
       )}
       {!subErr && <ReelServiceQueue rows={queueRows} monthLabel={periodLabel(thisPeriod)} billingReady={billingReady} />}
-      <ReelServiceBoard period={period} subs={boardSubs} jobs={boardJobs} videos={boardVideos} shotsColumn={shotsColumn} socialEnabled={metaAppIdConfigured()} boatStatus={boatStatus} />
+      <ReelServiceBoard period={period} subs={boardSubs} jobs={boardJobs} videos={boardVideos} shotsColumn={shotsColumn} socialEnabled={metaAppIdConfigured() || youtubeConfigured()} boatStatus={boatStatus} />
     </div>
   );
 }

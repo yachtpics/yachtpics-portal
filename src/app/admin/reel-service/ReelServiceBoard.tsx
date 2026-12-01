@@ -7,7 +7,7 @@ import { ANGLE_LABEL, VIDEO_LED_LOOKS, VIDEO_LED_MIN_FOOTAGE, footageOf, jobMusi
 import { MUSIC_CHOICES, MUSIC_LABEL, moodForLook } from "@/lib/reelMusic";
 import { detectShots, probeClip, rememberShots, type ShotInfo } from "@/lib/reelClips";
 import ReelServiceRenderer, { type RenderOutcome } from "./ReelServiceRenderer";
-import SocialPostDialog from "@/components/SocialPostDialog";
+import PublishDialog, { PublishSummary } from "@/components/PublishDialog";
 import ReelServiceBilling from "./ReelServiceBilling";
 import { StatusChip, type QueueStatus } from "./ReelServiceQueue";
 import { REEL_SERVICE_ZOHO_BILLING } from "@/lib/plans";
@@ -79,8 +79,10 @@ export default function ReelServiceBoard({ period, subs, jobs, videos, shotsColu
   const [current, setCurrent] = useState<string | null>(null);
   const [progress, setProgress] = useState<Record<string, { text: string; pct: number }>>({});
   const [outcomes, setOutcomes] = useState<Record<string, RenderOutcome>>({});
-  /** The reel the "Post to Facebook / Instagram" dialog is open for. */
+  /** The reel the Publish panel is open for. */
   const [posting, setPosting] = useState<BoardJob | null>(null);
+  // Reels opened in the Publish panel this visit: each keeps a one-line status under its row.
+  const [published, setPublished] = useState<string[]>([]);
   /** Captions rewritten on this page, by job id (until the next refresh brings them back from the server). */
   const [captions, setCaptions] = useState<Record<string, string>>({});
   const [rewriting, setRewriting] = useState<string | null>(null);
@@ -275,7 +277,7 @@ export default function ReelServiceBoard({ period, subs, jobs, videos, shotsColu
         </p>
       )}
       {posting && (
-        <SocialPostDialog
+        <PublishDialog
           source={{ kind: "reel_service_job", id: posting.id }}
           brokerId={posting.broker_id}
           listingId={posting.listing_id}
@@ -441,6 +443,7 @@ export default function ReelServiceBoard({ period, subs, jobs, videos, shotsColu
                         {out && !out.ok && <p className="text-xs text-danger-700 mt-1">{out.error}</p>}
                         {waiting && <p className="text-xs text-ink-400 mt-1">Waiting to render&hellip;</p>}
                         {isCurrent && <p className="text-xs text-accent-800 mt-1">{progress[j.id]?.text ?? "Starting"} &middot; {progress[j.id]?.pct ?? 0}%</p>}
+                        {published.indexOf(j.id) >= 0 && <PublishSummary kind="reel_service_job" id={j.id} className="mt-1" />}
                       </div>
                       <select value={look} disabled={j.status === "delivered" || isCurrent || waiting || !!busy}
                         onChange={(e) => void call("look", `/api/admin/reel-service/jobs/${j.id}`, { action: "look", look: e.target.value })}
@@ -496,10 +499,10 @@ export default function ReelServiceBoard({ period, subs, jobs, videos, shotsColu
                           </button>
                         )}
                         {socialEnabled && j.video_path && (j.status === "ready" || j.status === "delivered") && !isCurrent && (
-                          <button onClick={() => setPosting(j)}
-                            title="Post this reel to a connected Facebook Page and its Instagram account"
+                          <button onClick={() => { setPosting(j); setPublished((p) => (p.indexOf(j.id) >= 0 ? p : p.concat(j.id))); }}
+                            title="Publish this reel to YouTube, a Facebook Page and/or Instagram"
                             className="text-xs font-medium px-3 py-1.5 rounded-ctl border border-hairline-strong text-ink-700 hover:border-ink-400">
-                            Post to Facebook / Instagram
+                            Publish
                           </button>
                         )}
                         {j.status === "ready" && (
