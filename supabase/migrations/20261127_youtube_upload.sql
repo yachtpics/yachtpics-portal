@@ -1,6 +1,6 @@
 -- Nov 27, 2026 — Upload a listing video to YouTube from the Portal (admin only).
 --
--- *** NOT APPLIED *** — run in the Supabase SQL Editor when Charlie is ready
+-- APPLIED Nov 30, 2026 (Charlie: "yes to 3"). Checked: both tables, RLS on, no grants to anon/authenticated, demo_readonly_gaps() empty.
 -- (docs/youtube-setup.md). Until it is, the feature is off: every YouTube
 -- route answers "not set up" and nothing else in the Portal changes.
 --

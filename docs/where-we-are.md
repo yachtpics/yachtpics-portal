@@ -1,5 +1,12 @@
 # Where we are — October 6, 2026
 
+## YouTube setup with Charlie (Nov 30, 2026, evening) — IN PROGRESS
+
+- Part 1 (Google Cloud project, YouTube Data API v3, sign-in screen, two scopes, test user, web client): **done by Charlie**.
+- Part 2 (Vercel env `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET`, Production, then Redeploy): given to Charlie, not yet confirmed.
+- Part 3 (database): **APPLIED by Claude** with Charlie's go-ahead: `20261127_youtube_upload.sql` (`youtube_channels`, `youtube_uploads`). Verified: 2 tables, RLS on both, no anon/authenticated grants, `demo_readonly_gaps()` returns no rows.
+- Still to do: Part 4 connect his two channels at portal.yachtpics.com/admin/youtube, Part 5 one test upload (Unlisted, link box unticked), then Google's API audit form (submit alongside Meta's paperwork). Steps: `docs/youtube-setup.md`.
+
 ## "colors", American spelling (Nov 29, 2026) — PUSHED · no migration · typecheck clean · `next build` passes
 
 - Charlie: "we should change colours". Every "colour / colours / recoloured" in `src/` and `scripts/` is now "color" (40 files, 138 lines): Help ("Reel — your colors", website look row), the reel maker ("Your colors"), Website look picker, error messages, AI prompt wording, comments, and one local variable in `reelEndCard.ts`. No code name, database column or API field used the British spelling, so nothing else moved. Applied migrations left as written. Help changed (two lines): **PDF rebuild still owed.**
