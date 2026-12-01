@@ -1,11 +1,12 @@
 # Where we are — October 6, 2026
 
-## YouTube setup with Charlie (Nov 30, 2026, evening) — IN PROGRESS
+## YouTube upload is ON for Charlie (set up Nov 30, 2026, evening) — WORKING · first real upload done
 
-- Part 1 (Google Cloud project, YouTube Data API v3, sign-in screen, two scopes, test user, web client): **done by Charlie**.
-- Part 2 (Vercel env `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET`, Production, then Redeploy): given to Charlie, not yet confirmed.
-- Part 3 (database): **APPLIED by Claude** with Charlie's go-ahead: `20261127_youtube_upload.sql` (`youtube_channels`, `youtube_uploads`). Verified: 2 tables, RLS on both, no anon/authenticated grants, `demo_readonly_gaps()` returns no rows.
-- Still to do: Part 4 connect his two channels at portal.yachtpics.com/admin/youtube, Part 5 one test upload (Unlisted, link box unticked), then Google's API audit form (submit alongside Meta's paperwork). Steps: `docs/youtube-setup.md`.
+- Charlie did Parts 1, 2, 4, 5 of `docs/youtube-setup.md`; Claude applied the migration (Part 3) with his go-ahead and verified it (2 tables, RLS on, no anon/authenticated grants, `demo_readonly_gaps()` empty).
+- **Connected**: YachtPics (@yachtpics) and Charlie Clark - YachtPics (@ccyachtpics).
+- **First upload**: 75 MB listing video to the YachtPics channel, Unlisted requested, done in 81 seconds, no restarts, no error. Charlie opened and played it on YouTube.
+- **Known limits until Google's paperwork**: uploads are locked to Private until the YouTube API audit passes (`YOUTUBE_APP_AUDITED = false`); the app is in Testing, so each channel needs **Connect again** every 7 days (first expiry about Dec 7).
+- **Next**: (1) submit Google's YouTube API audit + quota form, and decide on publishing the sign-in screen; (2) build the Publish panel around this (`docs/publish-button-plan.md`). Admin only: Help unchanged.
 
 ## "colors", American spelling (Nov 29, 2026) — PUSHED · no migration · typecheck clean · `next build` passes
 
