@@ -1,5 +1,13 @@
 # Where we are — October 6, 2026
 
+## Admin gallery page: Delete all photos + full-screen viewer (Dec 5, 2026, Charlie at the Wahoo Charity Cup) — PUSHED · no migration · typecheck clean · `next build` passes · not yet tried by Charlie
+
+- **Why**: a gallery upload stalled on bad internet at the tournament; he wanted to clear the photos and resend over Starlink without deleting the gallery (its slideshow link was already sent out). And he couldn't show anyone a photo full screen from the admin side.
+- **Delete all photos** (red text button beside Upload photos, `GalleryDetail.tsx`): confirm, then deletes through the existing `/api/photos/delete` in batches of 40 (files, `_d/` copies and the deletion log all handled there), counting down "Deleting… N left". The gallery, link, invites and settings stay. A failure part-way says so and leaves the rest on the page.
+- **Full-screen viewer** (`_components/GalleryLightbox.tsx`): click a photo tile. Arrows / swipe to page, Esc or × to close, "Full screen" button (and F) where the browser supports it (not iPhone Safari; the viewer still fills the window there). Shows the stored 2000px copy, signed in `page.tsx` (`full`). A photo uploaded during the same visit shows its smaller tile until the page is reloaded.
+- Gallery "Wahoo Charity Cup 12-2026" (`681e13d0…`, slug `wahoo-charity-cup-12-2026-f2645e`, event, slideshow published) had 120 photos when checked at 22:20 UTC. Its public link shows whatever is in the gallery, so it is empty between the delete and the re-upload.
+- Help: no change (admin only).
+
 ## Supabase "Disk IO budget" warning email (Dec 5, 2026, Charlie in the Bahamas) — three fixes APPLIED Dec 5 (Charlie: "Fix them"); compute size still his call
 
 - Project ACTIVE_HEALTHY. At 10:26 UTC the database was idle (no WAL, no temp writes in 86 s), so the budget should be refilling. Compute size unknown from here (max_connections 60, shared_buffers 224 MB: Nano or Micro). Baselines per Supabase docs: Nano 250 IOPS / 5 MB/s, Micro 500 / 11, Small 1,000 / 22 (2 GB RAM, about $15/mo vs about $10).

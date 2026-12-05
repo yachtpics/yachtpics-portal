@@ -40,9 +40,13 @@ export default async function AdminGalleryDetailPage({ params }: { params: { id:
     ? { data: await signOriginalPaths(supabase, fallbackPaths, 3600) }
     : { data: [] };
   const photoUrlMap = new Map((photoSigned ?? []).map((d) => [d.path, d.signedUrl]));
+  // The full-screen viewer shows the stored 2000px copy. Signing is local work
+  // (no request per photo), and a link is only fetched when a photo is opened.
+  const { urls: fullUrls } = await signDerivatives(supabase, photos ?? [], 2000, 3600);
   const photosWithUrls = (photos ?? []).map((p) => ({
     ...p,
     url: thumbUrls[p.id] ?? photoUrlMap.get(p.storage_path) ?? null,
+    full: fullUrls[p.id] ?? photoUrlMap.get(p.storage_path) ?? null,
   }));
   // Still waiting for thumbnails (null — not the "unavailable" marker):
   // GalleryDetail starts making them in the background when this is > 0.

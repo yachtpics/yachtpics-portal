@@ -6,8 +6,9 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { uploadVideoToPrivateBucket } from "@/lib/uploadListingVideo";
 import { uploadOriginal } from "@/lib/photoStoreClient";
+import { GalleryLightbox } from "./GalleryLightbox";
 
-type Photo = { id: string; storage_path: string; filename: string | null; category: string | null; display_order: number | null; is_visible: boolean | null; url: string | null };
+type Photo = { id: string; storage_path: string; filename: string | null; category: string | null; display_order: number | null; is_visible: boolean | null; url: string | null; full?: string | null };
 type Video = { id: string; storage_path: string; filename: string | null; created_at: string; url: string | null };
 type Recipient = {
   userId: string;
@@ -55,6 +56,8 @@ export default function GalleryDetail({
   /** Photos left to delete while Delete all photos runs; null when idle. */
   const [deletingAll, setDeletingAll] = useState<number | null>(null);
   const [deleteAllError, setDeleteAllError] = useState("");
+  /** Which photo the full-screen viewer has open; null when closed. */
+  const [viewIndex, setViewIndex] = useState<number | null>(null);
   // Background thumbnail making — null when idle.
   const [thumbsLeft, setThumbsLeft] = useState<number | null>(null);
   const thumbsRunning = useRef(false);
@@ -763,7 +766,7 @@ export default function GalleryDetail({
           <p className="text-sm text-ink-400">No photos yet.</p>
         ) : (
           <>
-            <p className="text-xs text-ink-500 mb-3">Drag to reorder · click the eye to hide a photo from the slideshow and downloads.</p>
+            <p className="text-xs text-ink-500 mb-3">Click a photo to view it full screen · drag to reorder · click the eye to hide a photo from the slideshow and downloads.</p>
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
               {photos.map((p, i) => (
                 <div
@@ -772,21 +775,23 @@ export default function GalleryDetail({
                   onDragStart={() => setDragIndex(i)}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => onPhotoDrop(i)}
-                  className={`group relative aspect-square rounded-lg overflow-hidden bg-ink-100 cursor-move ${dragIndex === i ? "ring-2 ring-accent-500" : ""} ${p.is_visible === false ? "opacity-40" : ""}`}
+                  onClick={() => setViewIndex(i)}
+                  title="Click to view full screen · drag to reorder"
+                  className={`group relative aspect-square rounded-lg overflow-hidden bg-ink-100 cursor-pointer ${dragIndex === i ? "ring-2 ring-accent-500" : ""} ${p.is_visible === false ? "opacity-40" : ""}`}
                 >
                   {p.url && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={p.url} alt={p.filename ?? "Photo"} loading="lazy" className="w-full h-full object-cover pointer-events-none" />
                   )}
                   <button
-                    onClick={() => toggleVisible(p)}
+                    onClick={(e) => { e.stopPropagation(); toggleVisible(p); }}
                     className="absolute top-1 left-1 opacity-0 group-hover:opacity-100 bg-black/60 text-white text-xs w-6 h-6 rounded-full transition-opacity flex items-center justify-center"
                     title={p.is_visible === false ? "Show in slideshow" : "Hide from slideshow"}
                   >
                     {p.is_visible === false ? "🚫" : "👁"}
                   </button>
                   <button
-                    onClick={() => deletePhoto(p)}
+                    onClick={(e) => { e.stopPropagation(); deletePhoto(p); }}
                     className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 bg-black/60 text-white text-xs w-6 h-6 rounded-full transition-opacity"
                     aria-label="Remove photo"
                   >
@@ -883,6 +888,9 @@ export default function GalleryDetail({
       </div>
 
       {/* Danger zone */}
+      {viewIndex !== null && photos.length > 0 && (
+        <GalleryLightbox photos={photos} index={Math.min(viewIndex, photos.length - 1)} setIndex={setViewIndex} />
+      )}
       <DeleteGalleryButton galleryId={gallery.id} title={title} />
     </div>
   );
