@@ -1,5 +1,18 @@
 # Where we are — October 6, 2026
 
+## Supabase "Disk IO budget" warning email (Dec 5, 2026, Charlie in the Bahamas) — INVESTIGATED, nothing changed yet, waiting on Charlie
+
+- Project ACTIVE_HEALTHY. At 10:26 UTC the database was idle (no WAL, no temp writes in 86 s), so the budget should be refilling. Compute size unknown from here (max_connections 60, shared_buffers 224 MB: Nano or Micro). Baselines per Supabase docs: Nano 250 IOPS / 5 MB/s, Micro 500 / 11, Small 1,000 / 22 (2 GB RAM, about $15/mo vs about $10).
+- **No single runaway found inside Postgres.** Lifetime physical IO is small (WAL 2.9 GB, checkpointer 5.6 GB since April). `temp_bytes` 826 GB looks alarming but is exactly one ~2.5 MB temp file per minute since the project was created (322,263 files over 322,5xx minutes): a platform/monitoring query, about 0.04 MB/s, not the cause. Likeliest cause of the warning: memory pressure on a small instance during the Dec 4 upload day (421 photos, 188 jobs), with 10 to 40 s statements and 18 statement timeouts in 24 h.
+- **Real inefficiencies found (fix candidates):**
+  1. `r2PhotoFinish` (`src/lib/jobs/photoMigration.ts` ~line 392) asks for photos where `derivatives_at IS NULL OR download_sizes IS NULL`. The OR defeats the partial index, so every loop reads all 34k photos (about 7,150 buffers, 433 ms average, 4,995 calls) and it is the statement that timed out 13 times at 03:33 UTC. Fix: a second partial index `on photos(created_at) where download_sizes is null` (migration, needs go-ahead) and/or split into two queries.
+  2. `net._http_response` is 26 MB for 360 rows and pg_net's cleanup scans it every few seconds (10,373 s total, the top time consumer). Needs a one-off `VACUUM FULL` (may need Supabase support if the role can't).
+  3. `cron.job_run_details`: 54k rows / 28 MB, never pruned (44k older than 7 days). Add a weekly prune.
+  4. `storage.objects`: 71k rows, 70 MB heap but 249 MB with indexes (bloat from 315k inserts / 84k deletes).
+  5. `listing_hero_photos` RPC: 1.6 s average and spills to temp on every call (work_mem is 2 MB).
+- **Also seen, harmless this time**: Dec 4 21:23 UTC a Stripe update with status `incomplete` was rejected by `subscriptions_status_check` (allows trialing/active/cancelled/past_due only). The follow-up `active` update landed (period end Jan 4, 2027). Worth mapping `incomplete`/`unpaid`/etc. in the webhook one day.
+- `jobs_one_active_idx` duplicate-key errors (21 in 24 h) are the job queue refusing a second active job by design.
+
 ## New photo area: "Second Steering Station" (Dec 4, 2026) — PUSHED · no migration · typecheck clean · `next build` passes
 
 - Charlie asked for it in the areas list. Added to `PHOTO_CATEGORIES` (so it is in every area dropdown, broker and admin), to the walk-through order right after **Helm** (`src/lib/photoOrder.ts`), to the reel "details" group (`src/lib/reelService.ts`) and to the showroom's helm tier (`src/lib/showroomPick.ts`). A file named "Second Steering Station…" is placed there on upload. The AI photo labeler does NOT use it (a picture can't tell a second station from the main helm; it stays on Helm / Pilothouse). Help: no change (Help doesn't list the areas).
