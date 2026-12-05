@@ -52,6 +52,9 @@ export default function GalleryDetail({
   const supabase = createClient();
 
   const [photos, setPhotos] = useState<Photo[]>(initPhotos);
+  /** Photos left to delete while Delete all photos runs; null when idle. */
+  const [deletingAll, setDeletingAll] = useState<number | null>(null);
+  const [deleteAllError, setDeleteAllError] = useState("");
   // Background thumbnail making — null when idle.
   const [thumbsLeft, setThumbsLeft] = useState<number | null>(null);
   const thumbsRunning = useRef(false);
@@ -255,6 +258,47 @@ export default function GalleryDetail({
     }
     setUploadingVideos(false);
     setVideoProgress(0);
+  }
+
+  // Delete every photo in this gallery and keep the gallery itself (its link,
+  // invites and settings), so a half-finished upload can be sent again cleanly.
+  // Goes through the same delete API as one photo, in batches so a big gallery
+  // can't time out; each batch that succeeds is removed from the page at once,
+  // so a failure part-way shows exactly what is still there.
+  async function deleteAllPhotos() {
+    const all = photos.slice();
+    if (all.length === 0 || deletingAll) return;
+    if (!confirm(`Delete all ${all.length} photo${all.length !== 1 ? "s" : ""} in this gallery? The gallery and its link stay. This can't be undone.`)) return;
+    setDeleteAllError("");
+    setDeletingAll(all.length);
+    const BATCH = 40;
+    try {
+      for (let i = 0; i < all.length; i += BATCH) {
+        const batch = all.slice(i, i + BATCH);
+        const ids = batch.map((x) => x.id);
+        const r = await fetch("/api/photos/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ photoIds: ids }),
+        });
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          throw new Error(d?.error || "The server didn't take it.");
+        }
+        setPhotos((prev) => prev.filter((x) => ids.indexOf(x.id) === -1));
+        batch.forEach((x) => {
+          if (x.url?.startsWith("blob:")) {
+            URL.revokeObjectURL(x.url);
+            blobUrls.current.delete(x.url);
+          }
+        });
+        setDeletingAll(Math.max(0, all.length - i - batch.length));
+      }
+    } catch (e) {
+      setDeleteAllError(`Stopped before finishing: ${e instanceof Error ? e.message : "error"} Press Delete all photos again for the rest.`);
+    } finally {
+      setDeletingAll(null);
+    }
   }
 
   async function deletePhoto(p: Photo) {
@@ -697,11 +741,24 @@ export default function GalleryDetail({
               <span className="text-xs text-ink-400">Making thumbnails… {thumbsLeft} left</span>
             )}
           </div>
-          <label className="bg-ink-950 hover:bg-ink-800 text-white text-sm font-medium px-4 py-2 rounded-ctl transition-colors duration-fast ease-quiet cursor-pointer">
-            {uploadingPhotos ? "Uploading…" : "Upload photos"}
-            <input type="file" accept="image/*" multiple className="hidden" disabled={uploadingPhotos} onChange={(e) => handlePhotos(e.target.files)} />
-          </label>
+          <div className="flex items-center gap-3">
+            {photos.length > 0 && (
+              <button
+                type="button"
+                onClick={deleteAllPhotos}
+                disabled={uploadingPhotos || deletingAll !== null}
+                className="text-sm font-medium text-danger-600 hover:text-danger-800 disabled:text-ink-300 disabled:cursor-not-allowed transition-colors duration-fast min-h-[36px]"
+              >
+                {deletingAll !== null ? `Deleting… ${deletingAll} left` : "Delete all photos"}
+              </button>
+            )}
+            <label className={`bg-ink-950 hover:bg-ink-800 text-white text-sm font-medium px-4 py-2 rounded-ctl transition-colors duration-fast ease-quiet ${deletingAll !== null ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}>
+              {uploadingPhotos ? "Uploading…" : "Upload photos"}
+              <input type="file" accept="image/*" multiple className="hidden" disabled={uploadingPhotos || deletingAll !== null} onChange={(e) => handlePhotos(e.target.files)} />
+            </label>
+          </div>
         </div>
+        {deleteAllError && <p className="text-sm text-danger-600 mb-3" role="alert">{deleteAllError}</p>}
         {photos.length === 0 ? (
           <p className="text-sm text-ink-400">No photos yet.</p>
         ) : (
