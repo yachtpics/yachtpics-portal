@@ -69,6 +69,7 @@ export const CANONICAL_PHOTO_ORDER: string[] = [
   "Pilothouse",
   "Wheelhouse",
   "Helm",
+  "Second Steering Station",
   "Console",
   "Navigation Station",
   // Helm electronics (displays, radar, autopilot) sit with the helm shots.

@@ -57,7 +57,7 @@ const TIERS: ((c: string) => boolean)[] = [
   (c) => c.includes("salon") || c.includes("saloon"),               // 6 Salon
   (c) => c.includes("galley"),                                      // 7 Galley
   (c) => c.includes("master"),                                      // 8 Master Stateroom
-  (c) => /helm|pilothouse|sky ?lounge|wheelhouse/.test(c),          // 9 Helm / Pilothouse / Skylounge
+  (c) => /helm|steering station|pilothouse|sky ?lounge|wheelhouse/.test(c),          // 9 Helm / Pilothouse / Skylounge
   (c) => /\bvip\b|guest/.test(c) || c === "stateroom",             // 10 VIP / Guest / plain Stateroom (AI label)
 ];
 const FALLBACK_TIER = TIERS.length;

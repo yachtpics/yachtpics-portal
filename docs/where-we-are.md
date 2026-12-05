@@ -1,5 +1,9 @@
 # Where we are — October 6, 2026
 
+## New photo area: "Second Steering Station" (Dec 4, 2026) — PUSHED · no migration · typecheck clean · `next build` passes
+
+- Charlie asked for it in the areas list. Added to `PHOTO_CATEGORIES` (so it is in every area dropdown, broker and admin), to the walk-through order right after **Helm** (`src/lib/photoOrder.ts`), to the reel "details" group (`src/lib/reelService.ts`) and to the showroom's helm tier (`src/lib/showroomPick.ts`). A file named "Second Steering Station…" is placed there on upload. The AI photo labeler does NOT use it (a picture can't tell a second station from the main helm; it stays on Helm / Pilothouse). Help: no change (Help doesn't list the areas).
+
 ## Google paperwork: the plan CHANGED (Dec 1, 2026) — privacy page + setting PUSHED · packet doc written · waiting on Charlie
 
 - **What changed**: while preparing the "YouTube audit" packet I read Google's current pages. **YouTube reversed the private lock on Nov 2, 2026**: uploads from unaudited apps are no longer forced to Private (YouTube Data API revision history; `videos.insert` reference, both updated Nov 23, 2026). So the API audit is NOT needed to publish publicly; it is only for more than the default daily allowance (100 uploads a day). `YOUTUBE_APP_AUDITED` is now `true`, which removes the "keeps uploads private" line from the dialogs.

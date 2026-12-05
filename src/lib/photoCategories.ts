@@ -74,6 +74,7 @@ export const PHOTO_CATEGORIES = [
   "Profiles Running",
   "Salon",
   "Seating",
+  "Second Steering Station",
   "Skylounge",
   "Skylounge Aft Deck",
   "Skylounge Day Head",
