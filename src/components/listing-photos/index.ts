@@ -1,6 +1,7 @@
 export * from "./types";
 export { useListingPhotos, type ListingPhotosState } from "./useListingPhotos";
 export { usePhotoActions, type PhotoActions } from "./usePhotoActions";
+export { useGalleryPhotos, useGalleryPhotoActions, type GalleryPhotosState } from "./useGalleryPhotos";
 export {
   useSizedDownloads, useOriginalSave, DOWNLOAD_SIZES,
   type DownloadSize, type SizedDownloads, type OriginalSave,

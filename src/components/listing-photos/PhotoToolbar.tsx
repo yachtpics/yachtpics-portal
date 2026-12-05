@@ -15,6 +15,7 @@ export function PhotoToolbar({
   variant, actions, photoCount, customCategories, downloadAllCount, downloadBusy, busyLabel,
   onDownloadAll, onDownloadSelected, sizeSelect, onSaveOriginals, onSaveOriginalsSelected, saveOriginalsBusy,
   onSaveToFolder, onSaveToFolderSelected, onCancelDownload, onRetryToFolder, onRestoreFolder,
+  showCategories = true,
 }: {
   variant: PhotoVariant;
   actions: PhotoActions;
@@ -47,6 +48,9 @@ export function PhotoToolbar({
    *  "Download as a zip instead") but can save to a folder — a quiet link
    *  back. Null otherwise. */
   onRestoreFolder?: (() => void) | null;
+  /** admin toolbar, Dec 2026 (gallery page): false hides the bulk
+   *  "Assign category…" menu. Omitted (both listing pages) = shown, as always. */
+  showCategories?: boolean;
 }) {
   const a = actions;
   const n = a.selectedIds.size;
@@ -249,6 +253,7 @@ export function PhotoToolbar({
           {n > 0 && (
             <>
               {/* Bulk category — set the area on every selected photo at once */}
+              {showCategories && (
               <div className="flex items-center gap-2">
                 <select
                   value={a.bulkCategory}
@@ -267,6 +272,7 @@ export function PhotoToolbar({
                   </button>
                 )}
               </div>
+              )}
               {sizeSelect}
               <button
                 onClick={onSaveToFolderSelected ?? onDownloadSelected}
@@ -304,10 +310,13 @@ export function PhotoToolbar({
 }
 
 /** "Delete N photos?" and "Delete all photos?" confirmations. */
-export function DeletePhotosDialogs({ variant, actions, photoCount }: {
+export function DeletePhotosDialogs({ variant, actions, photoCount, place = "listing" }: {
   variant: PhotoVariant;
   actions: PhotoActions;
   photoCount: number;
+  /** Dec 2026: "gallery" words the dialogs for the admin gallery page.
+   *  Omitted (both listing pages) = "listing", the wording as always. */
+  place?: "listing" | "gallery";
 }) {
   const a = actions;
   const n = a.selectedIds.size;
@@ -317,7 +326,9 @@ export function DeletePhotosDialogs({ variant, actions, photoCount }: {
       <ConfirmDeleteDialog
         open={a.confirmDeleteSelected}
         title={`Delete ${n} photo${n !== 1 ? "s" : ""}?`}
-        body="These photos will be permanently removed from this listing. This can't be undone."
+        body={place === "gallery"
+          ? "These photos will be permanently removed from this gallery. This can't be undone."
+          : "These photos will be permanently removed from this listing. This can't be undone."}
         confirmLabel={`Delete ${n}`}
         busy={a.deleting}
         onCancel={() => a.setConfirmDeleteSelected(false)}
@@ -329,9 +340,15 @@ export function DeletePhotosDialogs({ variant, actions, photoCount }: {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className={broker ? "bg-white rounded-xl p-6 max-w-sm w-full shadow-xl" : "bg-white rounded-surface p-6 max-w-sm w-full shadow-elev-3"}>
             <h3 className="text-lg font-bold text-ink-900 mb-2">Delete all photos?</h3>
+            {place === "gallery" ? (
+              <p className="text-ink-500 text-sm mb-6">
+                This will permanently delete all {photoCount} photo{photoCount !== 1 ? "s" : ""} in this gallery. The gallery, its link and its recipients stay. This can&apos;t be undone.
+              </p>
+            ) : (
             <p className="text-ink-500 text-sm mb-6">
               This will permanently delete all {photoCount} photo{photoCount !== 1 ? "s" : ""}{broker ? "" : " for this listing"}. This can&apos;t be undone.
             </p>
+            )}
             <div className="flex gap-3">
               <button
                 onClick={() => a.setConfirmDeleteAll(false)}

@@ -28,7 +28,7 @@ export default async function AdminGalleryDetailPage({ params }: { params: { id:
   // Photos
   const { data: photos } = await supabase
     .from("photos")
-    .select("id, storage_path, filename, category, display_order, is_visible, derivatives_at")
+    .select("id, storage_path, filename, display_order, is_visible, derivatives_at, storage_backend")
     .eq("gallery_id", params.id)
     .order("display_order");
   // Grid tiles use the stored 600px WebP copy (~30 KB) — signing the originals
@@ -43,10 +43,19 @@ export default async function AdminGalleryDetailPage({ params }: { params: { id:
   // The full-screen viewer shows the stored 2000px copy. Signing is local work
   // (no request per photo), and a link is only fetched when a photo is opened.
   const { urls: fullUrls } = await signDerivatives(supabase, photos ?? [], 2000, 3600);
-  const photosWithUrls = (photos ?? []).map((p) => ({
-    ...p,
-    url: thumbUrls[p.id] ?? photoUrlMap.get(p.storage_path) ?? null,
-    full: fullUrls[p.id] ?? photoUrlMap.get(p.storage_path) ?? null,
+  // In the shape the shared photo tools take (src/components/listing-photos):
+  // `url` = the full-screen copy (2000px, else the original, else the tile);
+  // the 600px tiles go separately as `thumbs`. No boat areas for galleries.
+  const photosWithUrls = (photos ?? []).map((p, i) => ({
+    id: p.id as string,
+    storage_path: p.storage_path as string,
+    filename: (p.filename as string | null) ?? null,
+    category: null,
+    display_order: (p.display_order as number | null) ?? i,
+    is_visible: (p.is_visible as boolean | null) ?? true,
+    derivatives_at: (p.derivatives_at as string | null) ?? null,
+    storage_backend: (p.storage_backend as string | null) ?? null,
+    url: fullUrls[p.id] ?? photoUrlMap.get(p.storage_path) ?? thumbUrls[p.id] ?? null,
   }));
   // Still waiting for thumbnails (null — not the "unavailable" marker):
   // GalleryDetail starts making them in the background when this is > 0.
@@ -119,6 +128,7 @@ export default async function AdminGalleryDetailPage({ params }: { params: { id:
       <GalleryDetail
         gallery={gallery}
         photos={photosWithUrls}
+        thumbs={thumbUrls}
         pendingThumbs={pendingThumbs}
         videos={videosWithUrls}
         recipients={recipients}

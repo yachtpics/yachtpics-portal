@@ -75,8 +75,12 @@ export function useSizedDownloads(opts: {
   sizeStorageKey?: string;
   /** A download the user started (not a follow-on) — the page clears a stale notice. */
   onStart?: () => void;
+  /** Dec 2026, admin gallery page: where the download links are signed.
+   *  Omitted (both listing pages) = /api/listings/[id]/photos/download-urls. */
+  downloadUrlsPath?: string;
 }) {
   const { listingId, vesselName, onMessage, onFinished, logDownloads = true, sizeStorageKey = "yp_download_size", onStart } = opts;
+  const downloadUrlsPath = opts.downloadUrlsPath ?? `/api/listings/${listingId}/photos/download-urls`;
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   /** What the zip is doing, e.g. "12 of 194 photos · 480 MB" (null when idle). */
@@ -139,7 +143,7 @@ export function useSizedDownloads(opts: {
    * ./signDownloads.ts, shared with the My Listings row.
    */
   function signForDownload(targets: ListingPhoto[], size: DownloadSize): Promise<SignedDownloads> {
-    return signPhotosForDownload(listingId, targets, size, createClient());
+    return signPhotosForDownload(listingId, targets, size, createClient(), downloadUrlsPath);
   }
 
   /**
@@ -181,7 +185,7 @@ export function useSizedDownloads(opts: {
   /** Total bytes of these photos at each size (no links signed); null if unknown. */
   async function estimateSizes(targets: ListingPhoto[]): Promise<{ full: number; web: number; social: number } | null> {
     try {
-      const res = await fetch(`/api/listings/${listingId}/photos/download-urls`, {
+      const res = await fetch(downloadUrlsPath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ photoIds: targets.map((t) => t.id), size: "full", estimate: true }),
@@ -540,8 +544,11 @@ export function useOriginalSave(opts: {
   onFinished: () => void;
   /** A save the user started (not a follow-on) — the page clears a stale notice. */
   onStart?: () => void;
+  /** Dec 2026, admin gallery page: sign these photos' originals (storage_path → url)
+   *  through its own route. Omitted (admin listing page) = signOriginalsInBrowser, as always. */
+  signOriginals?: (targets: ListingPhoto[], ttlSeconds: number) => Promise<Map<string, string>>;
 }) {
-  const { supabase, vesselName, photos, onMessage, onFinished, onStart } = opts;
+  const { supabase, vesselName, photos, onMessage, onFinished, onStart, signOriginals } = opts;
   const [saveBusy, setSaveBusy] = useState<{ done: number; total: number; zipping?: boolean } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [shareJob, setShareJob] = useState<{ targets: ListingPhoto[]; start: number; files: File[]; failed: number } | null>(null);
@@ -551,7 +558,9 @@ export function useOriginalSave(opts: {
     let fresh = new Map<string, string>();
     try {
       // Supabase or R2, per photo (src/lib/photoStoreClient.ts).
-      fresh = await signOriginalsInBrowser(supabase, targets.map((t) => t.storage_path), 900);
+      fresh = signOriginals
+        ? await signOriginals(targets, 900)
+        : await signOriginalsInBrowser(supabase, targets.map((t) => t.storage_path), 900);
     } catch { /* fall back to the urls the page was given */ }
     const out: { url: string; name: string }[] = [];
     targets.forEach((t) => {
