@@ -1,5 +1,12 @@
 # Where we are — October 6, 2026
 
+## Billing follows a linked broker's email (Dec 7, 2026, 10:55 PM) — migration WRITTEN, **NOT APPLIED** (Supabase's confirmation prompt to Charlie timed out) · waiting on Charlie
+
+- **What happened**: Spencer Markatos's draft invoice (Eddies Mink) showed spencer@denisonyachtsales.com. His Portal account (created tonight) had spencerm@owyg.com; his billing client came from the Zoho import with the old Denison address, and the Nov 11 link rules fill blanks only. Charlie corrected the client and its contact himself in Billing → Clients (verified: both spencerm@owyg.com). The draft was never sent.
+- **Asked for**: "make billing follow automatically when a linked email changes." `supabase/migrations/20261208_billing_follow_broker_email.sql`: `billing_follow_broker_email(profile, old, new)` + triggers on `profiles.display_email` and `auth.users.email`. Updates the linked billing client and its contacts only where their email still equals the broker's OLD email; sets `local_edited_at`. To apply: Charlie says "apply it" and approves Supabase's prompt. Then test by changing a test broker's email and checking Billing → Clients.
+- **Honest limit, told to Charlie**: this would NOT have caught Spencer. He was created with the new email and linked by name to a client that already held a different one; no change event. Proposed (not built): a hint in Billing when a linked client's email differs from the broker's Portal email, with a one-click "Use it".
+- Help: no change (Billing is admin only).
+
 ## Billing + listings: HIN and stock number (Dec 7, 2026) — PUSHED · migration `20261207_hin_stock_number.sql` APPLIED · typecheck clean · `next build` passes · offline PDF/email render checked · NOT BROWSER-TESTED
 
 - **Charlie's brief**: optional `hin` and `stock_number` on `billing_invoices` and `listings`; both fields under Boat name on the invoice form, filled from the linked listing but editable; same two fields on the listing edit screen; "HIN: …" and "Stock #: …" under the boat name on the invoice PDF, `/inv/[token]` and the invoice email, a blank line left out; existing descriptions and old invoices untouched.
