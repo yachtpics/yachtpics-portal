@@ -1,6 +1,6 @@
 # Where we are — October 6, 2026
 
-## Billing follows a linked broker's email (Dec 7, 2026, 10:55 PM) — migration WRITTEN, **NOT APPLIED** (Supabase's confirmation prompt to Charlie timed out) · waiting on Charlie
+## Billing follows a linked broker's email (Dec 7–8, 2026) — migration **APPLIED Dec 8, 12:07 AM** (third try; verified: 3 functions, both triggers on, helper not callable by browser roles) · hint live · the follow itself not yet exercised by a real email change
 
 - **What happened**: Spencer Markatos's draft invoice (Eddies Mink) showed spencer@denisonyachtsales.com. His Portal account (created tonight) had spencerm@owyg.com; his billing client came from the Zoho import with the old Denison address, and the Nov 11 link rules fill blanks only. Charlie corrected the client and its contact himself in Billing → Clients (verified: both spencerm@owyg.com). The draft was never sent.
 - **Asked for**: "make billing follow automatically when a linked email changes." `supabase/migrations/20261208_billing_follow_broker_email.sql`: `billing_follow_broker_email(profile, old, new)` + triggers on `profiles.display_email` and `auth.users.email`. Updates the linked billing client and its contacts only where their email still equals the broker's OLD email; sets `local_edited_at`. To apply: Charlie says "apply it" and approves Supabase's prompt. Then test by changing a test broker's email and checking Billing → Clients.

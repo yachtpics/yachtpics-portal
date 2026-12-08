@@ -1,6 +1,7 @@
 -- Dec 8, 2026 — Billing follows a linked broker's email when it changes.
--- *** NOT APPLIED *** — tried Dec 7 at 10:55 PM ET; Supabase's confirmation
--- prompt to Charlie went unanswered and timed out. Nothing was created.
+-- APPLIED Dec 8, 2026, 12:07 AM ET by Claude (Charlie: "apply"). Checked: 3
+-- functions, both triggers on, the helper not runnable by anon / authenticated,
+-- demo_readonly_gaps() empty. Not yet exercised by a real email change.
 --
 -- Why: Spencer Markatos moved from Denison to Onewater. His Portal account had
 -- the new email, his billing client (imported from Zoho) kept the old one, and
