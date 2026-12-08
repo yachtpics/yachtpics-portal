@@ -432,7 +432,12 @@ export default function GalleryDetail({
       <div className="grid md:grid-cols-2 gap-4 mb-6">
         <div className="bg-white border border-hairline rounded-card shadow-elev-1 p-5">
           <h2 className="label-caps mb-2">Slideshow link</h2>
-          <p className="text-xs text-ink-500 mb-3">Anyone with this link can view the slideshow. Downloads still require a recipient login.</p>
+          <p className="text-xs text-ink-500 mb-3">
+            Anyone with this link can view the slideshow, no login needed.{" "}
+            {downloadsEnabled
+              ? "Allow downloads is On, so they can download from it too."
+              : "Allow downloads is Off, so it is view-only."}
+          </p>
           <div className="flex items-center gap-2">
             <input readOnly value={slideshowUrl} className="flex-1 text-sm border border-hairline-strong rounded-ctl px-3 py-2 bg-ink-50 text-ink-600" />
             <button onClick={copyLink} className="text-sm font-medium px-3 py-2 rounded-ctl border border-hairline-strong text-ink-700 hover:border-ink-400 transition-colors duration-fast ease-quiet shrink-0">
@@ -539,7 +544,7 @@ export default function GalleryDetail({
 
         <div className="mt-4 pt-4 border-t border-hairline">
         <h2 className="label-caps mb-1">Time limit</h2>
-        <p className="text-xs text-ink-500 mb-3">Set how long this gallery link stays good for. After it expires, the link stops working &mdash; both viewing and downloads. Leave as &ldquo;No expiry&rdquo; to keep it open indefinitely.</p>
+        <p className="text-xs text-ink-500 mb-3">Set how long downloads stay open. After it expires, downloads close for everyone; the slideshow stays viewable. Leave as &ldquo;No expiry&rdquo; to keep downloads open indefinitely.</p>
         <div className="flex flex-wrap gap-2">
           {[30, 60, 90].map((d) => (
             <button key={d} onClick={() => setExpiry({ days: d })} className="text-sm px-3 py-2 rounded-ctl border border-hairline-strong text-ink-700 hover:border-accent-500 transition-colors duration-fast ease-quiet">

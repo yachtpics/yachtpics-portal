@@ -1,5 +1,17 @@
 # Where we are — October 6, 2026
 
+## Gallery page wording corrected (Dec 7, 2026) — PUSHED · text only
+
+- Charlie asked how galleries download; two descriptions on `/admin/galleries/[id]` contradicted the behavior. He confirmed the behavior is intended: **Allow downloads On = anyone with the slideshow link can download, no login** (easier to get pictures to people); turn it Off to limit. Fixed: the Slideshow link line now states that and follows the switch; the Time limit line now says expiry closes downloads only and the slideshow stays viewable. Same edit merged into the held `gallery-shared-tools` branch. Help: no change (admin only).
+
+## HELD on branch `gallery-shared-tools` (Dec 5, 2026): admin gallery page on the shared photo tools — built, reviewed, typecheck clean, `next build` passes, **NOT on main, NOT live**
+
+- Charlie: "It should work just as the broker listings as far as all of the tools." The gallery's Photos section now uses `src/components/listing-photos/` in the admin look: select / select all, Delete N and Delete All (shared dialogs, gallery wording), drag reorder, Hide / Show, Replace, the shared dark viewer with filmstrip and Save, downloads by size (folder or zip) and Save originals, shared upload progress and failed-with-Retry notices. Left out on purpose: boat areas, cover star, AI labels, Sort to standard order, anything that writes to `listings`.
+- **How**: a gallery adapter `useGalleryPhotos.ts` (`useGalleryPhotos`, `useGalleryPhotoActions`) returning the same interfaces the shared UI reads; the listing hooks are untouched. Shared files only gained optional settings that default to today's behavior (`showCover`, `showCategories`, `place`, `downloadUrlsPath`, `signOriginals`, a 5th `endpoint` argument, `GALLERY_PHOTO_CAPABILITIES`). New admin routes: `/api/admin/galleries/[id]/photos/download-urls` and `/api/admin/galleries/[id]/photos/[photoId]/replace` (both `requireAdmin()` first, rows of that gallery only, replace removes the old file's `_d/` copies). Removes tonight's stopgaps (the ad hoc Delete all button and `GalleryLightbox.tsx`).
+- **Why held**: it touches the shared photo components every listing page renders, and Charlie was uploading the Wahoo Charity Cup gallery over Starlink. Merge to main only when he says the uploads are done: `git merge gallery-shared-tools` on main, typecheck, push.
+- **Then Charlie checks** on a test gallery: tiles show Hide / Save / Replace / Delete with no star or area menu; click a photo for the viewer; drag one and refresh; Hide and Show; add 6 photos; Replace one; Select 2 and download as Web & MLS; Delete 2; Delete All on a throwaway gallery. Then open any listing (admin and broker side) and confirm star, area menu, Sort and Label photos are as before.
+- Known differences from the stopgap viewer: no swipe and no F-key full screen (the shared admin viewer has arrows, Esc, filmstrip). Download files are named "01 Photo.jpg" style. Help: no change (admin only).
+
 ## Admin gallery page: Delete all photos + full-screen viewer (Dec 5, 2026, Charlie at the Wahoo Charity Cup) — PUSHED · no migration · typecheck clean · `next build` passes · not yet tried by Charlie
 
 - **Why**: a gallery upload stalled on bad internet at the tournament; he wanted to clear the photos and resend over Starlink without deleting the gallery (its slideshow link was already sent out). And he couldn't show anyone a photo full screen from the admin side.
