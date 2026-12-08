@@ -43,6 +43,9 @@ export function normInvoice(r: Record<string, unknown>): BillingInvoice {
     boat_make: typeof r.boat_make === "string" ? r.boat_make : null,
     boat_model: typeof r.boat_model === "string" ? r.boat_model : null,
     boat_year: r.boat_year == null || !isFinite(Number(r.boat_year)) ? null : Number(r.boat_year),
+    // Null until 20261207_hin_stock_number (select("*") just doesn't return them).
+    hin: typeof r.hin === "string" ? r.hin : null,
+    stock_number: typeof r.stock_number === "string" ? r.stock_number : null,
     subtotal: num(r.subtotal),
     discount_total: num(r.discount_total),
     tax_rate: num(r.tax_rate),
@@ -72,6 +75,11 @@ export const CONTACTS_MIGRATION_COLS = ["sent_to_all"];
 export const ONLINE_PAY_MIGRATION_COLS = ["online_pay"];
 /** Columns added by 20261112_billing_boat_details (boat make / model / year). */
 export const BOAT_DETAILS_MIGRATION_COLS = ["boat_make", "boat_model", "boat_year"];
+/** Columns added by 20261207_hin_stock_number (HIN / stock number snapshot). */
+export const HIN_STOCK_MIGRATION_COLS = ["hin", "stock_number"];
+
+/** Every invoice column a not-yet-applied migration may be missing. */
+const OPTIONAL_INVOICE_COLS = TERMS_MIGRATION_COLS.concat(REMINDERS_MIGRATION_COLS, CONTACTS_MIGRATION_COLS, ONLINE_PAY_MIGRATION_COLS, BOAT_DETAILS_MIGRATION_COLS, HIN_STOCK_MIGRATION_COLS);
 
 /** Unknown column (PostgREST schema cache or Postgres): the migration isn't applied yet. */
 export function isMissingColumn(err: { code?: string; message?: string } | null | undefined): boolean {
@@ -80,12 +88,49 @@ export function isMissingColumn(err: { code?: string; message?: string } | null 
   return /column .* (does not exist|could not find)|could not find the .* column/i.test(err.message ?? "");
 }
 
+/** The column a missing-column error names ("Could not find the 'hin' column…" / 'column "hin" … does not exist'), if any. */
+function missingColumnName(err: { message?: string } | null | undefined): string | null {
+  const m = /could not find the '([a-z0-9_]+)' column|column "?(?:[a-z0-9_]+\.)?([a-z0-9_]+)"? (?:of relation .* )?does not exist/i.exec(err?.message ?? "");
+  return m ? (m[1] || m[2] || null) : null;
+}
+
+/**
+ * Write `fields` with `attempt`, dropping optional columns this database
+ * doesn't have yet. When the error names the column, only that one is
+ * dropped and the write retried — so a migration that IS applied keeps
+ * saving even while an older one isn't (e.g. hin with 20261207 applied but
+ * not 20261112). When it doesn't name one, every optional column is dropped
+ * at once (the old behaviour).
+ */
+async function writeDroppingMissing<T extends { error: { code?: string; message?: string } | null }>(
+  fields: Record<string, unknown>,
+  attempt: (f: Record<string, unknown>) => PromiseLike<T>
+): Promise<{ res: T; dropped: string[] }> {
+  let cur = fields;
+  const dropped: string[] = [];
+  let res = await attempt(cur);
+  for (let i = 0; i <= OPTIONAL_INVOICE_COLS.length && res.error && isMissingColumn(res.error); i++) {
+    const named = missingColumnName(res.error);
+    const drop = named && named in cur && OPTIONAL_INVOICE_COLS.indexOf(named) !== -1
+      ? [named]
+      : named ? [] : Object.keys(cur).filter((k) => OPTIONAL_INVOICE_COLS.indexOf(k) !== -1);
+    if (!drop.length) break;
+    const next: Record<string, unknown> = {};
+    Object.keys(cur).forEach((k) => { if (drop.indexOf(k) === -1) next[k] = cur[k]; });
+    drop.forEach((k) => dropped.push(k));
+    cur = next;
+    res = await attempt(cur);
+  }
+  return { res, dropped };
+}
+
 /**
  * Update one invoice row. If 20261107b / 20261108 / 20261108c / 20261109 /
- * 20261112_billing_boat_details aren't applied yet, their columns
- * (due_date_manual / is_test / reminders_paused / sent_to_all / online_pay /
- * boat_make / boat_model / boat_year) are dropped and the
- * rest is saved, so the editor keeps working. Returns the error, if any, and whether columns were dropped.
+ * 20261112_billing_boat_details / 20261207_hin_stock_number aren't applied
+ * yet, their columns (due_date_manual / is_test / reminders_paused /
+ * sent_to_all / online_pay / boat_make / boat_model / boat_year / hin /
+ * stock_number) are dropped and the rest is saved, so the editor keeps
+ * working. Returns the error, if any, and which columns were dropped.
  */
 export async function updateInvoiceRow(
   admin: SupabaseClient,
@@ -93,17 +138,17 @@ export async function updateInvoiceRow(
   ownerId: string,
   fields: Record<string, unknown>
 ): Promise<{ error: { code?: string; message?: string } | null; dropped: string[] }> {
-  const first = await admin.from("billing_invoices").update(fields).eq("id", id).eq("owner_id", ownerId);
-  if (!first.error || !isMissingColumn(first.error)) return { error: first.error, dropped: [] };
-  const rest: Record<string, unknown> = {};
-  const dropped: string[] = [];
-  Object.keys(fields).forEach((k) => {
-    if (TERMS_MIGRATION_COLS.indexOf(k) !== -1 || REMINDERS_MIGRATION_COLS.indexOf(k) !== -1 || CONTACTS_MIGRATION_COLS.indexOf(k) !== -1 || ONLINE_PAY_MIGRATION_COLS.indexOf(k) !== -1 || BOAT_DETAILS_MIGRATION_COLS.indexOf(k) !== -1) dropped.push(k);
-    else rest[k] = fields[k];
-  });
-  if (!dropped.length) return { error: first.error, dropped };
-  const again = await admin.from("billing_invoices").update(rest).eq("id", id).eq("owner_id", ownerId);
-  return { error: again.error, dropped };
+  const { res, dropped } = await writeDroppingMissing(fields, (f) => admin.from("billing_invoices").update(f).eq("id", id).eq("owner_id", ownerId));
+  return { error: res.error, dropped };
+}
+
+/** Insert one invoice row the same way (optional columns this database lacks are dropped). */
+export async function insertInvoiceRow(
+  admin: SupabaseClient,
+  fields: Record<string, unknown>
+): Promise<{ id: string | null; error: { code?: string; message?: string } | null; dropped: string[] }> {
+  const { res, dropped } = await writeDroppingMissing(fields, (f) => admin.from("billing_invoices").insert(f).select("id").single());
+  return { id: res.error ? null : ((res.data as { id: string } | null)?.id ?? null), error: res.error, dropped };
 }
 
 function normLine(r: Record<string, unknown>): InvoiceLine {

@@ -48,7 +48,7 @@ const sections = [
     title: "Working on a Broker's Boat",
     steps: [
       "You can change any boat in your brokerage exactly as that broker's assistant can — open it from My Listings.",
-      "Edit its details (name, year, model, price, description, status), add, replace, hide or delete photos and videos, label photos and send it to clients.",
+      "Edit its details (name, year, model, price, description, status, and the optional HIN and stock number, which are for your own records and never shown to buyers), add, replace, hide or delete photos and videos, label photos and send it to clients.",
       "The boat stays the broker's: it keeps their name, and sending uses their plan, your Team or Office plan, or your own plan (see below).",
       "Your own plan covers your brokers' boats: if you pay for a plan of your own, the Portal tools are on for the boats of every broker here with no plan of their own. Your plan's boat range is how many boats it is meant for. The Portal counts a boat — your own active boats first — the first time a paid tool is used on it, by you or anyone working on it, like sending it to a client or sharing its slideshow, and shows the count on Billing, My Listings and the boat's page. Over the range you see a note pointing to Team or Office, which cover every boat in the office; nothing is switched off. A boat stops counting when it is sold or archived.",
       "Their plan, billing and the Reel Service stay with the broker and their assistant.",

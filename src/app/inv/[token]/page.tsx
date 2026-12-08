@@ -8,7 +8,7 @@ import { isBotUa } from "@/lib/emailTracking";
 import { CARD_FEE_NOTE } from "@/lib/books/invoicePdf";
 import { onlinePayState, payViaLabel } from "@/lib/books/onlinePayments";
 import { stripe } from "@/lib/stripe";
-import { boatSpecLine, dateET, fmtDate, fmtMoney, fmtPct, invoiceFooter, invoiceLabel, isOverdue, splitPaymentLines } from "@/lib/books/types";
+import { boatIdLines, boatSpecLine, dateET, fmtDate, fmtMoney, fmtPct, invoiceFooter, invoiceLabel, isOverdue, splitPaymentLines } from "@/lib/books/types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -157,6 +157,7 @@ export default async function PublicInvoicePage({ params, searchParams }: { para
                 <p className="label-caps mb-1">Boat</p>
                 <p className="font-medium text-ink-900">{inv.boat_name}</p>
                 {boatSpecLine(inv) ? <p className="text-ink-600">{boatSpecLine(inv)}</p> : null}
+                {boatIdLines(inv).map((x) => <p key={x} className="text-ink-600 break-words">{x}</p>)}
               </div>
             )}
           </div>

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { VESSEL_TYPES } from "@/lib/vesselTypes";
+import { BOAT_ID_MAX } from "@/lib/books/types";
 
 /**
  * The listing details form, shared by the broker's edit page and the admin one.
@@ -27,6 +28,9 @@ export default function ListingEditForm({ basePath = "/dashboard/listings" }: { 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [customVesselType, setCustomVesselType] = useState(false);
+  // HIN / stock number exist once 20261207_hin_stock_number is applied; until
+  // then the two boxes are hidden and never sent.
+  const [hasBoatIds, setHasBoatIds] = useState(false);
 
   // AI description draft — only offered when the server has a key.
   const [aiConfigured, setAiConfigured] = useState(false);
@@ -98,6 +102,8 @@ export default function ListingEditForm({ basePath = "/dashboard/listings" }: { 
     tour_url: "",
     youtube_url: "",
     deck_plan_path: "",
+    hin: "",
+    stock_number: "",
   });
 
   useEffect(() => {
@@ -108,43 +114,49 @@ export default function ListingEditForm({ basePath = "/dashboard/listings" }: { 
       // No broker_id filter — RLS decides what this user can read, and the
       // PATCH API decides who may save (broker, linked assistant, office admin
       // of the broker's brokerage, admin).
-      const { data } = await supabase
-        .from("listings")
-        .select("vessel_name, vessel_type, year, length_ft, make, model, asking_price, location, description, status, beam_ft, draft_ft, staterooms, heads, engines, engine_hours, fuel_type, cruising_speed_kn, max_speed_kn, hull_material, tour_url, youtube_url, deck_plan_path")
-        .eq("id", id)
-        .single();
+      const COLS = "vessel_name, vessel_type, year, length_ft, make, model, asking_price, location, description, status, beam_ft, draft_ft, staterooms, heads, engines, engine_hours, fuel_type, cruising_speed_kn, max_speed_kn, hull_material, tour_url, youtube_url, deck_plan_path";
+      const read = (cols: string) => supabase.from("listings").select(cols).eq("id", id).single();
+      const first = await read(`${COLS}, hin, stock_number`);
+      // Before 20261207_hin_stock_number: an unknown column → read without them.
+      const missingCol = !!first.error && (first.error.code === "42703" || first.error.code === "PGRST204" || /column/i.test(first.error.message ?? ""));
+      const res = missingCol ? await read(COLS) : first;
+      setHasBoatIds(!missingCol);
+      const data = res.data as unknown as Record<string, string | number | null> | null;
 
       if (!data) { router.push(basePath); return; }
 
-      if (data.vessel_type && !VESSEL_TYPES.includes(data.vessel_type)) setCustomVesselType(true);
+      if (data.vessel_type && !VESSEL_TYPES.includes(String(data.vessel_type))) setCustomVesselType(true);
 
+      const str = (v: string | number | null | undefined) => (v == null ? "" : String(v));
       setForm({
-        vessel_name: data.vessel_name ?? "",
-        vessel_type: data.vessel_type ?? "",
-        year: data.year?.toString() ?? "",
-        length_ft: data.length_ft?.toString() ?? "",
-        make: data.make ?? "",
-        model: data.model ?? "",
-        asking_price: data.asking_price?.toString() ?? "",
-        location: data.location ?? "",
-        description: data.description ?? "",
-        status: data.status ?? "active",
-        beam_ft: data.beam_ft?.toString() ?? "",
-        draft_ft: data.draft_ft?.toString() ?? "",
-        staterooms: data.staterooms?.toString() ?? "",
-        heads: data.heads?.toString() ?? "",
-        engines: data.engines ?? "",
-        engine_hours: data.engine_hours?.toString() ?? "",
-        fuel_type: data.fuel_type ?? "",
-        cruising_speed_kn: data.cruising_speed_kn?.toString() ?? "",
-        max_speed_kn: data.max_speed_kn?.toString() ?? "",
-        hull_material: data.hull_material ?? "",
-        tour_url: data.tour_url ?? "",
-        youtube_url: data.youtube_url ?? "",
-        deck_plan_path: data.deck_plan_path ?? "",
+        vessel_name: str(data.vessel_name),
+        vessel_type: str(data.vessel_type),
+        year: str(data.year),
+        length_ft: str(data.length_ft),
+        make: str(data.make),
+        model: str(data.model),
+        asking_price: str(data.asking_price),
+        location: str(data.location),
+        description: str(data.description),
+        status: str(data.status) || "active",
+        beam_ft: str(data.beam_ft),
+        draft_ft: str(data.draft_ft),
+        staterooms: str(data.staterooms),
+        heads: str(data.heads),
+        engines: str(data.engines),
+        engine_hours: str(data.engine_hours),
+        fuel_type: str(data.fuel_type),
+        cruising_speed_kn: str(data.cruising_speed_kn),
+        max_speed_kn: str(data.max_speed_kn),
+        hull_material: str(data.hull_material),
+        tour_url: str(data.tour_url),
+        youtube_url: str(data.youtube_url),
+        deck_plan_path: str(data.deck_plan_path),
+        hin: str(data.hin),
+        stock_number: str(data.stock_number),
       });
       if (data.deck_plan_path) {
-        const { data: signed } = await supabase.storage.from("listing-photos").createSignedUrl(data.deck_plan_path, 3600);
+        const { data: signed } = await supabase.storage.from("listing-photos").createSignedUrl(String(data.deck_plan_path), 3600);
         setDeckPlanUrl(signed?.signedUrl ?? null);
       }
       setLoading(false);
@@ -186,6 +198,7 @@ export default function ListingEditForm({ basePath = "/dashboard/listings" }: { 
         tour_url: form.tour_url || null,
         youtube_url: form.youtube_url || null,
         deck_plan_path: form.deck_plan_path || null,
+        ...(hasBoatIds ? { hin: form.hin.trim() || null, stock_number: form.stock_number.trim() || null } : {}),
       }),
     });
 
@@ -277,6 +290,19 @@ export default function ListingEditForm({ basePath = "/dashboard/listings" }: { 
               <label className={labelClass}>Model</label>
               <input className={inputClass} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="55" />
             </div>
+            {hasBoatIds && (
+              <>
+                <div>
+                  <label className={labelClass}>HIN <span className="text-ink-400 font-normal">(optional)</span></label>
+                  <input className={inputClass} value={form.hin} maxLength={BOAT_ID_MAX} autoComplete="off" spellCheck={false} onChange={(e) => setForm({ ...form, hin: e.target.value })} placeholder="ABC12345D606" />
+                </div>
+                <div>
+                  <label className={labelClass}>Stock number <span className="text-ink-400 font-normal">(optional)</span></label>
+                  <input className={inputClass} value={form.stock_number} maxLength={BOAT_ID_MAX} autoComplete="off" spellCheck={false} onChange={(e) => setForm({ ...form, stock_number: e.target.value })} placeholder="12345" />
+                </div>
+                <p className="sm:col-span-2 -mt-2 text-xs text-ink-400">HIN and stock number are for your own records. Buyers never see them.</p>
+              </>
+            )}
             <div>
               <label className={labelClass}>Length (ft)</label>
               <input className={inputClass} type="number" value={form.length_ft} onChange={(e) => setForm({ ...form, length_ft: e.target.value })} placeholder="55" />

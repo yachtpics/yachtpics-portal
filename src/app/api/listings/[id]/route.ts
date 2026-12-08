@@ -3,6 +3,8 @@ import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 import { assertListingAccess } from "@/lib/assertListingAccess";
 import { demoGuard, demoRwOwnListing, isWritableDemoUser } from "@/lib/demoServer";
+import { BOAT_ID_MAX, cleanBoatId } from "@/lib/books/types";
+import { isMissingColumn } from "@/lib/books/invoices";
 
 // PATCH /api/listings/[id] — update listing details
 // Allowed for the listing's broker, a linked assistant, an office admin of the
@@ -58,12 +60,25 @@ export async function PATCH(
       "tour_url",
       "youtube_url",
       "deck_plan_path",
+      // Private, for the broker's / YachtPics' own records (20261207_hin_stock_number).
+      "hin",
+      "stock_number",
     ];
 
     const updates: Record<string, unknown> = {};
     for (const key of allowed) {
       if (key in body) updates[key] = body[key];
     }
+    // HIN / stock number: trimmed, kept as typed, blank → null, up to 40 characters.
+    for (const key of ["hin", "stock_number"]) {
+      if (!(key in updates)) continue;
+      const v = cleanBoatId(updates[key]);
+      if (v === undefined) {
+        return NextResponse.json({ error: `${key === "hin" ? "HIN" : "Stock number"} can be up to ${BOAT_ID_MAX} characters.` }, { status: 400 });
+      }
+      updates[key] = v;
+    }
+
     // A tour link must be a real web address — nothing else gets stored.
     if ("tour_url" in updates) {
       const raw = typeof updates.tour_url === "string" ? updates.tour_url.trim() : "";
@@ -102,10 +117,24 @@ export async function PATCH(
       return NextResponse.json({ error: "No valid fields to update." }, { status: 400 });
     }
 
-    const { error: updateError } = await supabaseAdmin
+    let { error: updateError } = await supabaseAdmin
       .from("listings")
       .update(updates)
       .eq("id", listingId);
+
+    // Before 20261207_hin_stock_number the columns aren't there: save the
+    // rest; only complain if a HIN / stock number was actually typed.
+    if (updateError && isMissingColumn(updateError) && ("hin" in updates || "stock_number" in updates)) {
+      const typed = updates.hin != null || updates.stock_number != null;
+      const rest: Record<string, unknown> = {};
+      Object.keys(updates).forEach((k) => { if (k !== "hin" && k !== "stock_number") rest[k] = updates[k]; });
+      updateError = Object.keys(rest).length
+        ? (await supabaseAdmin.from("listings").update(rest).eq("id", listingId)).error
+        : null;
+      if (!updateError && typed) {
+        return NextResponse.json({ error: "Your other changes were saved, but HIN and Stock number can't be saved yet (a database update is still to come). Clear those two boxes to save." }, { status: 503 });
+      }
+    }
 
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 500 });

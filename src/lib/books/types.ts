@@ -171,6 +171,9 @@ export type BillingInvoice = {
   boat_make?: string | null;
   boat_model?: string | null;
   boat_year?: number | null;
+  /** HIN / stock number snapshot from the listing, editable on the invoice. Undefined until 20261207_hin_stock_number. */
+  hin?: string | null;
+  stock_number?: string | null;
   issue_date: string;
   due_date: string | null;
   terms_days: number | null;
@@ -353,6 +356,37 @@ export function boatOneLine(inv: { boat_name: string | null; boat_year?: number 
   if (!name) return "";
   const spec = boatSpecLine(inv);
   return spec ? `${name} (${spec})` : name;
+}
+
+export const HIN_STOCK_NOT_READY =
+  "HIN and Stock # can't be saved yet — the 20261207 database update (HIN and stock number) hasn't been added. Everything else was saved; clear those two boxes to save again.";
+
+/** Longest HIN / stock number kept (invoice and listing). */
+export const BOAT_ID_MAX = 40;
+
+/**
+ * A HIN / stock number from a request: trimmed, blank → null, shown as typed
+ * (not uppercased). undefined when it isn't text or is over BOAT_ID_MAX.
+ */
+export function cleanBoatId(raw: unknown): string | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== "string" && typeof raw !== "number") return undefined;
+  const t = String(raw).trim();
+  if (!t) return null;
+  return t.length > BOAT_ID_MAX ? undefined : t;
+}
+
+/**
+ * The boat's ID lines under its name (PDF, /inv, email): "HIN: …" and
+ * "Stock #: …", each left out when blank. [] for old invoices (neither set).
+ */
+export function boatIdLines(inv: { hin?: string | null; stock_number?: string | null }): string[] {
+  const out: string[] = [];
+  const hin = (inv.hin ?? "").trim();
+  const stock = (inv.stock_number ?? "").trim();
+  if (hin) out.push(`HIN: ${hin}`);
+  if (stock) out.push(`Stock #: ${stock}`);
+  return out;
 }
 
 /** "Nov 7, 2026" from a YYYY-MM-DD date column (no timezone shift). */

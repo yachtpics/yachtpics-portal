@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Badge, Button, Card, CardBody, CardHeader } from "@/components/ui";
 import {
   BRAND_LABEL,
+  BOAT_ID_MAX,
   boatSpecLine,
   EDIT_REASON_MAX,
   EDIT_REASON_MIN,
@@ -94,6 +95,9 @@ type Header = {
   boat_make: string | null;
   boat_model: string | null;
   boat_year: number | null;
+  /** HIN / stock number: copied from the picked listing, then edited here only (never written back). */
+  hin: string;
+  stock_number: string;
   issue_date: string;
   due_date: string;
   due_manual: boolean;
@@ -102,7 +106,7 @@ type Header = {
   is_test: boolean;
   online_pay: boolean;
 };
-type ListingHit = { id: string; name: string; lengthFt: number | null; detail: string; make: string | null; model: string | null; year: number | null; broker: string | null; vesselType: string | null; suggestedClient: { id: string; display_name: string } | null; shootDate: string | null };
+type ListingHit = { id: string; name: string; lengthFt: number | null; detail: string; make: string | null; model: string | null; year: number | null; hin: string | null; stockNumber: string | null; broker: string | null; vesselType: string | null; suggestedClient: { id: string; display_name: string } | null; shootDate: string | null };
 
 let seq = 0;
 const k = () => `l${Date.now()}${seq++}`;
@@ -154,6 +158,8 @@ export default function InvoiceEditor({
     boat_make: inv.boat_make ?? null,
     boat_model: inv.boat_model ?? null,
     boat_year: inv.boat_year ?? null,
+    hin: inv.hin ?? "",
+    stock_number: inv.stock_number ?? "",
     issue_date: inv.issue_date,
     due_date: inv.due_date ?? "",
     due_manual: !!inv.due_date_manual,
@@ -341,6 +347,10 @@ export default function InvoiceEditor({
       head.boat_model = h.boat_model;
       head.boat_year = h.boat_year;
     }
+    // HIN / stock number (20261207): only sent when they changed here, so an
+    // untouched invoice saves the same before and after that migration.
+    if (h.hin.trim() !== (inv.hin ?? "")) head.hin = h.hin.trim() || null;
+    if (h.stock_number.trim() !== (inv.stock_number ?? "")) head.stock_number = h.stock_number.trim() || null;
     // Editing a sent invoice: the same reason + edit id on both calls = one history row.
     // The id is kept until the save succeeds, so a retry extends the same row.
     const envelope = editReason !== null ? { edit_reason: editReason, edit_id: editIdRef.current } : {};
@@ -604,9 +614,11 @@ export default function InvoiceEditor({
               disabled={locked}
               boatName={h.boat_name}
               boatLength={h.boat_length_ft}
+              hin={h.hin}
+              stockNumber={h.stock_number}
               onManual={(patch) => setHeader(patch)}
               onPick={(hit) => {
-                const patch: Partial<Header> = { listing_id: hit.id, boat_name: hit.name, boat_length_ft: hit.lengthFt == null ? h.boat_length_ft : String(hit.lengthFt), boat_make: hit.make, boat_model: hit.model, boat_year: hit.year };
+                const patch: Partial<Header> = { listing_id: hit.id, boat_name: hit.name, boat_length_ft: hit.lengthFt == null ? h.boat_length_ft : String(hit.lengthFt), boat_make: hit.make, boat_model: hit.model, boat_year: hit.year, hin: hit.hin ?? "", stock_number: hit.stockNumber ?? "" };
                 // A draft's invoice date follows the boat's shoot date (ET), when there is one.
                 if (hit.shootDate && inv.status === "draft") { patch.issue_date = hit.shootDate; setIssueFromShoot(true); }
                 if (!h.client_id && hit.suggestedClient) {
@@ -1065,8 +1077,8 @@ function ClientPicker({ clients, value, disabled, onPick, onAdded }: {
   );
 }
 
-function BoatPicker({ disabled, boatName, boatLength, linked, onPick, onManual, onClear }: {
-  disabled: boolean; boatName: string; boatLength: string; linked: boolean;
+function BoatPicker({ disabled, boatName, boatLength, hin, stockNumber, linked, onPick, onManual, onClear }: {
+  disabled: boolean; boatName: string; boatLength: string; hin: string; stockNumber: string; linked: boolean;
   onPick: (h: ListingHit) => void; onManual: (p: Partial<Header>) => void; onClear: () => void;
 }) {
   const [q, setQ] = useState("");
@@ -1108,6 +1120,17 @@ function BoatPicker({ disabled, boatName, boatLength, linked, onPick, onManual, 
       <div className="grid grid-cols-3 gap-2">
         <input className={fieldClass + " col-span-2"} disabled={disabled} placeholder="Boat name" value={boatName} onChange={(e) => onManual({ boat_name: e.target.value })} />
         <input className={fieldClass + " tabular-nums"} disabled={disabled} inputMode="decimal" placeholder="Length ft" value={boatLength} onChange={(e) => onManual({ boat_length_ft: e.target.value })} />
+      </div>
+      {/* Optional; filled from the listing when one is picked, editable here only. */}
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block">
+          <span className="text-small text-ink-500">HIN</span>
+          <input className={fieldClass + " mt-1"} disabled={disabled} maxLength={BOAT_ID_MAX} autoComplete="off" spellCheck={false} placeholder="Optional" value={hin} onChange={(e) => onManual({ hin: e.target.value })} />
+        </label>
+        <label className="block">
+          <span className="text-small text-ink-500">Stock #</span>
+          <input className={fieldClass + " mt-1"} disabled={disabled} maxLength={BOAT_ID_MAX} autoComplete="off" spellCheck={false} placeholder="Optional" value={stockNumber} onChange={(e) => onManual({ stock_number: e.target.value })} />
+        </label>
       </div>
       {linked && !disabled && <button type="button" className="text-small text-ink-500 hover:text-ink-900" onClick={onClear}>Linked to the Portal listing · unlink</button>}
     </div>

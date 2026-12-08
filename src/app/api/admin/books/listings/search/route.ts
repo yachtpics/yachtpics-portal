@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireBillingStaff } from "@/lib/books/staff";
-import { dateET } from "@/lib/books/types";
+import { cleanBoatId, dateET } from "@/lib/books/types";
 import { cleanBoatYear } from "@/lib/books/invoiceInput";
+import { isMissingColumn } from "@/lib/books/invoices";
 
 export const runtime = "nodejs";
 
@@ -10,8 +11,8 @@ export const runtime = "nodejs";
  * with length, vessel type and broker, plus the billing client linked to that broker
  * (billing_clients.broker_profile_id, matched by email) as a suggestion,
  * the shoot date (listings.photographed_at, as an ET date) so a draft's
- * invoice date can default to it, and make / model / year for the invoice's
- * boat snapshot.
+ * invoice date can default to it, and make / model / year / HIN / stock
+ * number for the invoice's boat snapshot.
  */
 export async function GET(req: NextRequest) {
   const auth = await requireBillingStaff();
@@ -20,14 +21,18 @@ export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().replace(/[%_,()]/g, " ").slice(0, 60);
   if (q.length < 2) return NextResponse.json({ listings: [] });
 
-  const { data, error } = await admin
+  const COLS = "id, vessel_name, length_ft, year, make, model, vessel_type, broker_id, photographed_at";
+  const find = (cols: string) => admin
     .from("listings")
-    .select("id, vessel_name, length_ft, year, make, model, vessel_type, broker_id, photographed_at")
+    .select(cols)
     .ilike("vessel_name", `%${q}%`)
     .order("updated_at", { ascending: false })
     .limit(15);
+  let { data, error } = await find(`${COLS}, hin, stock_number`);
+  // Before 20261207_hin_stock_number: no HIN / stock number on listings yet.
+  if (error && isMissingColumn(error)) ({ data, error } = await find(COLS));
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const rows = (data ?? []) as { id: string; vessel_name: string | null; length_ft: number | string | null; year: number | null; make: string | null; model: string | null; vessel_type: string | null; broker_id: string | null; photographed_at: string | null }[];
+  const rows = (data ?? []) as unknown as { id: string; vessel_name: string | null; length_ft: number | string | null; year: number | null; make: string | null; model: string | null; vessel_type: string | null; broker_id: string | null; photographed_at: string | null; hin?: string | null; stock_number?: string | null }[];
 
   const brokerIds: string[] = [];
   rows.forEach((r) => { if (r.broker_id && brokerIds.indexOf(r.broker_id) === -1) brokerIds.push(r.broker_id); });
@@ -56,6 +61,9 @@ export async function GET(req: NextRequest) {
       make: r.make && r.make.trim() ? r.make.trim() : null,
       model: r.model && r.model.trim() ? r.model.trim() : null,
       year: cleanBoatYear(r.year) ?? null,
+      // Snapshot onto the invoice when picked (hin / stock_number), then edited there only.
+      hin: cleanBoatId(r.hin) ?? null,
+      stockNumber: cleanBoatId(r.stock_number) ?? null,
       broker: r.broker_id ? brokers[r.broker_id] || null : null,
       vesselType: r.vessel_type && r.vessel_type.trim() ? r.vessel_type.trim() : null,
       suggestedClient: r.broker_id ? clients[r.broker_id] ?? null : null,

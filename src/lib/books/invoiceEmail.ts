@@ -13,7 +13,7 @@
 import { logEmail } from "@/lib/logEmail";
 import { newEmailLogId, trackEmailHtml } from "@/lib/emailTracking";
 import { invoiceSubjectLine, pdfFileName, publicInvoiceUrl, PORTAL_ORIGIN, type InvoiceBundle } from "./invoices";
-import { boatOneLine, fmtDate, fmtMoney, invoiceFooter, splitPaymentLines } from "./types";
+import { boatIdLines, boatOneLine, fmtDate, fmtMoney, invoiceFooter, splitPaymentLines } from "./types";
 
 export const SENDER = "hello@yachtpics.com";
 
@@ -109,6 +109,11 @@ export function invoiceEmailHtml(b: InvoiceBundle, greet?: string): string {
   const first = greet !== undefined ? greet : (client?.first_name || client?.display_name || "").split(" ")[0];
   const url = publicInvoiceUrl(inv.public_token);
   const what = inv.boat_name ? `for ${esc(boatOneLine(inv))}` : client?.company_name ? `for ${esc(client.company_name)}` : "";
+  // "HIN: …" / "Stock #: …" under the line that names the boat, each only when set.
+  const ids = inv.boat_name ? boatIdLines(inv) : [];
+  const idsHtml = ids.length
+    ? `<p style="margin:0 0 22px;font-size:13px;color:#6b7280;line-height:1.6;">${ids.map(esc).join("<br>")}</p>\n`
+    : "";
   const pay = emailPayBlockHtml(b);
   const footer = emailFooterBlockHtml(b);
   const dueLine = inv.due_date_manual && inv.due_date ? `Due ${esc(fmtDate(inv.due_date))}` : "Due on receipt";
@@ -120,8 +125,8 @@ export function invoiceEmailHtml(b: InvoiceBundle, greet?: string): string {
     : "";
   return emailShellHtml(b, `${emailLogoHtml(b)}
 ${testBanner}<p style="margin:0 0 14px;font-size:15px;color:#111827;line-height:1.6;">${first ? `Hi ${esc(first)},` : "Hello,"}</p>
-<p style="margin:0 0 22px;font-size:15px;color:#374151;line-height:1.6;">Here is ${inv.is_test ? "a TEST invoice" : `invoice ${esc(inv.number)}`} ${what} from ${esc(brand.display_name)}.</p>
-<p style="margin:0;font-size:13px;color:#6b7280;">Amount due</p>
+<p style="margin:0 0 ${ids.length ? 6 : 22}px;font-size:15px;color:#374151;line-height:1.6;">Here is ${inv.is_test ? "a TEST invoice" : `invoice ${esc(inv.number)}`} ${what} from ${esc(brand.display_name)}.</p>
+${idsHtml}<p style="margin:0;font-size:13px;color:#6b7280;">Amount due</p>
 <p style="margin:2px 0 0;font-size:26px;font-weight:300;color:#111827;">${esc(fmtMoney(inv.balance_due))}</p>
 <p style="margin:4px 0 0;font-size:13px;color:#6b7280;">${dueLine} &middot; Invoice date ${esc(fmtDate(inv.issue_date))}</p>
 ${fee}

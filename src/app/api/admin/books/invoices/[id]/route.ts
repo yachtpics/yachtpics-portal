@@ -4,7 +4,7 @@ import { bad, dbError } from "@/lib/books/api";
 import { loadInvoice, recalcInvoice, updateInvoiceRow } from "@/lib/books/invoices";
 import { AFTER_SEND_KEYS, EDIT_ENVELOPE_KEYS, EDIT_WITH_REASON_KEYS, headerFields } from "@/lib/books/invoiceInput";
 import { editEnvelopeOf, headerChangeSummary, loadInvoiceEdits, probeEdit, recordEdit, type EditEnvelope } from "@/lib/books/invoiceEdits";
-import { EDITS_NOT_READY, LOCKED_MESSAGE, ONLINE_PAY_NOT_READY, REMINDERS_NOT_READY, TESTS_NOT_READY, canEditWithReason, isLockedInvoice, type BrandKey } from "@/lib/books/types";
+import { EDITS_NOT_READY, HIN_STOCK_NOT_READY, LOCKED_MESSAGE, ONLINE_PAY_NOT_READY, REMINDERS_NOT_READY, TESTS_NOT_READY, canEditWithReason, isLockedInvoice, type BrandKey } from "@/lib/books/types";
 
 export const runtime = "nodejs";
 
@@ -108,6 +108,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (dropped.indexOf("is_test") !== -1) return bad(TESTS_NOT_READY, 503);
   if (dropped.indexOf("reminders_paused") !== -1) return bad(REMINDERS_NOT_READY, 503);
   if (dropped.indexOf("online_pay") !== -1 && fields.online_pay === false) return bad(ONLINE_PAY_NOT_READY, 503);
+  // HIN / stock number typed before 20261207_hin_stock_number: say so instead of losing them quietly.
+  if ((dropped.indexOf("hin") !== -1 && fields.hin != null) || (dropped.indexOf("stock_number") !== -1 && fields.stock_number != null)) return bad(HIN_STOCK_NOT_READY, 503);
   // Off on a draft: no card fee (the lines PUT drops it too).
   if (fields.online_pay === false && inv.status === "draft") {
     const { error: feeErr } = await admin.from("billing_invoice_lines").delete().eq("invoice_id", inv.id).eq("kind", "card_fee");

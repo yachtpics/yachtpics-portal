@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireBillingStaff } from "@/lib/books/staff";
 import { bad, dbError, isUuid } from "@/lib/books/api";
-import { isMissingColumn, recalcInvoice } from "@/lib/books/invoices";
+import { insertInvoiceRow, isMissingColumn, recalcInvoice } from "@/lib/books/invoices";
 import { cleanBoatYear } from "@/lib/books/invoiceInput";
 import { prepareInvoiceLines } from "@/lib/books/invoiceLines";
 import { pickDefaultItem } from "@/lib/books/defaultLine";
-import { dateET, todayET, type BillingItem } from "@/lib/books/types";
+import { cleanBoatId, dateET, todayET, type BillingItem } from "@/lib/books/types";
 
 export const runtime = "nodejs";
 
@@ -19,6 +19,9 @@ type ListingRow = {
   length_ft: number | string | null;
   vessel_type: string | null;
   photographed_at: string | null;
+  /** Absent before 20261207_hin_stock_number. */
+  hin?: string | null;
+  stock_number?: string | null;
 };
 
 const NO_CLIENT = "No billing client is linked to this broker yet — open Billing → Clients and link or add them.";
@@ -32,7 +35,7 @@ const NO_CLIENT = "No billing client is linked to this broker yet — open Billi
  * rate; "Offer Pay online" from the client), billed to the broker's linked
  * billing client (billing_clients.broker_profile_id = listings.broker_id,
  * first active one), with the boat snapshot (name, length, make, model,
- * year) and the invoice date = the shoot date (ET) when there is one, else
+ * year, HIN, stock number) and the invoice date = the shoot date (ET) when there is one, else
  * today (ET). Then adds the default line the editor would
  * (src/lib/books/defaultLine.ts — quantity = length for per-foot items, 1
  * for flat) through the same line logic as the lines PUT, and recalculates.
@@ -62,14 +65,14 @@ export async function POST(req: NextRequest) {
   if (exErr) return dbError(exErr);
   if (existing && existing.length) return NextResponse.json({ ok: true, id: (existing[0] as { id: string }).id, existing: true });
 
-  const { data: lr, error: lErr } = await admin
-    .from("listings")
-    .select("id, broker_id, vessel_name, make, model, year, length_ft, vessel_type, photographed_at")
-    .eq("id", listingId)
-    .maybeSingle();
+  const LISTING_COLS = "id, broker_id, vessel_name, make, model, year, length_ft, vessel_type, photographed_at";
+  const readListing = (cols: string) => admin.from("listings").select(cols).eq("id", listingId).maybeSingle();
+  let { data: lr, error: lErr } = await readListing(`${LISTING_COLS}, hin, stock_number`);
+  // Before 20261207_hin_stock_number: the listing has no HIN / stock number yet.
+  if (lErr && isMissingColumn(lErr)) ({ data: lr, error: lErr } = await readListing(LISTING_COLS));
   if (lErr) return NextResponse.json({ error: lErr.message }, { status: 500 });
   if (!lr) return bad("Listing not found.", 404);
-  const listing = lr as ListingRow;
+  const listing = lr as unknown as ListingRow;
   if (!listing.broker_id) return bad(NO_CLIENT);
 
   // select("*"): works before 20261109 too (then online_pay is just absent).
@@ -98,6 +101,9 @@ export async function POST(req: NextRequest) {
   const make = listing.make && listing.make.trim() ? listing.make.trim().slice(0, 120) : null;
   const model = listing.model && listing.model.trim() ? listing.model.trim().slice(0, 120) : null;
   const year = cleanBoatYear(listing.year) ?? null;
+  // Snapshot, like boat_name: editing the listing later never changes this invoice.
+  const hin = cleanBoatId(listing.hin) ?? null;
+  const stockNumber = cleanBoatId(listing.stock_number) ?? null;
   const clientPay = client.online_pay;
   const onlinePay = typeof clientPay === "boolean" ? clientPay : true;
   const now = new Date().toISOString();
@@ -123,12 +129,14 @@ export async function POST(req: NextRequest) {
     updated_at: now,
   };
   const boatDetails = { boat_make: make, boat_model: model, boat_year: year };
+  // Only written when the listing has them (an old listing / DB inserts exactly as before).
+  const boatIds = { ...(hin ? { hin } : {}), ...(stockNumber ? { stock_number: stockNumber } : {}) };
 
-  let ins = await admin.from("billing_invoices").insert({ ...row, ...boatDetails }).select("id").single();
-  // Before 20261112_billing_boat_details: save without make / model / year.
-  if (ins.error && isMissingColumn(ins.error)) ins = await admin.from("billing_invoices").insert(row).select("id").single();
-  if (ins.error) return dbError(ins.error);
-  const id = (ins.data as { id: string }).id;
+  // Before 20261112_billing_boat_details / 20261207_hin_stock_number: the
+  // columns this database lacks are dropped (one at a time) and the rest saved.
+  const ins = await insertInvoiceRow(admin, { ...row, ...boatDetails, ...boatIds });
+  if (ins.error || !ins.id) return dbError(ins.error ?? { message: "Couldn't make the draft." });
+  const id = ins.id;
 
   // The default line, by the same rule as the editor's boat pick.
   const items: BillingItem[] = ((itemRows ?? []) as BillingItem[]).map((i) => ({ ...i, rate: Number(i.rate) }));

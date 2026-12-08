@@ -6,7 +6,7 @@ import { todayET } from "@/lib/books/types";
 
 export const runtime = "nodejs";
 
-// POST — a new draft with the same client, boat, brand, note and lines;
+// POST — a new draft with the same client, boat (HIN and stock # too), brand, note and lines;
 // dated today, due on receipt (the due date is set when it's sent). A copy of
 // a test invoice is a test invoice too. "Offer Pay online" comes from the
 // client's current "Online payment" switch (20261109), not the source invoice;
@@ -40,6 +40,9 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
       ...(src.boat_make != null || src.boat_model != null || src.boat_year != null
         ? { boat_make: src.boat_make ?? null, boat_model: src.boat_model ?? null, boat_year: src.boat_year ?? null }
         : {}),
+      // Same for HIN / stock number (20261207_hin_stock_number).
+      ...(src.hin != null ? { hin: src.hin } : {}),
+      ...(src.stock_number != null ? { stock_number: src.stock_number } : {}),
       issue_date: issue,
       terms_days: 0,
       due_date: null,

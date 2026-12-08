@@ -1,6 +1,6 @@
 import { cleanText } from "./staff";
 import { isDate, isUuid } from "./api";
-import { dateET, type InvoiceLine, type LineKind } from "./types";
+import { BOAT_ID_MAX, cleanBoatId, dateET, type InvoiceLine, type LineKind } from "./types";
 
 const LINE_KINDS: LineKind[] = ["standard", "card_fee", "reimbursement", "discount", "deposit", "custom"];
 
@@ -11,7 +11,7 @@ export const AFTER_SEND_KEYS = ["internal_note", "due_date", "reminders_paused",
  * Extra keys a PATCH may change on a sent / part-paid invoice when it carries
  * an edit reason (20261109b). Brand and is_test never change after send.
  */
-export const EDIT_WITH_REASON_KEYS = ["client_id", "listing_id", "boat_name", "boat_length_ft", "boat_make", "boat_model", "boat_year", "note", "issue_date"];
+export const EDIT_WITH_REASON_KEYS = ["client_id", "listing_id", "boat_name", "boat_length_ft", "boat_make", "boat_model", "boat_year", "hin", "stock_number", "note", "issue_date"];
 
 /** The edit envelope keys (not invoice columns) — stripped before headerFields. */
 export const EDIT_ENVELOPE_KEYS = ["edit_reason", "edit_id"];
@@ -50,6 +50,17 @@ export function headerFields(body: Record<string, unknown>, current: { status: s
     const y = cleanBoatYear(body.boat_year);
     if (y === undefined) return { fields: f, error: "Boat year must be a year like 2019." };
     f.boat_year = y;
+  }
+  // HIN / stock number (20261207_hin_stock_number): trimmed, as typed, blank → null.
+  if ("hin" in body) {
+    const v = cleanBoatId(body.hin);
+    if (v === undefined) return { fields: f, error: `HIN can be up to ${BOAT_ID_MAX} characters.` };
+    f.hin = v;
+  }
+  if ("stock_number" in body) {
+    const v = cleanBoatId(body.stock_number);
+    if (v === undefined) return { fields: f, error: `Stock # can be up to ${BOAT_ID_MAX} characters.` };
+    f.stock_number = v;
   }
   if ("note" in body) f.note = cleanText(body.note, 4000);
   if ("internal_note" in body) f.internal_note = cleanText(body.internal_note, 4000);

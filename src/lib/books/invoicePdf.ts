@@ -16,7 +16,7 @@
 import { PDFArray, PDFDocument, PDFName, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { PORTAL_ORIGIN, publicInvoiceUrl, type InvoiceBundle } from "./invoices";
 import { onlinePayState, payViaLabel } from "./processor";
-import { boatSpecLine, dateET, fmtDate, fmtMoney, fmtPct, invoiceFooter, invoiceLabel, isOverdue, splitPaymentLines } from "./types";
+import { boatIdLines, boatSpecLine, dateET, fmtDate, fmtMoney, fmtPct, invoiceFooter, invoiceLabel, isOverdue, splitPaymentLines } from "./types";
 
 const W = 612;
 const H = 792;
@@ -205,6 +205,8 @@ export async function buildInvoicePdf(b: InvoiceBundle): Promise<Uint8Array> {
       inv.boat_name,
       // "2019 Marquis 650 · 65 ft" (missing parts skipped).
       boatSpecLine(inv) || null,
+      // "HIN: …" / "Stock #: …", each only when set (old invoices: neither).
+      ...boatIdLines(inv),
     ]);
   }
   y = Math.min(fromY, billY, boatY) - 18;
