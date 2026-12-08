@@ -1,14 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { uploadVideoToPrivateBucket } from "@/lib/uploadListingVideo";
-import { uploadOriginal } from "@/lib/photoStoreClient";
-import { GalleryLightbox } from "./GalleryLightbox";
+// Photos use the same tools as the listing pages (src/components/listing-photos),
+// in the admin look, through the gallery adapter (useGalleryPhotos.ts).
+import {
+  GALLERY_PHOTO_CAPABILITIES, useGalleryPhotos, useGalleryPhotoActions, useOriginalSave, useSizedDownloads,
+  useDownloadMessages, PhotoGrid, PhotoLightbox, PhotoToolbar, DeletePhotosDialogs, SavePanel, DownloadSizeSelect,
+  FolderDownloadHint, PhotoFileInputs, UploadProgress, UploadFailedNotice,
+  type ListingPhoto, type PhotoMessage,
+} from "@/components/listing-photos";
 
-type Photo = { id: string; storage_path: string; filename: string | null; category: string | null; display_order: number | null; is_visible: boolean | null; url: string | null; full?: string | null };
 type Video = { id: string; storage_path: string; filename: string | null; created_at: string; url: string | null };
 type Recipient = {
   userId: string;
@@ -36,13 +41,17 @@ function fmtGB(bytes: number) {
 export default function GalleryDetail({
   gallery,
   photos: initPhotos,
+  thumbs: initThumbs,
   videos: initVideos,
   recipients: initRecipients,
   metrics,
   pendingThumbs = 0,
 }: {
   gallery: Gallery;
-  photos: Photo[];
+  /** `url` = the full-screen copy (stored 2000px, or the original). */
+  photos: ListingPhoto[];
+  /** Grid tiles: the stored 600px copies, by photo id. */
+  thumbs: Record<string, string>;
   /** Photos still without stored 600/2000 copies when the page rendered. */
   pendingThumbs?: number;
   videos: Video[];
@@ -52,33 +61,70 @@ export default function GalleryDetail({
   const router = useRouter();
   const supabase = createClient();
 
-  const [photos, setPhotos] = useState<Photo[]>(initPhotos);
-  /** Photos left to delete while Delete all photos runs; null when idle. */
-  const [deletingAll, setDeletingAll] = useState<number | null>(null);
-  const [deleteAllError, setDeleteAllError] = useState("");
-  /** Which photo the full-screen viewer has open; null when closed. */
-  const [viewIndex, setViewIndex] = useState<number | null>(null);
-  // Background thumbnail making — null when idle.
-  const [thumbsLeft, setThumbsLeft] = useState<number | null>(null);
-  const thumbsRunning = useRef(false);
-  const thumbsAgain = useRef(false);
-  const mounted = useRef(true);
-  const blobUrls = useRef(new Set<string>());
+  // Gallery name (renamable) — also names photo downloads.
+  const [title, setTitle] = useState(gallery.title);
+
+  // ── Photos — the listing photo tools (src/components/listing-photos) with
+  // the gallery capabilities: no boat areas, cover photo or AI labels.
+  const caps = GALLERY_PHOTO_CAPABILITIES;
+  const photoState = useGalleryPhotos({ galleryId: gallery.id, initialPhotos: initPhotos, initialThumbs: initThumbs, pendingThumbs });
+  const { photos, thumbs } = photoState;
+  const photoActions = useGalleryPhotoActions({ supabase, galleryId: gallery.id, state: photoState, onMessage: onPhotoMessage });
+  // Download / save messages, as on the admin listing page: errors as a box,
+  // successes as a notice at the bottom (src/components/listing-photos/DownloadNotice.tsx).
+  const downloadMessages = useDownloadMessages();
+  const save = useOriginalSave({
+    supabase,
+    vesselName: title,
+    photos,
+    onMessage: downloadMessages.show,
+    onStart: downloadMessages.clear,
+    onFinished: photoActions.clearSelection,
+    signOriginals: photoState.signOriginals,
+  });
+  // Sized downloads (Full / Web & MLS / Social), signed by the gallery's own
+  // admin route. Not logged: the owner's own downloads aren't recipient activity.
+  const sized = useSizedDownloads({
+    listingId: `gallery:${gallery.id}`, // only a label in download diagnostics here
+    downloadUrlsPath: photoState.downloadUrlsPath,
+    vesselName: title,
+    onMessage: downloadMessages.show,
+    onStart: downloadMessages.clear,
+    onFinished: photoActions.clearSelection,
+    logDownloads: false,
+    sizeStorageKey: "yp_admin_download_size",
+  });
+  const photoBusy = sized.downloading || save.saveLocked;
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
   const [videos, setVideos] = useState<Video[]>(initVideos);
   const [recipients, setRecipients] = useState<Recipient[]>(initRecipients);
   const [expiresAt, setExpiresAt] = useState<string | null>(gallery.expires_at);
   const [downloadsEnabled, setDownloadsEnabled] = useState<boolean>(gallery.downloads_enabled);
-  const [title, setTitle] = useState(gallery.title);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(gallery.title);
   const [savingTitle, setSavingTitle] = useState(false);
 
-  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [uploadingVideos, setUploadingVideos] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const [videoError, setVideoError] = useState("");
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsgText] = useState("");
+  const [msgKind, setMsgKind] = useState<"success" | "error" | "info">("success");
+  // A button after the banner text, tied to the text it came with.
+  const [msgAction, setMsgAction] = useState<{ text: string; label: string; run: () => void } | null>(null);
+  function setMsg(text: string, kind: "success" | "error" | "info" = "success", action?: { label: string; run: () => void }) {
+    setMsgText(text);
+    setMsgKind(kind);
+    setMsgAction(action ? { text, label: action.label, run: action.run } : null);
+  }
+  // Photo confirmations clear themselves; failures stay up until closed.
+  function onPhotoMessage(m: PhotoMessage) {
+    setMsg(m.text, m.kind, m.action);
+    if (m.kind !== "error" && m.ms) {
+      const shown = m.text;
+      setTimeout(() => setMsgText((cur) => (cur === shown ? "" : cur)), m.ms);
+    }
+  }
   const [copied, setCopied] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [sendEmail, setSendEmail] = useState("");
@@ -99,107 +145,6 @@ export default function GalleryDetail({
   }
   function fmtDay(s: string) {
     return new Date(s).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
-  }
-
-  /**
-   * Make the 600/2000px WebP copies for this gallery's new photos, the way the
-   * listing page does after an upload: POST the derivatives route until nothing
-   * is left, swapping each finished tile from its local preview to the 600px
-   * copy. Non-blocking; anything left over is picked up by the daily cron.
-   */
-  const makeThumbs = useCallback(async () => {
-    if (thumbsRunning.current) {
-      thumbsAgain.current = true;
-      return;
-    }
-    thumbsRunning.current = true;
-    try {
-      do {
-        thumbsAgain.current = false;
-        let stalled = 0;
-        for (let i = 0; i < 40 && mounted.current; i++) {
-          let res: Response;
-          try {
-            res = await fetch(`/api/admin/galleries/${gallery.id}/photos/derivatives`, { method: "POST" });
-          } catch {
-            break;
-          }
-          if (!res.ok) break;
-          const r = (await res.json().catch(() => null)) as
-            | { done: number; unavailable: number; remaining: number; thumbs?: Record<string, string> }
-            | null;
-          if (!r || !mounted.current) break;
-          const thumbs = r.thumbs ?? {};
-          if (Object.keys(thumbs).length > 0) {
-            setPhotos((prev) =>
-              prev.map((p) => {
-                const t = thumbs[p.id];
-                if (!t) return p;
-                if (p.url?.startsWith("blob:")) {
-                  URL.revokeObjectURL(p.url);
-                  blobUrls.current.delete(p.url);
-                }
-                return { ...p, url: t };
-              })
-            );
-          }
-          setThumbsLeft(r.remaining > 0 ? r.remaining : null);
-          if (r.remaining === 0) break;
-          // Same photos failing every call — leave them to the daily cron.
-          stalled = r.done + r.unavailable === 0 ? stalled + 1 : 0;
-          if (stalled >= 2) break;
-        }
-      } while (thumbsAgain.current && mounted.current);
-    } finally {
-      thumbsRunning.current = false;
-      if (mounted.current) setThumbsLeft(null);
-    }
-  }, [gallery.id]);
-
-  useEffect(() => {
-    mounted.current = true;
-    const urls = blobUrls.current;
-    if (pendingThumbs > 0) makeThumbs();
-    return () => {
-      mounted.current = false;
-      urls.forEach((u) => URL.revokeObjectURL(u));
-      urls.clear();
-    };
-    // Once per mount — later uploads call makeThumbs themselves.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  async function handlePhotos(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return;
-    setUploadingPhotos(true);
-    setMsg("");
-    // Stamped with which admin uploaded — "who put these here?" has a name.
-    const { data: { user: uploader } } = await supabase.auth.getUser();
-    let order = photos.length;
-    for (const file of Array.from(fileList)) {
-      try {
-        const ext = file.name.split(".").pop() || "jpg";
-        const path = `galleries/${gallery.id}/${crypto.randomUUID()}.${ext}`;
-        // R2 or Supabase — the server's switch decides (src/lib/photoStore.ts).
-        const up = await uploadOriginal({ supabase, path, file, scope: { galleryId: gallery.id } });
-        if (!up.ok) throw new Error(up.error);
-        const { data: row, error: insErr } = await supabase
-          .from("photos")
-          .insert({ gallery_id: gallery.id, storage_path: path, filename: file.name, display_order: order++, is_visible: true, uploaded_by: uploader?.id ?? null, storage_backend: up.backend, original_bytes: up.bytes })
-          .select("id, storage_path, filename, category, display_order, is_visible")
-          .single();
-        if (insErr) throw insErr;
-        // Local preview until its 600px copy exists — no download of the
-        // file we just sent up.
-        const preview = URL.createObjectURL(file);
-        blobUrls.current.add(preview);
-        setPhotos((prev) => [...prev, { ...(row as Photo), url: preview }]);
-      } catch (e) {
-        setMsg(`Photo upload failed: ${e instanceof Error ? e.message : "error"}`);
-      }
-    }
-    setUploadingPhotos(false);
-    makeThumbs();
   }
 
   async function handleVideos(fileList: FileList | null) {
@@ -261,83 +206,6 @@ export default function GalleryDetail({
     }
     setUploadingVideos(false);
     setVideoProgress(0);
-  }
-
-  // Delete every photo in this gallery and keep the gallery itself (its link,
-  // invites and settings), so a half-finished upload can be sent again cleanly.
-  // Goes through the same delete API as one photo, in batches so a big gallery
-  // can't time out; each batch that succeeds is removed from the page at once,
-  // so a failure part-way shows exactly what is still there.
-  async function deleteAllPhotos() {
-    const all = photos.slice();
-    if (all.length === 0 || deletingAll) return;
-    if (!confirm(`Delete all ${all.length} photo${all.length !== 1 ? "s" : ""} in this gallery? The gallery and its link stay. This can't be undone.`)) return;
-    setDeleteAllError("");
-    setDeletingAll(all.length);
-    const BATCH = 40;
-    try {
-      for (let i = 0; i < all.length; i += BATCH) {
-        const batch = all.slice(i, i + BATCH);
-        const ids = batch.map((x) => x.id);
-        const r = await fetch("/api/photos/delete", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ photoIds: ids }),
-        });
-        if (!r.ok) {
-          const d = await r.json().catch(() => ({}));
-          throw new Error(d?.error || "The server didn't take it.");
-        }
-        setPhotos((prev) => prev.filter((x) => ids.indexOf(x.id) === -1));
-        batch.forEach((x) => {
-          if (x.url?.startsWith("blob:")) {
-            URL.revokeObjectURL(x.url);
-            blobUrls.current.delete(x.url);
-          }
-        });
-        setDeletingAll(Math.max(0, all.length - i - batch.length));
-      }
-    } catch (e) {
-      setDeleteAllError(`Stopped before finishing: ${e instanceof Error ? e.message : "error"} Press Delete all photos again for the rest.`);
-    } finally {
-      setDeletingAll(null);
-    }
-  }
-
-  async function deletePhoto(p: Photo) {
-    if (!confirm("Remove this photo?")) return;
-    // Through the delete API so it lands in the deletion log like every other
-    // removal — gallery photos included.
-    await fetch("/api/photos/delete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ photoIds: [p.id] }),
-    });
-    setPhotos((prev) => prev.filter((x) => x.id !== p.id));
-    if (p.url?.startsWith("blob:")) {
-      URL.revokeObjectURL(p.url);
-      blobUrls.current.delete(p.url);
-    }
-  }
-
-  async function toggleVisible(p: Photo) {
-    const nv = !(p.is_visible ?? true);
-    setPhotos((prev) => prev.map((x) => (x.id === p.id ? { ...x, is_visible: nv } : x)));
-    await supabase.from("photos").update({ is_visible: nv }).eq("id", p.id);
-  }
-
-  function onPhotoDrop(toIndex: number) {
-    const from = dragIndex;
-    setDragIndex(null);
-    if (from === null || from === toIndex) return;
-    const arr = [...photos];
-    const [moved] = arr.splice(from, 1);
-    arr.splice(toIndex, 0, moved);
-    setPhotos(arr);
-    // Persist new order
-    arr.forEach((p, i) => {
-      supabase.from("photos").update({ display_order: i }).eq("id", p.id).then(() => {});
-    });
   }
 
   async function deleteVideo(v: Video) {
@@ -533,10 +401,30 @@ export default function GalleryDetail({
         </div>
       </div>
 
+      {downloadMessages.element}
       {msg && (
-        <div className="mb-5 px-4 py-3 rounded-ctl text-sm bg-success-50 border border-success-200 text-success-700 flex items-start justify-between gap-3">
-          <span>{msg}</span>
-          <button onClick={() => setMsg("")} className="shrink-0 text-success-600 hover:text-success-700 font-bold">×</button>
+        <div
+          role={msgKind === "error" ? "alert" : "status"}
+          className={`mb-5 px-4 py-3 rounded-ctl text-sm flex items-start justify-between gap-3 ${
+            msgKind === "error"
+              ? "bg-danger-50 border border-danger-200 text-danger-700"
+              : msgKind === "info"
+                ? "bg-ink-50 border border-hairline text-ink-700"
+                : "bg-success-50 border border-success-200 text-success-700"
+          }`}
+        >
+          <span>
+            {msg}
+            {msgAction && msgAction.text === msg && (
+              <button
+                onClick={() => { const run = msgAction.run; setMsg(""); run(); }}
+                className="ml-2 font-semibold underline underline-offset-2"
+              >
+                {msgAction.label}
+              </button>
+            )}
+          </span>
+          <button onClick={() => setMsg("")} className="shrink-0 opacity-70 hover:opacity-100 font-bold" aria-label="Dismiss">×</button>
         </div>
       )}
 
@@ -740,74 +628,99 @@ export default function GalleryDetail({
         )}
       </div>
 
-      {/* Photos */}
+      {/* Photos — the listing photo tools, admin look (as /admin/listings/[id]) */}
       <div className="bg-white border border-hairline rounded-card shadow-elev-1 p-5 mb-6">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <div className="flex items-baseline gap-3">
             <h2 className="label-caps">Photos ({photos.length})</h2>
-            {thumbsLeft !== null && thumbsLeft > 0 && (
-              <span className="text-xs text-ink-400">Making thumbnails… {thumbsLeft} left</span>
+            {photoState.thumbsLeft !== null && photoState.thumbsLeft > 0 && (
+              <span className="text-xs text-ink-400">Making thumbnails… {photoState.thumbsLeft} left</span>
             )}
           </div>
-          <div className="flex items-center gap-3">
-            {photos.length > 0 && (
-              <button
-                type="button"
-                onClick={deleteAllPhotos}
-                disabled={uploadingPhotos || deletingAll !== null}
-                className="text-sm font-medium text-danger-600 hover:text-danger-800 disabled:text-ink-300 disabled:cursor-not-allowed transition-colors duration-fast min-h-[36px]"
-              >
-                {deletingAll !== null ? `Deleting… ${deletingAll} left` : "Delete all photos"}
-              </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <PhotoToolbar
+              variant="admin"
+              actions={photoActions}
+              photoCount={photos.length}
+              customCategories={[]}
+              showCategories={caps.categories !== false}
+              downloadBusy={photoBusy}
+              busyLabel={sized.downloading ? (sized.downloadLabel ?? `Downloading... ${sized.downloadProgress}%`) : null}
+              onDownloadAll={() => sized.downloadPhotos(photos)}
+              onDownloadSelected={() => sized.downloadPhotos(photos.filter((p) => photoActions.selectedIds.has(p.id)))}
+              sizeSelect={<DownloadSizeSelect value={sized.downloadSize} onChange={sized.setDownloadSize} disabled={photoBusy} />}
+              onSaveOriginals={() => save.savePhotos(photos)}
+              onSaveOriginalsSelected={() => save.savePhotos(photos.filter((p) => photoActions.selectedIds.has(p.id)))}
+              saveOriginalsBusy={photoBusy}
+              onSaveToFolder={sized.saveToFolder && (() => sized.saveToFolder?.(photos))}
+              onSaveToFolderSelected={sized.saveToFolder && (() => sized.saveToFolder?.(photos.filter((p) => photoActions.selectedIds.has(p.id))))}
+              onCancelDownload={sized.savingToFolder ? sized.cancelDownload : null}
+              onRetryToFolder={sized.retryToFolder}
+              onRestoreFolder={sized.restoreFolder}
+            />
+            {photos.length > 1 && !photoActions.selectMode && (
+              <span className="text-xs text-ink-400">Drag photos to set the slideshow order.</span>
             )}
-            <label className={`bg-ink-950 hover:bg-ink-800 text-white text-sm font-medium px-4 py-2 rounded-ctl transition-colors duration-fast ease-quiet ${deletingAll !== null ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}>
-              {uploadingPhotos ? "Uploading…" : "Upload photos"}
-              <input type="file" accept="image/*" multiple className="hidden" disabled={uploadingPhotos || deletingAll !== null} onChange={(e) => handlePhotos(e.target.files)} />
-            </label>
+            <button
+              onClick={() => photoActions.fileInputRef.current?.click()}
+              disabled={photoActions.uploading}
+              className="bg-ink-950 hover:bg-ink-800 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-ctl transition-colors duration-fast ease-quiet"
+            >
+              {photoActions.uploading ? "Uploading…" : "+ Add Photos"}
+            </button>
+            <button
+              onClick={() => photoActions.anyFileInputRef.current?.click()}
+              disabled={photoActions.uploading}
+              className="text-sm text-ink-500 hover:text-ink-900 underline underline-offset-2 disabled:opacity-50 transition-colors duration-fast"
+              title="Pick from your Files app — Downloads, folders or a zip"
+            >
+              From files / zip
+            </button>
           </div>
+          <PhotoFileInputs actions={photoActions} />
         </div>
-        {deleteAllError && <p className="text-sm text-danger-600 mb-3" role="alert">{deleteAllError}</p>}
+        {photos.length > 0 && <div className="-mt-2 mb-4"><FolderDownloadHint show={!!sized.saveToFolder} /></div>}
+
+        <DeletePhotosDialogs variant="admin" actions={photoActions} photoCount={photos.length} place="gallery" />
+
+        <UploadProgress variant="admin" actions={photoActions} />
+        <UploadFailedNotice variant="admin" actions={photoActions} />
+
         {photos.length === 0 ? (
-          <p className="text-sm text-ink-400">No photos yet.</p>
+          <div
+            onClick={() => photoActions.fileInputRef.current?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); photoActions.handleFiles(e.dataTransfer.files); }}
+            className="border-2 border-dashed border-ink-200 rounded-card p-12 text-center cursor-pointer hover:border-accent-500 transition-colors duration-fast ease-quiet"
+          >
+            <p className="text-ink-400 text-sm">Drag photos here or click to upload</p>
+          </div>
         ) : (
           <>
-            <p className="text-xs text-ink-500 mb-3">Click a photo to view it full screen · drag to reorder · click the eye to hide a photo from the slideshow and downloads.</p>
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-              {photos.map((p, i) => (
-                <div
-                  key={p.id}
-                  draggable
-                  onDragStart={() => setDragIndex(i)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => onPhotoDrop(i)}
-                  onClick={() => setViewIndex(i)}
-                  title="Click to view full screen · drag to reorder"
-                  className={`group relative aspect-square rounded-lg overflow-hidden bg-ink-100 cursor-pointer ${dragIndex === i ? "ring-2 ring-accent-500" : ""} ${p.is_visible === false ? "opacity-40" : ""}`}
-                >
-                  {p.url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.url} alt={p.filename ?? "Photo"} loading="lazy" className="w-full h-full object-cover pointer-events-none" />
-                  )}
-                  <button
-                    onClick={(e) => { e.stopPropagation(); toggleVisible(p); }}
-                    className="absolute top-1 left-1 opacity-0 group-hover:opacity-100 bg-black/60 text-white text-xs w-6 h-6 rounded-full transition-opacity flex items-center justify-center"
-                    title={p.is_visible === false ? "Show in slideshow" : "Hide from slideshow"}
-                  >
-                    {p.is_visible === false ? "🚫" : "👁"}
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); deletePhoto(p); }}
-                    className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 bg-black/60 text-white text-xs w-6 h-6 rounded-full transition-opacity"
-                    aria-label="Remove photo"
-                  >
-                    ×
-                  </button>
-                  {p.is_visible === false && (
-                    <span className="absolute bottom-1 left-1 bg-black/70 text-white text-[9px] px-1.5 py-0.5 rounded">Hidden</span>
-                  )}
-                </div>
-              ))}
-            </div>
+            <p className="text-xs text-ink-500 mb-3">Click a photo to view it full screen · drag to reorder · Hide keeps a photo out of the slideshow and downloads.</p>
+            <PhotoGrid
+              variant="admin"
+              photos={photos}
+              thumbs={thumbs}
+              selectedIds={photoActions.selectedIds}
+              selectMode={photoActions.selectMode}
+              heroPhotoId={null}
+              customCategories={[]}
+              showCover={caps.cover !== false}
+              showCategories={caps.categories !== false}
+              replacing={photoActions.replacing}
+              downloadBusy={photoBusy}
+              downloadTitle={sized.downloadTitle}
+              onOpen={setLightboxIndex}
+              onToggleSelect={photoActions.toggleSelect}
+              onSetHero={photoActions.setHero}
+              onDownload={(photo) => sized.downloadPhotos([photo])}
+              onToggleVisibility={(photo) => photoActions.toggleVisibility(photo.id, photo.is_visible)}
+              onUpdateCategory={(photoId, cat) => { photoActions.updateCategory(photoId, cat); }}
+              onDelete={(photo) => photoActions.deletePhoto(photo.id, photo.storage_path)}
+              onReplace={photoActions.startReplace}
+              onDragEnd={photoActions.handleDragEnd}
+            />
           </>
         )}
       </div>
@@ -892,10 +805,23 @@ export default function GalleryDetail({
         )}
       </div>
 
-      {/* Danger zone */}
-      {viewIndex !== null && photos.length > 0 && (
-        <GalleryLightbox photos={photos} index={Math.min(viewIndex, photos.length - 1)} setIndex={setViewIndex} />
+      {/* Save / share panel — pinned to the bottom of the screen, above the lightbox. */}
+      <SavePanel save={save} />
+
+      {/* Lightbox — the listing pages' viewer, admin look (dark, filmstrip, Save). */}
+      {lightboxIndex !== null && photos.length > 0 && (
+        <PhotoLightbox
+          variant="admin"
+          photos={photos}
+          index={Math.min(lightboxIndex, photos.length - 1)}
+          setIndex={setLightboxIndex}
+          thumbs={thumbs}
+          onSave={(photo) => save.savePhotos([photo])}
+          saveLocked={save.saveLocked}
+        />
       )}
+
+      {/* Danger zone */}
       <DeleteGalleryButton galleryId={gallery.id} title={title} />
     </div>
   );

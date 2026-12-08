@@ -47,6 +47,12 @@ export interface PhotoGridProps {
   onDelete: (photo: ListingPhoto) => void;
   onReplace: (photoId: string) => void;
   onDragEnd: (event: DragEndEvent) => void;
+  /** admin grid, Dec 2026 (gallery page): false hides the cover star.
+   *  Omitted (both listing pages) = shown, as always. */
+  showCover?: boolean;
+  /** admin grid, Dec 2026 (gallery page): false hides the boat-area menu.
+   *  Omitted (both listing pages) = shown, as always. */
+  showCategories?: boolean;
 }
 
 /**
@@ -119,7 +125,7 @@ function BrokerPhotoGrid({
 function AdminPhotoGrid({
   photos, thumbs, selectedIds, selectMode, heroPhotoId, customCategories, replacing, downloadBusy,
   onOpen, onToggleSelect, onSetHero, onDownload, onToggleVisibility, onUpdateCategory,
-  onDelete, onReplace, onDragEnd,
+  onDelete, onReplace, onDragEnd, showCover = true, showCategories = true,
 }: PhotoGridProps) {
   // Drag-to-reorder: a mouse drag starts after 8px of movement, so a click is
   // still a click; on a phone a short press-and-hold picks the photo up, so an
@@ -193,7 +199,7 @@ function AdminPhotoGrid({
                 )}
                 {/* Cover-photo star — sets the featured image (showcase card,
                     listings card, flyer, social). Filled = current cover. */}
-                {!selectMode && (
+                {!selectMode && showCover && (
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onSetHero(photo.id); }}
@@ -212,7 +218,7 @@ function AdminPhotoGrid({
 
               {/* Category + actions below thumbnail */}
               <div className="p-2 bg-white">
-                {customEdit?.photoId === photo.id ? (
+                {!showCategories ? null : customEdit?.photoId === photo.id ? (
                   <div className="flex items-center gap-1">
                     <input
                       type="text"
@@ -265,7 +271,7 @@ function AdminPhotoGrid({
                       .map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 )}
-                {!photo.is_visible && <span className="text-[10px] text-ink-400 ml-1">· hidden</span>}
+                {!photo.is_visible && <span className={`text-[10px] text-ink-400${showCategories ? " ml-1" : ""}`}>{showCategories ? "· hidden" : "Hidden"}</span>}
                 {/* File name — always one line (reserved even when empty, so
                     tiles stay level), shortened in the middle to keep the
                     frame number + extension; full name on hover. */}
@@ -295,7 +301,7 @@ function AdminPhotoGrid({
                     <button
                       onClick={() => onReplace(photo.id)}
                       disabled={!!replacing[photo.id]}
-                      title="Replace with a new file — keeps its place, area and cover setting"
+                      title={showCategories ? "Replace with a new file — keeps its place, area and cover setting" : "Replace with a new file — keeps its place in the order"}
                       aria-label="Replace this photo"
                       className="flex-1 text-[10px] font-medium text-ink-700 hover:text-ink-900 border border-hairline-strong hover:border-accent-500 disabled:opacity-50 rounded py-1 transition-colors duration-fast ease-quiet"
                     >

@@ -33,7 +33,9 @@ export async function signPhotosForDownload(
   listingId: string,
   targets: { id: string; storage_path: string }[],
   size: "full" | "web" | "social",
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  /** Dec 2026: the admin gallery page's own route. Omitted = the listing's, as always. */
+  endpoint: string = `/api/listings/${listingId}/photos/download-urls`
 ): Promise<SignedDownloads> {
   const urls: Record<string, string> = {};
   const ext: Record<string, string> = {};
@@ -45,7 +47,7 @@ export async function signPhotosForDownload(
     const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctl ? setTimeout(() => ctl.abort(), ROUTE_TIMEOUT_MS) : null;
     try {
-      const res = await fetch(`/api/listings/${listingId}/photos/download-urls`, {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ photoIds: ask, size }),

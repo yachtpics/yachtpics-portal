@@ -67,6 +67,15 @@ export interface PhotoCapabilities {
   keepOriginalUrls: boolean;
   /** Write photos.category_source on upload ("filename" / "manual"). */
   recordCategorySource: boolean;
+  /**
+   * Dec 2026 (admin gallery page). Optional, and left out of the listing
+   * capabilities, where "not set" means today's behavior (shown):
+   * boat areas / categories, the cover photo star and AI photo labels.
+   * The gallery sets them false.
+   */
+  categories?: boolean;
+  cover?: boolean;
+  aiLabels?: boolean;
 }
 
 export const BROKER_PHOTO_CAPABILITIES: PhotoCapabilities = {
@@ -85,6 +94,24 @@ export const ADMIN_PHOTO_CAPABILITIES: PhotoCapabilities = {
   promptForUncategorized: false,
   keepOriginalUrls: true,
   recordCategorySource: false,
+};
+
+/**
+ * Admin gallery page (`/admin/galleries/[id]`, Dec 2026): the admin listing
+ * tools minus everything a gallery doesn't have — no boat areas, no cover
+ * photo, no AI labels. Data goes through useGalleryPhotos /
+ * useGalleryPhotoActions (./useGalleryPhotos.ts), never the listing hooks.
+ */
+export const GALLERY_PHOTO_CAPABILITIES: PhotoCapabilities = {
+  variant: "admin",
+  categoryWrite: "admin-api",
+  customCategorySource: "props",
+  promptForUncategorized: false,
+  keepOriginalUrls: true,
+  recordCategorySource: false,
+  categories: false,
+  cover: false,
+  aiLabels: false,
 };
 
 export type ReplaceStage = "uploading" | "saving";
