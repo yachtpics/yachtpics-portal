@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, CardBody, CardHeader } from "@/components/ui";
-import type { BillingClient, DupeGroup, StaffView } from "@/lib/books/types";
+import type { BillingClient, DupeGroup, PortalEmailHint, StaffView } from "@/lib/books/types";
 import { booksCall, fieldClass, money } from "./booksApi";
 import ClientContacts from "./ClientContacts";
+import PortalEmailNote from "./PortalEmailNote";
 
 type Form = {
   display_name: string;
@@ -45,11 +46,14 @@ export default function ClientsPanel({
   brokerNames,
   dupeGroups,
   staff,
+  portalHints = {},
 }: {
   clients: BillingClient[];
   brokerNames: Record<string, string>;
   dupeGroups: DupeGroup[];
   staff: StaffView;
+  /** Linked clients whose email isn't the broker's Portal email, by client id. */
+  portalHints?: Record<string, PortalEmailHint>;
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -62,6 +66,14 @@ export default function ClientsPanel({
   // Contacts (20261108c) loaded for the client being edited: its email / phone
   // are then edited on the primary contact, not here (one place, no overwrite).
   const [contactsReady, setContactsReady] = useState(false);
+  // Bumped after "Use it" so the contacts list re-reads the new primary email.
+  const [contactsKey, setContactsKey] = useState(0);
+
+  const portalEmailApplied = (email: string) => {
+    setForm((f) => ({ ...f, email }));
+    setContactsKey((n) => n + 1);
+    router.refresh();
+  };
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -133,6 +145,11 @@ export default function ClientsPanel({
             </label>
           </>
         )}
+        {editing && editing !== "new" && (
+          <div className="sm:col-span-2 empty:hidden">
+            <PortalEmailNote key={editing} clientId={editing} hint={portalHints[editing]} onApplied={portalEmailApplied} />
+          </div>
+        )}
         <label className="block">
           <span className="label-caps">Status</span>
           <select className={fieldClass + " mt-1"} value={form.status} onChange={set("status")}>
@@ -160,7 +177,7 @@ export default function ClientsPanel({
       <p className="text-small text-ink-500">If the email matches a Portal login, the client is linked to that broker automatically.</p>
       {editing && editing !== "new" && (
         <div className="border-t border-hairline pt-3">
-          <ClientContacts clientId={editing} onReady={setContactsReady} />
+          <ClientContacts clientId={editing} onReady={setContactsReady} reloadKey={contactsKey} />
         </div>
       )}
     </div>
@@ -219,6 +236,9 @@ export default function ClientsPanel({
                             <Badge tone="info" title="Linked to this broker's Portal login — new Portal brokers are added here automatically">
                               Portal · {brokerNames[c.broker_profile_id] ?? "linked"}
                             </Badge>
+                          )}
+                          {portalHints[c.id] && (
+                            <Badge tone="warn" title={`Their Portal account uses ${portalHints[c.id].portalEmail}. Open Edit to use it.`}>Portal email differs</Badge>
                           )}
                           {c.zoho_open_balance != null && c.zoho_open_balance > 0 && (
                             <Badge tone="warn" title="Open in Zoho — finish it there">Zoho open {money(c.zoho_open_balance)}</Badge>

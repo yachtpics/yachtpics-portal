@@ -96,6 +96,13 @@ export type BillingClient = {
   created_at: string;
 };
 
+/**
+ * A linked client whose invoices would go to an address that isn't the
+ * broker's Portal email (display email, else login email). Billing staff only.
+ * See src/lib/books/portalEmail.ts.
+ */
+export type PortalEmailHint = { portalEmail: string; firstName: string | null };
+
 export type BillingItem = {
   id: string;
   brand: ItemBrand;

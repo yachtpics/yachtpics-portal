@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdminPage } from "@/lib/requireAdminPage";
 import { booksServiceClient, isMissingBillingTable, lookupBillingStaff, type BillingStaff } from "@/lib/books/staff";
 import { findDupeGroups } from "@/lib/books/dupes";
+import { portalEmailHints } from "@/lib/books/portalEmail";
 import {
   BRAND_LABEL,
   type BillingBrand,
@@ -243,7 +244,9 @@ export default async function BillingPage({ searchParams }: { searchParams: { ta
       });
     }
     const groups = staff.isOwner ? findDupeGroups(clients, (dismissed ?? []) as { client_a: string; client_b: string }[]) : [];
-    if (!content) content = <ClientsPanel clients={clients} brokerNames={brokerNames} dupeGroups={groups} staff={view} />;
+    // Linked, active clients whose email isn't the broker's Portal email (billing staff only).
+    const portalHints = await portalEmailHints(admin, clients.filter((c) => c.status === "active"));
+    if (!content) content = <ClientsPanel clients={clients} brokerNames={brokerNames} dupeGroups={groups} staff={view} portalHints={portalHints} />;
   }
 
   if (tab === "catalog") {

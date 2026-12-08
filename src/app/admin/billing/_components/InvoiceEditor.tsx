@@ -34,11 +34,13 @@ import {
   type InvoiceEdit,
   type InvoiceLine,
   type PaymentMethod,
+  type PortalEmailHint,
 } from "@/lib/books/types";
 import { calcInvoice, calcLine } from "@/lib/books/totals";
 import { pickDefaultItem } from "@/lib/books/defaultLine";
 import { booksCall, booksGet, fieldClass } from "./booksApi";
 import StatusBadge from "./StatusBadge";
+import PortalEmailNote from "./PortalEmailNote";
 
 /*
  * The invoice editor. Lines are snapshots: picking a catalog item copies its
@@ -122,6 +124,7 @@ export default function InvoiceEditor({
   publicUrl,
   reminders,
   edits = [],
+  portalHint = null,
 }: {
   invoice: BillingInvoice;
   lines: InvoiceLine[];
@@ -133,6 +136,8 @@ export default function InvoiceEditor({
   publicUrl: string;
   reminders?: ReminderInfo;
   edits?: InvoiceEdit[];
+  /** The saved client's broker has a different Portal email (from the page; billing staff only). */
+  portalHint?: PortalEmailHint | null;
 }) {
   const router = useRouter();
   const inv = invoice;
@@ -169,6 +174,20 @@ export default function InvoiceEditor({
     online_pay: inv.online_pay !== false,
   });
   const [h, setH] = useState<Header>(headerOf);
+  // "{First}'s Portal account uses …" for the client on screen: from the page
+  // for the saved client, fetched when another client is picked on a draft.
+  // Showing it never changes this invoice (or what it was sent to).
+  const [portal, setPortal] = useState<{ clientId: string | null; hint: PortalEmailHint | null }>({ clientId: inv.client_id, hint: portalHint });
+  useEffect(() => {
+    const id = h.client_id;
+    if (id === portal.clientId) return;
+    if (!id) { setPortal({ clientId: null, hint: null }); return; }
+    let live = true;
+    booksGet(`/api/admin/books/clients/${id}/portal-email`).then((r) => {
+      if (live) setPortal({ clientId: id, hint: r.error ? null : ((r.data?.hint as PortalEmailHint | null) ?? null) });
+    });
+    return () => { live = false; };
+  }, [h.client_id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Sent to the server only when switched here (else the server follows the client).
   const [payTouched, setPayTouched] = useState(false);
   // The due date is only sent to the server when it was changed or reset here.
@@ -609,6 +628,17 @@ export default function InvoiceEditor({
             }}
             onAdded={(c) => { setClients(clients.concat([c])); setPayTouched(false); payPatch(true, { client_id: c.id }); }}
           />
+          {h.client_id && portal.clientId === h.client_id && (
+            <PortalEmailNote
+              key={h.client_id}
+              clientId={h.client_id}
+              hint={portal.hint}
+              onApplied={(email) => {
+                const id = h.client_id;
+                setClients((list) => list.map((c) => (c.id === id ? { ...c, email } : c)));
+              }}
+            />
+          )}
           {h.brand === "yachtpics" && (
             <BoatPicker
               disabled={locked}

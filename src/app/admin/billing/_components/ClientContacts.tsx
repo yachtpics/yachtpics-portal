@@ -24,7 +24,7 @@ const toForm = (c: BillingClientContact): Form => ({
  * and who gets the invoices. The primary contact mirrors the client's email
  * and phone; "Gets invoices" = pre-ticked in the Send dialog.
  */
-export default function ClientContacts({ clientId, onReady }: { clientId: string; onReady?: (ready: boolean) => void }) {
+export default function ClientContacts({ clientId, onReady, reloadKey = 0 }: { clientId: string; onReady?: (ready: boolean) => void; reloadKey?: number }) {
   const router = useRouter();
   const [list, setList] = useState<BillingClientContact[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export default function ClientContacts({ clientId, onReady }: { clientId: string
     if (onReady) onReady(true);
     setList((r.data?.contacts as BillingClientContact[]) ?? []);
   };
-  useEffect(() => { load(); }, [clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [clientId, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const done = async () => { setEditing(null); await load(); router.refresh(); };
 
