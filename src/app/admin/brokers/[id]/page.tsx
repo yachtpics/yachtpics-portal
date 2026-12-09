@@ -10,8 +10,9 @@ import BrokerContactEditor from "./_components/BrokerContactEditor";
 import AddedByEditor from "./_components/AddedByEditor";
 import BrokerListingsPublisher from "./_components/BrokerListingsPublisher";
 import ReelServiceCard, { type ReelCardRow } from "./_components/ReelServiceCard";
-import { planLabel } from "@/lib/subscriptionAccess";
+import { isComped, isStripePaid, planLabel } from "@/lib/subscriptionAccess";
 import WebsiteCompToggle from "./_components/WebsiteCompToggle";
+import FullAccessToggle from "./_components/FullAccessToggle";
 import AdminNotesEditor from "./_components/AdminNotesEditor";
 import BrokerLogoCard from "./_components/BrokerLogoCard";
 import LogoBookendsCard from "@/components/LogoBookendsCard";
@@ -114,6 +115,10 @@ export default async function AdminBrokerDetailPage({ params, searchParams }: { 
     searchParams.from === "listing" && typeof searchParams.listing === "string"
       ? (listings ?? []).find((l) => l.id === searchParams.listing) ?? null
       : null;
+  // Full access, no charge (Dec 9): comped = active with no Stripe id; a real
+  // paid plan (Stripe id, live or past due) is never touched from this page.
+  const subComped = isComped(subscription ?? null);
+  const subPaid = !!subscription?.stripe_subscription_id && (isStripePaid(subscription) || subscription.status === "past_due");
   const trialDays = subscription?.trial_ends_at
     ? Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000))
     : null;
@@ -260,11 +265,16 @@ export default async function AdminBrokerDetailPage({ params, searchParams }: { 
             : subscription?.status === "trialing" ? "bg-warn-50 text-warn-700 border-warn-200"
             : "bg-ink-100 text-ink-600 border-hairline"
           }`}>
-            {subscription?.status === "trialing" && trialDays !== null
+            {subComped
+              ? "Complimentary"
+              : subscription?.status === "trialing" && trialDays !== null
               ? `Trial · ${trialDays} day${trialDays !== 1 ? "s" : ""} left`
               : subscription?.status ?? "—"}
           </span>
           <p className="text-sm text-ink-500 mt-2">Plan: {planLabel(subscription ?? null)}</p>
+          <div className="mt-3">
+            <FullAccessToggle brokerId={params.id} comped={subComped} paid={subPaid} firstName={profile.first_name ?? null} />
+          </div>
           {allowance?.over && !allowance.office?.soft && (
             <span className="inline-block mt-2 text-xs font-medium px-2.5 py-1 rounded-full border bg-warn-50 text-warn-800 border-warn-200">
               Over plan: {allowance.activeCount} boats on {allowance.plan}

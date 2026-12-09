@@ -100,7 +100,7 @@ export default async function AdminTrialsPage() {
     { title: "Expired — not subscribed", tone: "text-danger-700 bg-danger-50 border-danger-200", help: "Trial ended without a plan. Win them back.", rows: expired, showEnded: true },
     { title: "On trial", tone: "text-info-700 bg-info-50 border-info-200", help: "Active trial with more than 5 days left.", rows: trialing, showDays: true },
     { title: "Paying", tone: "text-success-700 bg-success-50 border-success-200", help: "Card on file and billing through Stripe.", rows: paying, showPlan: true },
-    { title: "Comped", tone: "text-accent-700 bg-accent-50 border-accent-200", help: "Unlocked by hand — staff, demo and test accounts. No billing.", rows: comped },
+    { title: "Comped", tone: "text-accent-700 bg-accent-50 border-accent-200", help: "Unlocked by hand: full access, no billing. Change it on the broker's page.", rows: comped },
     { title: "Not started", tone: "text-ink-600 bg-ink-50 border-hairline", help: "Invited but trial hasn't begun (no first login yet).", rows: notStarted },
   ];
 
