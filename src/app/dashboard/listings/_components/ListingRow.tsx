@@ -12,6 +12,7 @@ import {
 import { DOWNLOAD_SIZES, type DownloadSize } from "@/components/listing-photos/useDownloads";
 import { PICKER_HINT, PICKER_REPEAT, ZIP_INSTEAD_LABEL, useDownloadMessages } from "@/components/listing-photos/DownloadNotice";
 import { fullSizeNote, signPhotosForDownload } from "@/components/listing-photos/signDownloads";
+import { SEND_TO_CLIENT_MAX, isEmailish, parseRecipientEmails } from "@/lib/sendToClient";
 
 /** The size the broker's downloads use — the same remembered choice as the
  *  size menu on the listing page (Web & MLS unless they picked another). */
@@ -145,6 +146,7 @@ export default function ListingRow({ listing, showBroker, isCoBroker, locked, he
   const [sendMessage, setSendMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [sendDone, setSendDone] = useState(false);
+  const [sendDoneText, setSendDoneText] = useState("Sent!");
   const [sendError, setSendError] = useState("");
   const sendRef = useRef<HTMLDivElement>(null);
 
@@ -395,7 +397,18 @@ export default function ListingRow({ listing, showBroker, isCoBroker, locked, he
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
-    if (!sendEmail.trim()) return;
+    const emails = parseRecipientEmails(sendEmail);
+    if (emails.length === 0) return;
+    // Check here first so a typo gets a plain message before anything is sent.
+    if (emails.length > SEND_TO_CLIENT_MAX) {
+      setSendError(`You can send to up to ${SEND_TO_CLIENT_MAX} clients at a time.`);
+      return;
+    }
+    const bad = emails.filter((em) => !isEmailish(em));
+    if (bad.length > 0) {
+      setSendError(`This doesn't look like an email address: ${bad[0]}`);
+      return;
+    }
     setSending(true);
     setSendError("");
 
@@ -405,18 +418,30 @@ export default function ListingRow({ listing, showBroker, isCoBroker, locked, he
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           listingId: listing.id,
-          clientEmail: sendEmail.trim(),
+          recipients: emails.map((email) => ({ email })),
           message: sendMessage.trim(),
           includeSlideshow: !!listing.slideshow_published,
         }),
       });
 
+      const data = await res.json().catch(() => ({})) as {
+        error?: string; sent?: number; failed?: { email: string; error: string }[];
+      };
       if (!res.ok) {
-        const data = await res.json();
         setSendError(data.error ?? "Failed to send.");
         return;
       }
 
+      const failed = Array.isArray(data.failed) ? data.failed : [];
+      const sent = typeof data.sent === "number" ? data.sent : emails.length - failed.length;
+      if (failed.length > 0) {
+        // Leave just the ones that didn't go in the field.
+        setSendEmail(failed.map((f) => f.email).join(", "));
+        setSendError(`Sent to ${sent} ${sent === 1 ? "client" : "clients"}. These didn't go: ${failed.map((f) => f.email).join(", ")}`);
+        return;
+      }
+
+      setSendDoneText(sent === 1 ? "Sent!" : `Sent to ${sent} clients`);
       setSendDone(true);
       setSendEmail("");
       setSendMessage("");
@@ -632,7 +657,7 @@ export default function ListingRow({ listing, showBroker, isCoBroker, locked, he
               {sendDone ? (
                 <div className="flex items-center gap-2 text-success-700 text-sm font-medium py-1">
                   <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
-                  Sent!
+                  {sendDoneText}
                 </div>
               ) : (
                 <form onSubmit={handleSend}>
@@ -643,13 +668,18 @@ export default function ListingRow({ listing, showBroker, isCoBroker, locked, he
                     )}
                   </p>
                   <input
-                    type="email"
-                    placeholder="client@email.com"
+                    type="text"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    aria-label="Client email addresses"
+                    placeholder="client@email.com, another@email.com"
                     value={sendEmail}
                     onChange={(e) => setSendEmail(e.target.value)}
-                    required
-                    className="w-full border border-hairline-strong rounded-ctl px-3 py-2 text-sm text-ink-900 placeholder-ink-400 focus:outline-none focus:ring-2 focus:ring-accent-500 mb-2"
+                    className="w-full border border-hairline-strong rounded-ctl px-3 py-2 text-sm text-ink-900 placeholder-ink-400 focus:outline-none focus:ring-2 focus:ring-accent-500"
                   />
+                  <p className="text-[11px] text-ink-400 mt-1 mb-2">Separate several with commas. Each gets their own email.</p>
                   <textarea
                     placeholder="Add a note (optional)"
                     value={sendMessage}

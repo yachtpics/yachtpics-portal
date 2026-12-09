@@ -6,11 +6,51 @@ import { claimListingTool } from "@/lib/officeCoverSlots";
 import { logEmail } from "@/lib/logEmail";
 import { signVideoUrl } from "@/lib/videoUrls";
 import { demoGuard } from "@/lib/demoServer";
+import { rateLimited } from "@/lib/simpleRateLimit";
+import { SEND_TO_CLIENT_MAX, isEmailish } from "@/lib/sendToClient";
+
+type Recipient = { email: string; name: string | null };
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Accepts the new `recipients` list, or the old single clientEmail/clientName. */
+function rawRecipients(body: { recipients?: unknown; clientEmail?: unknown; clientName?: unknown }): { email: string; name: string | null }[] {
+  const list: { email: string; name: string | null }[] = [];
+  if (Array.isArray(body.recipients)) {
+    body.recipients.forEach((r: unknown) => {
+      if (!r || typeof r !== "object") return;
+      const rec = r as { email?: unknown; name?: unknown };
+      list.push({
+        email: typeof rec.email === "string" ? rec.email : "",
+        name: typeof rec.name === "string" ? rec.name : null,
+      });
+    });
+  } else if (typeof body.clientEmail === "string") {
+    list.push({ email: body.clientEmail, name: typeof body.clientName === "string" ? body.clientName : null });
+  }
+  // Trim, drop blanks, drop duplicates (ignoring case; the first one wins).
+  const out: { email: string; name: string | null }[] = [];
+  const seen: string[] = [];
+  list.forEach((r) => {
+    const email = r.email.trim();
+    if (!email) return;
+    const key = email.toLowerCase();
+    if (seen.indexOf(key) !== -1) return;
+    seen.push(key);
+    const name = r.name && r.name.trim() ? r.name.trim().slice(0, 80) : null;
+    out.push({ email, name });
+  });
+  return out;
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const { listingId, clientEmail, clientName, message, includeSlideshow, documentIds, videoIds } = await req.json();
-    if (!listingId || !clientEmail) {
+    const body = await req.json();
+    const { listingId, message, includeSlideshow, documentIds, videoIds } = body;
+    const recipients: Recipient[] = rawRecipients(body);
+    if (!listingId || recipients.length === 0) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
@@ -19,6 +59,21 @@ export async function POST(req: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     // Read-only demo (layer 3 — src/lib/demo.ts).
     { const demo = demoGuard(user); if (demo) return demo; }
+
+    if (rateLimited(`send-to-client:${user.id}`, 30, 60 * 60 * 1000)) {
+      return NextResponse.json(
+        { error: "That's a lot of sends in a short time. Give it a few minutes and try again." },
+        { status: 429 }
+      );
+    }
+
+    if (recipients.length > SEND_TO_CLIENT_MAX) {
+      return NextResponse.json({ error: `You can send to up to ${SEND_TO_CLIENT_MAX} clients at a time.` }, { status: 400 });
+    }
+    const bad = recipients.filter((r) => !isEmailish(r.email));
+    if (bad.length > 0) {
+      return NextResponse.json({ error: `This doesn't look like an email address: ${bad[0].email}` }, { status: 400 });
+    }
 
     const supabaseAdmin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -72,24 +127,6 @@ export async function POST(req: NextRequest) {
     const vesselName = listing.vessel_name ?? "this vessel";
     const wantsSlideshow = !!(includeSlideshow && listing.slideshow_published && listing.slideshow_slug);
 
-    // Log the send FIRST so it carries a token. The slideshow link in the email
-    // is stamped with that token, which is how an open gets attributed to this
-    // recipient by name instead of showing up as an anonymous view.
-    const { data: sendRow } = await supabaseAdmin.from("client_sends").insert({
-      listing_id: listingId,
-      broker_id: listing.broker_id,
-      sent_by: user.id,
-      client_email: clientEmail,
-      client_name: typeof clientName === "string" && clientName.trim() ? clientName.trim().slice(0, 80) : null,
-      message: message || null,
-      included_slideshow: wantsSlideshow,
-      document_count: Array.isArray(documentIds) ? documentIds.length : 0,
-    }).select("id, token").single();
-
-    const slideshowUrl = wantsSlideshow
-      ? `https://portal.yachtpics.com/s/${listing.slideshow_slug}?src=send${sendRow?.token ? `&t=${sendRow.token}` : ""}`
-      : null;
-
     const docLinks: { filename: string; url: string }[] = [];
     if (documentIds?.length > 0) {
       const { data: docs } = await supabaseAdmin
@@ -126,11 +163,11 @@ export async function POST(req: NextRequest) {
 
     const messageBlock = message
       ? `<div style="background:#f7f8f9;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
-           <p style="margin:0;font-size:15px;color:#374151;line-height:1.6;white-space:pre-wrap;">${message}</p>
+           <p style="margin:0;font-size:15px;color:#374151;line-height:1.6;white-space:pre-wrap;">${escapeHtml(String(message))}</p>
          </div>`
       : "";
 
-    const slideshowBlock = includeSlideshow && slideshowUrl
+    const slideshowBlockFor = (slideshowUrl: string | null) => includeSlideshow && slideshowUrl
       ? `<div style="margin-bottom:20px;">
            <a href="${slideshowUrl}" style="display:inline-flex;align-items:center;gap:8px;background:#050b14;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:14px 28px;border-radius:8px;">
              <span>&#9658;</span> View Photo Gallery
@@ -164,7 +201,7 @@ export async function POST(req: NextRequest) {
          </div>`
       : "";
 
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f7f8f9;margin:0;padding:40px 20px;">
+    const htmlFor = (greetingName: string | null, slideshowUrl: string | null) => `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f7f8f9;margin:0;padding:40px 20px;">
       <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
         <div style="background:#050b14;padding:32px 40px;">
           <p style="margin:0;font-size:20px;font-weight:600;color:#ffffff;letter-spacing:0.5px;">YachtPics <span style="color:#c39e4e;">Portal</span></p>
@@ -172,9 +209,9 @@ export async function POST(req: NextRequest) {
         <div style="padding:40px;">
           <h1 style="margin:0 0 6px;font-size:22px;font-weight:700;color:#111827;">${vesselName}</h1>
           <p style="margin:0 0 24px;font-size:14px;color:#6b7280;">Sent by ${brokerName}${brokerage ? ` &middot; ${brokerage}` : ""}</p>
-          ${sendRow && typeof clientName === "string" && clientName.trim() ? `<p style="margin:0 0 16px;font-size:15px;color:#374151;">Hi ${clientName.trim().split(" ")[0].replace(/[<>&]/g, "")},</p>` : ""}
+          ${greetingName ? `<p style="margin:0 0 16px;font-size:15px;color:#374151;">Hi ${greetingName.split(" ")[0].replace(/[<>&]/g, "")},</p>` : ""}
           ${messageBlock}
-          ${slideshowBlock}
+          ${slideshowBlockFor(slideshowUrl)}
           ${videosBlock}
           ${docsBlock}
         </div>
@@ -185,46 +222,98 @@ export async function POST(req: NextRequest) {
       </div>
     </body></html>`;
 
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: `${brokerName} <hello@yachtpics.com>`,
-        reply_to: brokerEmail ? [brokerEmail] : undefined,
-        to: clientEmail,
-        subject: `${vesselName} — from ${brokerName}`,
-        html,
-      }),
-    });
+    const subject = `${vesselName} — from ${brokerName}`;
+    const requestedDocs = Array.isArray(documentIds) ? documentIds.length : 0;
+    const sendIds: string[] = [];
+    const failed: { email: string; error: string }[] = [];
 
-    const data = await res.json();
+    // One email per client, one at a time: each gets their own client_sends
+    // row and token, so an open is attributed to them by name, and nobody ever
+    // sees anyone else's address.
+    for (let i = 0; i < recipients.length; i++) {
+      const r = recipients[i];
+      let sendRowId: string | null = null;
+      try {
+        // Log the send FIRST so it carries a token. The slideshow link in the
+        // email is stamped with that token, which is how an open gets
+        // attributed to this recipient by name instead of an anonymous view.
+        const { data: sendRow } = await supabaseAdmin.from("client_sends").insert({
+          listing_id: listingId,
+          broker_id: listing.broker_id,
+          sent_by: user.id,
+          client_email: r.email,
+          client_name: r.name,
+          message: message || null,
+          included_slideshow: wantsSlideshow,
+          document_count: requestedDocs,
+        }).select("id, token").single();
+        sendRowId = sendRow?.id ?? null;
 
-    await logEmail({
-      emailType: "client_send",
-      recipientEmail: clientEmail,
-      recipientRole: "client",
-      brokerId: listing.broker_id,
-      listingId,
-      subject: `${vesselName} — from ${brokerName}`,
-      status: res.ok ? "sent" : "failed",
-      error: res.ok ? null : (data.message ?? "Failed to send"),
-      sentBy: user.id,
-    });
+        const slideshowUrl = wantsSlideshow
+          ? `https://portal.yachtpics.com/s/${listing.slideshow_slug}?src=send${sendRow?.token ? `&t=${sendRow.token}` : ""}`
+          : null;
 
-    if (!res.ok) {
-      // The email never left — don't leave a phantom row in Sent History.
-      if (sendRow?.id) await supabaseAdmin.from("client_sends").delete().eq("id", sendRow.id);
-      return NextResponse.json({ error: data.message ?? "Failed to send" }, { status: 500 });
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: `${brokerName} <hello@yachtpics.com>`,
+            reply_to: brokerEmail ? [brokerEmail] : undefined,
+            to: r.email,
+            subject,
+            html: htmlFor(sendRow ? r.name : null, slideshowUrl),
+          }),
+          cache: "no-store",
+        });
+
+        const data = await res.json().catch(() => ({} as { message?: string }));
+        const errorText: string | null = res.ok ? null : (data?.message ?? "Failed to send");
+
+        await logEmail({
+          emailType: "client_send",
+          recipientEmail: r.email,
+          recipientRole: "client",
+          brokerId: listing.broker_id,
+          listingId,
+          subject,
+          status: res.ok ? "sent" : "failed",
+          error: errorText,
+          sentBy: user.id,
+        });
+
+        if (!res.ok) {
+          // The email never left — don't leave a phantom row in Sent History.
+          if (sendRowId) await supabaseAdmin.from("client_sends").delete().eq("id", sendRowId);
+          failed.push({ email: r.email, error: errorText ?? "Failed to send" });
+          continue;
+        }
+
+        if (sendRowId && docLinks.length !== requestedDocs) {
+          await supabaseAdmin.from("client_sends").update({ document_count: docLinks.length }).eq("id", sendRowId);
+        }
+        if (sendRowId) sendIds.push(sendRowId);
+      } catch (err) {
+        // Unexpected failure for this one client: tidy up its row, carry on.
+        if (sendRowId) await supabaseAdmin.from("client_sends").delete().eq("id", sendRowId);
+        failed.push({ email: r.email, error: err instanceof Error ? err.message : String(err) });
+      }
     }
 
-    if (sendRow?.id && docLinks.length !== (Array.isArray(documentIds) ? documentIds.length : 0)) {
-      await supabaseAdmin.from("client_sends").update({ document_count: docLinks.length }).eq("id", sendRow.id);
+    const sent = recipients.length - failed.length;
+    if (sent === 0) {
+      return NextResponse.json({ error: failed[0]?.error ?? "Failed to send", failed }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, sendId: sendRow?.id ?? null });
+    return NextResponse.json({
+      success: true,
+      sent,
+      failed,
+      sendId: sendIds[0] ?? null,
+      sendIds,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 500 });

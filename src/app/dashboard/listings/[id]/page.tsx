@@ -28,6 +28,7 @@ import SortableVideoList from "@/components/SortableVideoList";
 import ShareFromPhone, { fetchVideoFile } from "@/components/ShareFromPhone";
 import CoverSlotNotice from "@/components/CoverSlotNotice";
 import { useCoverSlot } from "@/lib/useCoverSlot";
+import { SEND_TO_CLIENT_MAX, parseRecipientEmails } from "@/lib/sendToClient";
 // Photo management (grid, upload, replace, delete, order, categories, cover,
 // lightbox, downloads) is shared with the admin listing page.
 import {
@@ -228,14 +229,16 @@ export default function BrokerListingPage() {
 
   // Send to client
   const [sendModal, setSendModal] = useState(false);
-  const [sendEmail, setSendEmail] = useState("");
-  const [sendName, setSendName] = useState("");
+  // One row per client. Each gets their own email and tracked link.
+  const [sendRecipients, setSendRecipients] = useState<{ name: string; email: string }[]>([{ name: "", email: "" }]);
   const [sendMessage, setSendMessage] = useState("");
   const [sendSlideshow, setSendSlideshow] = useState(true);
   const [sendDocIds, setSendDocIds] = useState<Set<string>>(new Set());
   const [sendVideoIds, setSendVideoIds] = useState<Set<string>>(new Set());
   const [sending, setSending] = useState(false);
   const [sendSuccess, setSendSuccess] = useState(false);
+  const [sendSuccessText, setSendSuccessText] = useState("");
+  const sendRecipientCount = sendRecipients.filter((r) => r.email.trim()).length;
 
   // Page-level drag detection — reliable across all child elements
   function handlePageDragEnter(e: React.DragEvent) {
@@ -666,43 +669,92 @@ export default function BrokerListingPage() {
     return fetchVideoFile(data.url, filename ?? "video.mp4");
   }
 
+  /** Update one recipient row. */
+  function setRecipientField(index: number, field: "name" | "email", value: string) {
+    setSendRecipients((prev) => prev.map((r, i) => (i === index ? { ...r, [field]: value } : r)));
+  }
+
+  /** Several addresses typed or pasted into one Email box become separate rows
+   *  (names blank), capped at SEND_TO_CLIENT_MAX. */
+  function splitRecipientRow(index: number, text: string): boolean {
+    const emails = parseRecipientEmails(text);
+    if (emails.length < 2) return false;
+    setSendRecipients((prev) => {
+      const before = prev.slice(0, index);
+      const after = prev.slice(index + 1);
+      const current = prev[index] ?? { name: "", email: "" };
+      const added = emails.map((email, i) => ({ name: i === 0 ? current.name : "", email }));
+      return before.concat(added, after).slice(0, SEND_TO_CLIENT_MAX);
+    });
+    return true;
+  }
+
+  async function refreshClientSends() {
+    const { data: sends } = await supabase.from("client_sends")
+      .select("id, client_email, client_name, sent_at, included_slideshow, document_count, message, open_count, last_opened_at")
+      .eq("listing_id", id)
+      .order("sent_at", { ascending: false });
+    if (sends) setClientSends(sends);
+  }
+
   async function sendToClient() {
-    if (!sendEmail) return;
+    const recipients = sendRecipients
+      .map((r) => ({ name: r.name.trim(), email: r.email.trim() }))
+      .filter((r) => r.email);
+    if (recipients.length === 0) return;
     setSending(true);
     setSendError("");
+    setSendSuccessText("");
     try {
       const res = await fetch("/api/email/send-to-client", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           listingId: id,
-          clientEmail: sendEmail,
-          clientName: sendName,
+          recipients,
           message: sendMessage,
           includeSlideshow: sendSlideshow,
           documentIds: Array.from(sendDocIds),
           videoIds: Array.from(sendVideoIds),
         }),
       });
-      const data = await res.json().catch(() => ({} as { error?: string }));
+      const data = await res.json().catch(() => ({} as { error?: string })) as {
+        error?: string; sent?: number; failed?: { email: string; error: string }[];
+      };
       if (!res.ok) {
         console.error("Send to client failed:", res.status, data.error);
         setSendError(
-          res.status === 403 && data.error
-            ? data.error // the plan-ended message is written for brokers
+          (res.status === 403 || res.status === 400 || res.status === 429) && data.error
+            ? data.error // plan-ended, bad address, too many, slow down: all written for brokers
             : res.status === 401
               ? "Your session has ended. Please sign in again, then resend."
-              : "The email couldn't be sent just now. Check the address and try again."
+              : recipients.length > 1
+                ? "The emails couldn't be sent just now. Check the addresses and try again."
+                : "The email couldn't be sent just now. Check the address and try again."
         );
         setSending(false);
         return;
       }
+      // Any that went out show up in Sent History right away.
+      void refreshClientSends();
+      const failed = Array.isArray(data.failed) ? data.failed : [];
+      const sent = typeof data.sent === "number" ? data.sent : recipients.length - failed.length;
+      if (failed.length > 0) {
+        // Keep the modal open with just the ones that didn't go.
+        const failedKeys = failed.map((f) => f.email.toLowerCase());
+        const kept = recipients.filter((r) => failedKeys.indexOf(r.email.toLowerCase()) !== -1);
+        setSendRecipients(kept.length > 0 ? kept : [{ name: "", email: "" }]);
+        setSendError(`Sent to ${sent} ${sent === 1 ? "client" : "clients"}. These didn't go: ${failed.map((f) => f.email).join(", ")}`);
+        setSending(false);
+        return;
+      }
+      setSendSuccessText(sent === 1 ? "Email sent successfully" : `Sent to ${sent} clients`);
       setSendSuccess(true);
       setTimeout(() => {
         setSendModal(false);
         setSendSuccess(false);
-        setSendEmail("");
-        setSendName("");
+        setSendSuccessText("");
+        setSendRecipients([{ name: "", email: "" }]);
         setSendMessage("");
         setSendSlideshow(true);
         setSendDocIds(new Set());
@@ -1198,34 +1250,80 @@ export default function BrokerListingPage() {
                 <h2 className="text-base font-bold text-ink-900">Send to Client</h2>
                 <p className="text-xs text-ink-400 mt-0.5">{listing.vessel_name ?? "This listing"}</p>
               </div>
-              <button onClick={() => { setSendModal(false); setSendError(""); }} className="text-ink-400 hover:text-ink-600 text-xl leading-none transition-colors">✕</button>
+              <button onClick={() => { setSendModal(false); setSendError(""); }} aria-label="Close" className="text-ink-400 hover:text-ink-600 text-xl leading-none transition-colors">✕</button>
             </div>
 
             <div className="overflow-y-auto flex-1 px-6 py-5 space-y-5">
-              {/* Client name — so opens show up as "Mark opened it", not "someone" */}
+              {/* Clients — one row each, so opens show up as "Mark opened it", not "someone" */}
               <div>
-                <label className="block text-xs font-semibold text-ink-600 mb-1.5">Client Name <span className="text-ink-400 font-normal">(optional)</span></label>
-                <input
-                  type="text"
-                  value={sendName}
-                  onChange={(e) => setSendName(e.target.value)}
-                  placeholder="Mark Johnson"
-                  autoComplete="off"
-                  className="w-full bg-white border border-hairline-strong text-ink-900 placeholder-ink-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-accent-500 transition-colors"
-                />
-                <p className="text-[11px] text-ink-400 mt-1">You&rsquo;ll be told by name when they open it.</p>
-              </div>
-
-              {/* Client email */}
-              <div>
-                <label className="block text-xs font-semibold text-ink-600 mb-1.5">Client Email <span className="text-danger-500">*</span></label>
-                <input
-                  type="email"
-                  value={sendEmail}
-                  onChange={(e) => setSendEmail(e.target.value)}
-                  placeholder="client@example.com"
-                  className="w-full bg-white border border-hairline-strong text-ink-900 placeholder-ink-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-accent-500 transition-colors"
-                />
+                <div className="hidden sm:grid sm:grid-cols-2 sm:gap-2 mb-1.5 pr-8">
+                  <span className="block text-xs font-semibold text-ink-600">Client Name <span className="text-ink-400 font-normal">(optional)</span></span>
+                  <span className="block text-xs font-semibold text-ink-600">Client Email <span className="text-danger-500">*</span></span>
+                </div>
+                <div className="space-y-3 sm:space-y-2">
+                  {sendRecipients.map((r, i) => (
+                    <div key={i} className="flex items-start gap-2">
+                      <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label htmlFor={`send-name-${i}`} className="sm:sr-only block text-xs font-semibold text-ink-600 mb-1.5">Client Name <span className="text-ink-400 font-normal">(optional)</span></label>
+                          <input
+                            id={`send-name-${i}`}
+                            type="text"
+                            value={r.name}
+                            onChange={(e) => setRecipientField(i, "name", e.target.value)}
+                            placeholder="Mark Johnson"
+                            autoComplete="off"
+                            className="w-full bg-white border border-hairline-strong text-ink-900 placeholder-ink-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-accent-500 transition-colors"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`send-email-${i}`} className="sm:sr-only block text-xs font-semibold text-ink-600 mb-1.5">Client Email <span className="text-danger-500">*</span></label>
+                          <input
+                            id={`send-email-${i}`}
+                            type="text"
+                            inputMode="email"
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            value={r.email}
+                            onChange={(e) => setRecipientField(i, "email", e.target.value)}
+                            onPaste={(e) => {
+                              const text = e.clipboardData.getData("text");
+                              if (parseRecipientEmails(text).length > 1) {
+                                e.preventDefault();
+                                splitRecipientRow(i, text);
+                              }
+                            }}
+                            onBlur={(e) => { splitRecipientRow(i, e.target.value); }}
+                            placeholder="client@example.com"
+                            className="w-full bg-white border border-hairline-strong text-ink-900 placeholder-ink-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-accent-500 transition-colors"
+                          />
+                        </div>
+                      </div>
+                      {i > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setSendRecipients((prev) => prev.filter((_, j) => j !== i))}
+                          aria-label={`Remove client ${i + 1}`}
+                          className="shrink-0 w-6 h-10 mt-0 flex items-center justify-center text-ink-300 hover:text-ink-600 text-sm leading-none transition-colors"
+                        >
+                          ✕
+                        </button>
+                      ) : (
+                        <span className="shrink-0 w-6" aria-hidden="true" />
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {sendRecipients.length < SEND_TO_CLIENT_MAX && (
+                  <button
+                    type="button"
+                    onClick={() => setSendRecipients((prev) => prev.concat([{ name: "", email: "" }]).slice(0, SEND_TO_CLIENT_MAX))}
+                    className="mt-2 text-xs font-medium text-ink-500 hover:text-ink-800 transition-colors"
+                  >
+                    + Add another client
+                  </button>
+                )}
+                <p className="text-[11px] text-ink-400 mt-1.5">Each client gets their own email and their own link, so you&rsquo;ll see who opened it. They don&rsquo;t see each other.</p>
               </div>
 
               {/* Personal message */}
@@ -1323,15 +1421,15 @@ export default function BrokerListingPage() {
             <div className="px-6 py-4 border-t border-hairline shrink-0">
               {sendSuccess ? (
                 <div className="flex items-center justify-center gap-2 py-2.5 text-success-600 font-semibold text-sm">
-                  <span>✓</span> Email sent successfully
+                  <span>✓</span> {sendSuccessText || "Email sent successfully"}
                 </div>
               ) : (
                 <button
                   onClick={sendToClient}
-                  disabled={sending || !sendEmail || (!sendSlideshow && sendDocIds.size === 0 && sendVideoIds.size === 0)}
+                  disabled={sending || sendRecipientCount === 0 || (!sendSlideshow && sendDocIds.size === 0 && sendVideoIds.size === 0)}
                   className="w-full bg-ink-950 hover:bg-ink-800 disabled:opacity-50 text-white text-sm font-semibold py-3 rounded-lg transition-colors"
                 >
-                  {sending ? "Sending…" : "Send Email"}
+                  {sending ? "Sending…" : sendRecipientCount > 1 ? `Send ${sendRecipientCount} Emails` : "Send Email"}
                 </button>
               )}
               {sendError && !sendSuccess && (

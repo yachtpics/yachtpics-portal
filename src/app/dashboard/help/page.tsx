@@ -88,6 +88,7 @@ const sections = [
       "Set it up first: drag photos into the order you want, hide any you don't want shown, and tap the ★ on your best shot to make it the cover.",
       "In the Client Slideshow section, click Create Slideshow to publish. This turns the listing into a branded, full-screen gallery with its own link — no login for the client.",
       "Once published, use Send to Client to email a polished presentation with the slideshow, any documents, and any videos you select. Or copy the link / share the QR code.",
+      "To send to more than one client, tap Add another client (up to 10 at a time). Each client gets their own email and personal link, and they don't see each other.",
       "Every send is logged under Sent History with the date and recipient, and the view count shows how many times clients opened it.",
       "Your logo appears in the slideshow footer — complete your profile before sharing.",
       "If you've turned on Open and close with your logo (My Profile), the slideshow opens on your logo for a moment (the buyer can tap to skip) and ends on it after the last photo.",
@@ -274,6 +275,7 @@ const sections = [
 const quickRef = [
   ["Publish a slideshow", "My Listings → listing → Client Slideshow → Create Slideshow"],
   ["Share a listing with a client", "My Listings → listing → Send to Client"],
+  ["Send a listing to several clients at once", "My Listings → listing → Send to Client → Add another client"],
   ["Quickly send a listing to a client", "My Listings → Send button on listing row"],
   ["Download all photos for a listing", "My Listings → Photos button on listing row (uses the size you last picked; Web & MLS unless you chose another)"],
   ["View who opened your slideshow", "My Listings → listing → Sent History"],
