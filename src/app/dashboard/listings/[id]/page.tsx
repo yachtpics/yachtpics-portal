@@ -188,7 +188,7 @@ export default function BrokerListingPage() {
   const docInputRef = useRef<HTMLInputElement>(null);
 
   // Sent history + view tracking
-  interface ClientSend { id: string; client_email: string; client_name: string | null; sent_at: string; included_slideshow: boolean; document_count: number; message: string | null; open_count: number | null; last_opened_at: string | null; }
+  interface ClientSend { id: string; client_email: string; client_name: string | null; sent_at: string; included_slideshow: boolean; document_count: number; message: string | null; open_count: number | null; last_opened_at: string | null; bounced_at?: string | null; bounce_reason?: string | null; }
   // Sends before this date went out without a tracked link, so their opens can
   // only be inferred from anonymous views. Everything after is exact.
   const TRACKED_SINCE = new Date("2026-09-07T00:00:00Z");
@@ -338,7 +338,7 @@ export default function BrokerListingPage() {
         .order("display_order", { ascending: true, nullsFirst: false })
         .order("created_at"),
       supabase.from("client_sends")
-        .select("id, client_email, client_name, sent_at, included_slideshow, document_count, message, open_count, last_opened_at")
+        .select("id, client_email, client_name, sent_at, included_slideshow, document_count, message, open_count, last_opened_at, bounced_at, bounce_reason")
         .eq("listing_id", id)
         .order("sent_at", { ascending: false }),
       supabase.from("slideshow_views")
@@ -691,7 +691,7 @@ export default function BrokerListingPage() {
 
   async function refreshClientSends() {
     const { data: sends } = await supabase.from("client_sends")
-      .select("id, client_email, client_name, sent_at, included_slideshow, document_count, message, open_count, last_opened_at")
+      .select("id, client_email, client_name, sent_at, included_slideshow, document_count, message, open_count, last_opened_at, bounced_at, bounce_reason")
       .eq("listing_id", id)
       .order("sent_at", { ascending: false });
     if (sends) setClientSends(sends);
@@ -2007,7 +2007,12 @@ export default function BrokerListingPage() {
                         </span>
                       )}
                     </div>
-                    {send.included_slideshow && (
+                    {send.bounced_at ? (
+                      <div className="mt-2 flex items-center gap-2 flex-wrap" title={send.bounce_reason || "It couldn't be delivered."}>
+                        <span className="text-[10px] font-medium bg-danger-50 text-danger-700 px-2 py-0.5 rounded-full">Didn&rsquo;t deliver</span>
+                        <span className="text-[11px] text-ink-500">{send.bounce_reason || "It couldn't be delivered."}</span>
+                      </div>
+                    ) : send.included_slideshow && (
                       <div className="mt-2">
                         {(send.open_count ?? 0) > 0 ? (
                           <span className="flex items-center gap-1.5 text-[11px] text-success-600 font-medium">

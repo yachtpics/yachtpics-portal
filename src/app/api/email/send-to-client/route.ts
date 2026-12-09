@@ -269,7 +269,7 @@ export async function POST(req: NextRequest) {
           cache: "no-store",
         });
 
-        const data = await res.json().catch(() => ({} as { message?: string }));
+        const data = await res.json().catch(() => ({} as { id?: string; message?: string }));
         const errorText: string | null = res.ok ? null : (data?.message ?? "Failed to send");
 
         await logEmail({
@@ -291,8 +291,23 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
-        if (sendRowId && docLinks.length !== requestedDocs) {
-          await supabaseAdmin.from("client_sends").update({ document_count: docLinks.length }).eq("id", sendRowId);
+        // One update per row: the email service's id for this email (a bounce
+        // notice names the email by it — src/app/api/webhooks/resend) and,
+        // when some documents couldn't be linked, the real document count.
+        // Best-effort: the email already went, so this never fails the send.
+        if (sendRowId) {
+          const patch: { resend_email_id?: string; document_count?: number } = {};
+          const resendId = typeof data?.id === "string" ? data.id.slice(0, 200) : "";
+          if (resendId) patch.resend_email_id = resendId;
+          if (docLinks.length !== requestedDocs) patch.document_count = docLinks.length;
+          if (Object.keys(patch).length > 0) {
+            try {
+              const { error: patchErr } = await supabaseAdmin.from("client_sends").update(patch).eq("id", sendRowId);
+              if (patchErr) console.error("send-to-client: saving the email id failed:", patchErr.message);
+            } catch (e) {
+              console.error("send-to-client: saving the email id failed:", e);
+            }
+          }
         }
         if (sendRowId) sendIds.push(sendRowId);
       } catch (err) {

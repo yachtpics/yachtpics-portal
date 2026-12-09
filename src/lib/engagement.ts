@@ -44,7 +44,9 @@ export async function buildEngagement(
 ): Promise<EngagementSummary> {
   const [{ data: views }, { data: sends }, { data: events }, { count: leads }, { data: photos }, { data: shows }] = await Promise.all([
     service.from("slideshow_views").select("viewed_at, source, session_id, duration_s, photos_seen").eq("listing_id", listingId).order("viewed_at", { ascending: true }),
-    service.from("client_sends").select("id, client_email, client_name, sent_at, included_slideshow, open_count, last_opened_at, token").eq("listing_id", listingId).order("sent_at", { ascending: false }),
+    // A send that bounced never reached the buyer: leave it out rather than
+    // show it as "Not yet opened" (Engagement panel, Seller Report).
+    service.from("client_sends").select("id, client_email, client_name, sent_at, included_slideshow, open_count, last_opened_at, token").eq("listing_id", listingId).is("bounced_at", null).order("sent_at", { ascending: false }),
     service.from("slideshow_events").select("kind, photo_id, value, session_id").eq("listing_id", listingId),
     service.from("listing_leads").select("id", { count: "exact", head: true }).eq("listing_id", listingId),
     service.from("photos").select("id, category, filename").eq("listing_id", listingId),

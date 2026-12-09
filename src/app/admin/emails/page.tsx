@@ -27,6 +27,7 @@ const TYPE_LABELS: Record<string, string> = {
   welcome: "Welcome",
   download_link: "Download link",
   client_send: "Sent to client",
+  client_send_bounced: "Client email bounced",
 };
 
 const DAYS_OPTIONS = [
