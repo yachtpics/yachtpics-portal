@@ -1,6 +1,6 @@
 # Where we are — October 6, 2026
 
-## Send to Client: several clients in one go (Dec 9, 2026) — BUILT, NOT PUSHED · no migration · typecheck clean · lint clean · not browser-tested · **Help PDF rebuild owed**
+## Send to Client: several clients in one go (Dec 9, 2026) — PUSHED Dec 9 (e71e6d3) · no migration · typecheck clean · lint clean · not browser-tested · **Help PDF rebuild owed**
 
 - **What changed**: a broker can send a listing to up to 10 clients at once. Each client still gets their **own** email, their own `client_sends` row and their own token in the slideshow link (so "Mark opened your slideshow" still works). Addresses are never put together in one "to", cc or bcc.
 - **Route** `src/app/api/email/send-to-client/route.ts`: takes `recipients: {email, name?}[]` (old `clientEmail`/`clientName` still accepted as a one-item list). Trims, de-dupes ignoring case, checks each address (400 "This doesn't look like an email address: …"), max 10 (400 "You can send to up to 10 clients at a time."). New rate limit after the demo guard: 30 calls an hour per user (429). Access check, plan gate, broker lookups and document/video link signing happen once; then one insert + one Resend email + `logEmail` per client, row deleted if that email fails. The broker's personal message is now HTML-escaped (it was inserted raw). Response: `{ success, sent, failed[], sendId, sendIds[] }`; all failed → 500.
