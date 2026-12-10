@@ -18,6 +18,24 @@ export const runtime = "nodejs";
 // A paid Reel Service checkout plans the boat's month right here.
 export const maxDuration = 60;
 
+/**
+ * Stripe's subscription status → the four values subscriptions.status accepts.
+ * null = don't write (the plan never started).
+ */
+function portalPlanStatus(stripeStatus: string): "active" | "trialing" | "past_due" | "cancelled" | null {
+  switch (stripeStatus) {
+    case "active": return "active";
+    case "trialing": return "trialing";
+    case "past_due": return "past_due";
+    // Stripe stopped retrying the card; the subscription still exists and is owed.
+    case "unpaid": return "past_due";
+    case "canceled": return "cancelled";
+    case "paused": return "cancelled";
+    // incomplete / incomplete_expired: first payment never completed.
+    default: return null;
+  }
+}
+
 export async function POST(req: NextRequest) {
   const body = await req.text();
   const sig = req.headers.get("stripe-signature");
@@ -79,11 +97,19 @@ export async function POST(req: NextRequest) {
     // The PLAN item's price — not items[0]: with the website line the
     // subscription has two items, and the plan must still read as its plan.
     const priceId = planItemOf(subscription)?.price.id ?? null;
-    const status = subscription.status; // active, trialing, past_due, canceled, etc.
+    // subscriptions.status only accepts trialing / active / cancelled / past_due
+    // (subscriptions_status_check). Stripe's own words differ ("canceled" with
+    // one L, "unpaid", "incomplete"...), and until Dec 10 2026 they were written
+    // raw: the database refused the row and nothing noticed, so a canceled
+    // plan kept reading as paid.
+    const status = portalPlanStatus(subscription.status);
+    // A checkout whose first payment hasn't gone through isn't a plan yet:
+    // leave the broker's row (and any trial on it) exactly as it is.
+    if (!status) return;
     // current_period_end moved to items in newer Stripe API versions — handle both
     const periodEnd = periodEndIso(subscription);
 
-    await supabase.from("subscriptions")
+    const { error: subErr } = await supabase.from("subscriptions")
       .update({
         stripe_subscription_id: subscription.id,
         stripe_price_id: priceId,
@@ -91,6 +117,7 @@ export async function POST(req: NextRequest) {
         current_period_end: periodEnd,
       })
       .eq("broker_id", userId);
+    if (subErr) console.error(`[stripe] saving plan status "${status}" for ${userId} failed: ${subErr.message}`);
 
     // Website line (Oct 26): record on broker_sites whether this plan
     // subscription carries the $50 website item, and mirror its status.
@@ -297,11 +324,13 @@ export async function POST(req: NextRequest) {
         userId = data?.broker_id;
       }
       if (userId) {
-        await supabase.from("subscriptions").update({
-          status: "canceled",
+        // "cancelled", two Ls: the only spelling subscriptions_status_check accepts.
+        const { error: endErr } = await supabase.from("subscriptions").update({
+          status: "cancelled",
           stripe_subscription_id: null,
           stripe_price_id: null,
         }).eq("broker_id", userId);
+        if (endErr) console.error(`[stripe] recording the canceled plan for ${userId} failed: ${endErr.message}`);
         // The website line ends with its plan subscription (Oct 26).
         try { await syncWebsiteFromPlanSubscription(supabase, subscription, userId, { deleted: true }); } catch (e) {
           console.warn(`[website] sync after plan deletion failed: ${e instanceof Error ? e.message : String(e)}`);

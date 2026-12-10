@@ -1,5 +1,12 @@
 # Where we are — October 6, 2026
 
+## Stripe plan status now saves correctly when a plan ends (Dec 10, 2026) — PUSHED · no migration · admin/billing only, Help unchanged
+
+- **The bug**: `subscriptions.status` only accepts `trialing / active / cancelled / past_due` (`subscriptions_status_check`). The Stripe webhook wrote Stripe's own words raw ("canceled" with one L, `unpaid`, `incomplete`...). The database refused the row, the error was never checked, so a broker who canceled kept reading as paid (old row left in place, Stripe id still set). Checked Dec 9: all 4 paying brokers were current, so nobody was getting free access from it.
+- **The fix** (`src/app/api/stripe/webhook/route.ts`): `portalPlanStatus()` maps Stripe → Portal: active, trialing, past_due as is; `unpaid` → past_due; `canceled` and `paused` → cancelled; `incomplete` / `incomplete_expired` → no write at all (the plan never started; the broker's row and trial are left alone — this also retires the old "incomplete rejected by the check" item). `customer.subscription.deleted` now writes `cancelled`. Both writes log an error line (`[stripe] ...`) if the save fails.
+- **Not changed**: the `brokerages` (Office plan) table has no status check, so it still stores Stripe's own words; Reel Service untouched.
+- **Not exercised yet** by a real cancellation. To confirm after the next one: Admin → Brokers → that broker → Subscription should no longer say active / show a paid plan.
+
 ## Full access, no charge: an admin switch to comp a broker (Dec 9, 2026) — **PUSHED Dec 9** · no migration · typecheck clean · lint clean · not browser-tested
 
 - **What it is**: on Admin → Brokers → {broker} → **Subscription** card, a checkbox **Full access, no charge**. On, the broker gets everything a paid plan includes and is never billed or asked to subscribe (a "complimentary" account: `subscriptions.status = 'active'` with no `stripe_subscription_id`, i.e. `isComped`). Before this it could only be set by hand in the database. The card's status pill now reads **Complimentary** for such accounts (was the raw "active"). Admin → Trials' "Comped" group help now says "Unlocked by hand: full access, no billing. Change it on the broker's page."
