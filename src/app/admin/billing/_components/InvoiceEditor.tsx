@@ -363,9 +363,12 @@ export default function InvoiceEditor({
     if (!numbered && inv.status === "draft" && h.is_test !== !!inv.is_test) head.is_test = h.is_test;
     if (payTouched) head.online_pay = h.online_pay;
     // Boat make / model / year (20261112): only sent when they changed here.
-    if ((h.boat_make ?? null) !== (inv.boat_make ?? null) || (h.boat_model ?? null) !== (inv.boat_model ?? null) || (h.boat_year ?? null) !== (inv.boat_year ?? null)) {
-      head.boat_make = h.boat_make;
-      head.boat_model = h.boat_model;
+    // Typed by hand they keep their spaces while editing; trimmed here.
+    const make = h.boat_make?.trim() || null;
+    const model = h.boat_model?.trim() || null;
+    if (make !== (inv.boat_make ?? null) || model !== (inv.boat_model ?? null) || (h.boat_year ?? null) !== (inv.boat_year ?? null)) {
+      head.boat_make = make;
+      head.boat_model = model;
       head.boat_year = h.boat_year;
     }
     // HIN / stock number (20261207): only sent when they changed here, so an
@@ -648,6 +651,9 @@ export default function InvoiceEditor({
               boatLength={h.boat_length_ft}
               hin={h.hin}
               stockNumber={h.stock_number}
+              boatYear={h.boat_year}
+              boatMake={h.boat_make}
+              boatModel={h.boat_model}
               onManual={(patch) => setHeader(patch)}
               onPick={(hit) => {
                 const patch: Partial<Header> = { listing_id: hit.id, boat_name: hit.name, boat_length_ft: hit.lengthFt == null ? h.boat_length_ft : String(hit.lengthFt), boat_make: hit.make, boat_model: hit.model, boat_year: hit.year, hin: hit.hin ?? "", stock_number: hit.stockNumber ?? "" };
@@ -1109,8 +1115,9 @@ function ClientPicker({ clients, value, disabled, onPick, onAdded }: {
   );
 }
 
-function BoatPicker({ disabled, boatName, boatLength, hin, stockNumber, linked, onPick, onManual, onClear }: {
-  disabled: boolean; boatName: string; boatLength: string; hin: string; stockNumber: string; linked: boolean;
+function BoatPicker({ disabled, boatName, boatLength, hin, stockNumber, boatYear, boatMake, boatModel, linked, onPick, onManual, onClear }: {
+  disabled: boolean; boatName: string; boatLength: string; hin: string; stockNumber: string;
+  boatYear: number | null; boatMake: string | null; boatModel: string | null; linked: boolean;
   onPick: (h: ListingHit) => void; onManual: (p: Partial<Header>) => void; onClear: () => void;
 }) {
   const [q, setQ] = useState("");
@@ -1152,6 +1159,13 @@ function BoatPicker({ disabled, boatName, boatLength, hin, stockNumber, linked, 
       <div className="grid grid-cols-3 gap-2">
         <input className={fieldClass + " col-span-2"} disabled={disabled} placeholder="Boat name" value={boatName} onChange={(e) => onManual({ boat_name: e.target.value })} />
         <input className={fieldClass + " tabular-nums"} disabled={disabled} inputMode="decimal" placeholder="Length ft" value={boatLength} onChange={(e) => onManual({ boat_length_ft: e.target.value })} />
+      </div>
+      {/* Filled from the listing when one is picked; typed here when it has none or the boat is entered by hand. */}
+      <div className="grid grid-cols-4 gap-2">
+        <input className={fieldClass + " tabular-nums"} disabled={disabled} inputMode="numeric" maxLength={4} autoComplete="off" placeholder="Year" value={boatYear == null ? "" : String(boatYear)}
+          onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 4); onManual({ boat_year: d ? parseInt(d, 10) : null }); }} />
+        <input className={fieldClass} disabled={disabled} maxLength={60} autoComplete="off" placeholder="Make" value={boatMake ?? ""} onChange={(e) => onManual({ boat_make: e.target.value.trim() ? e.target.value : null })} />
+        <input className={fieldClass + " col-span-2"} disabled={disabled} maxLength={60} autoComplete="off" placeholder="Model" value={boatModel ?? ""} onChange={(e) => onManual({ boat_model: e.target.value.trim() ? e.target.value : null })} />
       </div>
       {/* Optional; filled from the listing when one is picked, editable here only. */}
       <div className="grid grid-cols-2 gap-2">
