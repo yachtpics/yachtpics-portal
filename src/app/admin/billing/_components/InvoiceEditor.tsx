@@ -11,6 +11,7 @@ import {
   EDIT_REASON_MAX,
   EDIT_REASON_MIN,
   METHOD_LABEL,
+  paidByLabel,
   paymentSourceLabel,
   PAYMENT_METHODS,
   dateET,
@@ -263,6 +264,7 @@ export default function InvoiceEditor({
   const remove = (i: number) => { setLines(lines.filter((_, x) => x !== i)); setDirty(true); };
 
   const hasFee = lines.some((l) => l.kind === "card_fee");
+  const paidBy = paidByLabel(payments.map((p) => p.method));
   const totals = useMemo(() => calcInvoice(lines, inv.tax_rate, inv.card_fee_rate), [lines, inv.tax_rate, inv.card_fee_rate]);
   const boatFt = Number(h.boat_length_ft) || 0;
 
@@ -562,10 +564,10 @@ export default function InvoiceEditor({
       {inv.status !== "draft" && (
         <Card>
           <CardHeader
-            title={inv.status === "paid" ? (inv.card_fee_waived > 0 ? `Paid ${fmtMoney(settledTotal(inv))}` : "Paid") : `Balance due ${fmtMoney(inv.balance_due)}`}
+            title={inv.status === "paid" ? `Paid${inv.card_fee_waived > 0 ? ` ${fmtMoney(settledTotal(inv))}` : ""}${paidBy ? ` · ${paidBy}` : ""}` : `Balance due ${fmtMoney(inv.balance_due)}`}
             kicker="Payments"
             description={inv.due_date && inv.status !== "paid" && inv.status !== "void" ? `Due ${fmtDate(inv.due_date)}` : inv.card_fee_waived ? `${fmtMoney(settledTotal(inv))} · ${fmtMoney(inv.card_fee_waived)} card fee waived (paid another way)` : undefined}
-            action={!isVoid && <Button size="sm" onClick={() => setPayOpen(true)}>Record payment</Button>}
+            action={!isVoid && inv.status !== "paid" && <Button size="sm" onClick={() => setPayOpen(true)}>Record payment</Button>}
           />
           <CardBody className="space-y-3">
             {payments.length === 0 ? (

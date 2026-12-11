@@ -16,7 +16,7 @@
 import { PDFArray, PDFDocument, PDFName, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { PORTAL_ORIGIN, publicInvoiceUrl, type InvoiceBundle } from "./invoices";
 import { onlinePayState, payViaLabel } from "./processor";
-import { boatIdLines, boatSpecLine, dateET, fmtDate, fmtMoney, fmtPct, invoiceFooter, invoiceLabel, isOverdue, splitPaymentLines } from "./types";
+import { boatIdLines, boatSpecLine, dateET, fmtDate, fmtMoney, fmtPct, invoiceFooter, invoiceLabel, isOverdue, paidByLine, splitPaymentLines } from "./types";
 
 const W = 612;
 const H = 792;
@@ -269,6 +269,8 @@ export async function buildInvoicePdf(b: InvoiceBundle): Promise<Uint8Array> {
   if (inv.amount_paid) rows.push(["Paid", "-" + fmtMoney(inv.amount_paid)]);
   if (inv.card_fee_waived) rows.push(["Card fee waived", "-" + fmtMoney(inv.card_fee_waived)]);
   rows.push(["Balance due", fmtMoney(inv.status === "void" ? 0 : inv.balance_due), true]);
+  // "Paid by Zelle on Dec 10, 2026" under the totals, once paid in full.
+  const paidBy = inv.status === "paid" ? paidByLine(b.payments ?? []) : "";
 
   const tl = xr - 200;
   const payW = tl - M - 28;
@@ -297,7 +299,7 @@ export async function buildInvoicePdf(b: InvoiceBundle): Promise<Uint8Array> {
 
   const showPay = hasInstr || !!onlineUrl;
   const payH = showPay ? 30 + pl.length * 12 + linkH : 0;
-  const totH = rows.length * 16 + 10;
+  const totH = rows.length * 16 + 10 + (paidBy ? 14 : 0);
   if (y - Math.max(totH, payH) - 8 < bottom) y = newPage(false);
   y -= 8;
   const top = y;
@@ -307,6 +309,10 @@ export async function buildInvoicePdf(b: InvoiceBundle): Promise<Uint8Array> {
     right(page, v, xr, y, strong ? 10 : 9, strong ? bold : reg);
     y -= strong ? 18 : 15;
   });
+  if (paidBy) {
+    right(page, paidBy, xr, y, 8.5, reg, GREY);
+    y -= 14;
+  }
   if (showPay) {
     const bx = M, by = top + 12;
     page.drawRectangle({ x: bx, y: by - payH, width: payW, height: payH, borderColor: LIGHT, borderWidth: 0.7, color: FAINT });

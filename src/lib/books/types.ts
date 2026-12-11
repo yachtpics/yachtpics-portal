@@ -403,6 +403,26 @@ export function fmtDate(date: string | null | undefined): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
+/** "Zelle" or "Zelle + Check" from payment method keys (already distinct, in payment order). "" when none. */
+export function paidByLabel(methods: string[]): string {
+  const seen: string[] = [];
+  methods.forEach((m) => { if (seen.indexOf(m) === -1) seen.push(m); });
+  return seen.map((m) => METHOD_LABEL[m as PaymentMethod] ?? m).join(" + ");
+}
+
+/**
+ * "Paid by Zelle on Dec 10, 2026", or "Paid by Zelle + Check, last payment
+ * Dec 10, 2026" for several methods. "" when there are no payments.
+ */
+export function paidByLine(payments: { method: string; paid_on: string }[]): string {
+  if (!payments.length) return "";
+  const sorted = payments.slice().sort((a, b) => (a.paid_on < b.paid_on ? -1 : a.paid_on > b.paid_on ? 1 : 0));
+  const methods: string[] = [];
+  sorted.forEach((p) => { if (methods.indexOf(p.method) === -1) methods.push(p.method); });
+  const last = fmtDate(sorted[sorted.length - 1].paid_on);
+  return methods.length > 1 ? `Paid by ${paidByLabel(methods)}, last payment ${last}` : `Paid by ${paidByLabel(methods)} on ${last}`;
+}
+
 export function fmtMoney(n: number | null | undefined): string {
   const v = Number(n ?? 0);
   return (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

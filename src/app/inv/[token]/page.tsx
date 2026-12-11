@@ -8,7 +8,7 @@ import { isBotUa } from "@/lib/emailTracking";
 import { CARD_FEE_NOTE } from "@/lib/books/invoicePdf";
 import { onlinePayState, payViaLabel } from "@/lib/books/onlinePayments";
 import { stripe } from "@/lib/stripe";
-import { boatIdLines, boatSpecLine, dateET, fmtDate, fmtMoney, fmtPct, invoiceFooter, invoiceLabel, isOverdue, splitPaymentLines } from "@/lib/books/types";
+import { boatIdLines, boatSpecLine, dateET, fmtDate, fmtMoney, fmtPct, invoiceFooter, invoiceLabel, isOverdue, paidByLine, splitPaymentLines } from "@/lib/books/types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -192,6 +192,9 @@ export default async function PublicInvoicePage({ params, searchParams }: { para
             {inv.card_fee_waived ? <Row k="Card fee waived" v={"-" + fmtMoney(inv.card_fee_waived)} /> : null}
             <Row k="Balance due" v={fmtMoney(inv.status === "void" ? 0 : inv.balance_due)} strong />
           </dl>
+          {inv.status === "paid" && r.bundle.payments.length > 0 && (
+            <p className="mt-2 ml-auto max-w-xs text-right text-small text-ink-500">{paidByLine(r.bundle.payments)}</p>
+          )}
 
           {inv.note && <p className="mt-8 text-sm text-ink-700 whitespace-pre-line">{inv.note}</p>}
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui";
-import { BRAND_LABEL, dateET, fmtDate, fmtMoney, invoiceLabel, settledTotal, type BrandKey, type InvoiceStatus, type StaffView } from "@/lib/books/types";
+import { BRAND_LABEL, dateET, fmtDate, fmtMoney, invoiceLabel, paidByLabel, settledTotal, type BrandKey, type InvoiceStatus, type StaffView } from "@/lib/books/types";
 import type { InvoiceRow } from "@/lib/books/reports";
 import { fieldClass } from "./booksApi";
 import NewInvoiceButton from "./NewInvoiceButton";
@@ -145,7 +145,7 @@ export default function InvoicesPanel({ rows, staff, defaultBrand }: { rows: Inv
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium text-ink-900 tabular-nums">{invoiceLabel(r)}</span>
-                      <StatusBadge status={r.status} overdue={r.overdue} />
+                      <StatusBadge status={r.status} overdue={r.overdue} paidBy={paidByLabel(r.paid_methods)} />
                       {staff.brands.length > 1 && <span className="text-small text-ink-400">{BRAND_LABEL[r.brand]}</span>}
                     </div>
                     <p className="text-small text-ink-600 mt-0.5 truncate">{[r.client_name ?? "No client yet", r.boat_name].filter(Boolean).join(" · ")}</p>

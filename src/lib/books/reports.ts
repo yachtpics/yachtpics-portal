@@ -23,6 +23,8 @@ export type InvoiceRow = BillingInvoice & {
   overdue: boolean;
   /** Latest payment reminder sent (ISO), or null. Null until 20261108 is applied. */
   last_reminder_at: string | null;
+  /** Payment method keys used on this invoice, distinct, in paid_on order. */
+  paid_methods: string[];
 };
 
 type DbErr = { code?: string; message?: string };
@@ -35,6 +37,25 @@ export async function lastReminders(admin: SupabaseClient, ids: string[]): Promi
     if (error) return out;
     (data ?? []).forEach((r: { invoice_id: string; sent_at: string }) => {
       if (!out[r.invoice_id] || out[r.invoice_id] < r.sent_at) out[r.invoice_id] = r.sent_at;
+    });
+  }
+  return out;
+}
+
+/** Distinct payment methods per invoice, in paid_on order (one query per 150 ids). */
+async function paidMethods(admin: SupabaseClient, ids: string[]): Promise<Record<string, string[]>> {
+  const out: Record<string, string[]> = {};
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await admin
+      .from("billing_payments")
+      .select("invoice_id, method, paid_on")
+      .in("invoice_id", ids.slice(i, i + 150))
+      .order("paid_on")
+      .order("created_at");
+    if (error) return out;
+    (data ?? []).forEach((p: { invoice_id: string; method: PaymentMethod }) => {
+      const list = out[p.invoice_id] || (out[p.invoice_id] = []);
+      if (list.indexOf(p.method) === -1) list.push(p.method);
     });
   }
   return out;
@@ -72,11 +93,13 @@ export async function listInvoices(
   const names = await clientNames(admin, ids);
   // Only invoices that have been sent can have had a reminder.
   const reminded = await lastReminders(admin, invs.filter((i) => i.status !== "draft" && !i.is_test).map((i) => i.id));
+  const methods = await paidMethods(admin, invs.filter((i) => i.amount_paid > 0).map((i) => i.id));
   let rows: InvoiceRow[] = (f.tests ? invs : invs.filter((i) => !i.is_test)).map((i) => ({
     ...i,
     client_name: i.client_id ? names[i.client_id] ?? null : null,
     overdue: isOverdue(i, today),
     last_reminder_at: reminded[i.id] ?? null,
+    paid_methods: methods[i.id] ?? [],
   }));
   if (f.status === "overdue") rows = rows.filter((r) => r.overdue);
   const needle = (f.q ?? "").trim().toLowerCase();
