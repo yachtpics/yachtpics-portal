@@ -1,5 +1,10 @@
 # Where we are — October 6, 2026
 
+## Decision (Charlie, Dec 12, 2026): download links stay admin-only
+
+- Brokers do NOT get a "share a download link" tool, for now. Reason: brokers have passed photo sets to other brokers (and sold them after losing a listing), which isn't allowed. They can still download and forward files themselves; the Portal just shouldn't make handing off the full photo set a one-click job.
+- Keep it that way: `DownloadLinkManager` and `/api/admin/download-links/*` stay admin-only. Broker-side sharing stays view-only for photos (slideshow link, QR, Send to Client; documents and videos in Send to Client are the only downloadable items). Don't add a broker download-link feature, or downloads on the public slideshow, without Charlie asking for it.
+
 ## Stripe plan status now saves correctly when a plan ends (Dec 10, 2026) — PUSHED · no migration · admin/billing only, Help unchanged
 
 - **The bug**: `subscriptions.status` only accepts `trialing / active / cancelled / past_due` (`subscriptions_status_check`). The Stripe webhook wrote Stripe's own words raw ("canceled" with one L, `unpaid`, `incomplete`...). The database refused the row, the error was never checked, so a broker who canceled kept reading as paid (old row left in place, Stripe id still set). Checked Dec 9: all 4 paying brokers were current, so nobody was getting free access from it.
