@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { stripe } from "@/lib/stripe";
-import { PLANS, WEBSITE_PRICE, isPlanPriceId, planForPriceId, planIncludesWebsite } from "@/lib/plans";
+import { PLANS, WEBSITE_PRICE, isExtraBrokerPriceId, isPlanPriceId, planForPriceId, planIncludesWebsite } from "@/lib/plans";
 import { getEffectiveAccessStatus } from "@/lib/brokerAccess";
 import { hasAccess, isStripePaid } from "@/lib/subscriptionAccess";
 import { normaliseSlug, slugProblem, suggestSlug } from "@/lib/brokerSite";
@@ -198,13 +198,15 @@ export function isWebsitePrice(price: Stripe.Price | string | null | undefined):
 
 /**
  * The PLAN item of a (possibly multi-item) subscription: the item whose price
- * is one of PLANS / the Office plan; else the first item that isn't the
- * website line. Never read items[0] blindly — a broker with the website has
- * two items, in either order.
+ * is one of PLANS / the Team or Office plan; else the first item that isn't
+ * the website line or the extra-broker line (Dec 12 2026). Never read
+ * items[0] blindly — a broker with the website has two items, in either order.
  */
 export function planItemOf(subscription: Stripe.Subscription): Stripe.SubscriptionItem | null {
   const items = subscription.items?.data ?? [];
-  return items.find((i) => isPlanPriceId(i.price?.id)) ?? items.find((i) => !isWebsitePrice(i.price)) ?? null;
+  return items.find((i) => isPlanPriceId(i.price?.id))
+    ?? items.find((i) => !isWebsitePrice(i.price) && !isExtraBrokerPriceId(i.price?.id))
+    ?? null;
 }
 
 /** The website item of a plan subscription, if it carries one. */

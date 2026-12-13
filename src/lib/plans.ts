@@ -44,12 +44,13 @@ export const PLANS = [
 
 // Per-location plans for a whole brokerage office. Billed to the brokerage
 // (not an individual broker) and unlock every broker at that location. The
-// broker count is the only cap: neither plan has a listing limit.
+// broker count is the only cap: neither plan has a listing limit. Brokers
+// beyond the cap are $30 a month each (EXTRA_BROKER_PRICE, Dec 12 2026).
 // Team added Nov 25 2026 (Stripe product prod_VhBkmDb4TjTJSi).
 export const TEAM_PLAN = {
   id: "team",
   name: "Team",
-  description: "Per location — up to 4 brokers + their assistants. Every boat covered.",
+  description: "Per location — 4 brokers and their assistants included. Every boat covered.",
   price: 129,
   brokerCap: 4,
   priceId: "price_1UfnMfK5G1w3hzIs9Ga7o1dV",
@@ -58,7 +59,7 @@ export const TEAM_PLAN = {
 export const OFFICE_PLAN = {
   id: "office",
   name: "Office",
-  description: "Per location — up to 8 brokers + their assistants. Every boat covered.",
+  description: "Per location — 8 brokers and their assistants included. Every boat covered.",
   price: 249,
   brokerCap: 8,
   priceId: "price_1TkUDuK5G1w3hzIsSBIAigXP",
@@ -84,6 +85,36 @@ export function brokeragePlanForPriceId(priceId: string | null | undefined): Bro
 /** The smallest brokerage plan that covers this many brokers (Office when none does). */
 export function brokeragePlanFitting(brokerCount: number): BrokeragePlan {
   return BROKERAGE_PLANS.find((p) => p.brokerCap >= brokerCount) ?? OFFICE_PLAN;
+}
+
+// Extra brokers (Dec 12 2026): $30 a month for each broker beyond the plan's
+// cap (4 on Team, 8 on Office). A SECOND item on the brokerage's own plan
+// subscription, quantity = number of extra brokers (Stripe product
+// "YachtPics Portal: Extra broker", licensed per unit). The brokerage admin
+// buys them explicitly on Brokerage → Billing; the quantity never changes by
+// itself when a broker joins or leaves, and nobody is locked out for being
+// over. NOT a plan: isPlanPriceId / planForPriceId / brokeragePlanForPriceId
+// never match it.
+export const EXTRA_BROKER_PRICE = 30;
+export const EXTRA_BROKER_PRICE_ID = "price_1Um28LK5G1w3hzIsqxGgeMZt";
+/** Most extra brokers one office can buy through the Portal. */
+export const EXTRA_BROKER_MAX = 40;
+
+/** True when this Stripe price id is the extra-broker line. */
+export function isExtraBrokerPriceId(priceId: string | null | undefined): boolean {
+  return !!priceId && priceId === EXTRA_BROKER_PRICE_ID;
+}
+
+/** Extra brokers this office needs on this plan: brokers beyond its cap, never below 0. */
+export function extraBrokersNeeded(plan: { brokerCap: number }, brokers: number): number {
+  const n = Math.floor(Number(brokers) || 0) - plan.brokerCap;
+  return n > 0 ? n : 0;
+}
+
+/** Monthly total for a brokerage plan with this many extra brokers: Team + 2 → 189. */
+export function brokeragePlanMonthly(plan: { price: number }, extras: number): number {
+  const n = Math.max(0, Math.floor(Number(extras) || 0));
+  return plan.price + n * EXTRA_BROKER_PRICE;
 }
 
 // Reel Service (Oct 23, 2026 evening): $179 per listing per month, up to 4

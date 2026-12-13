@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import type Stripe from "stripe";
 import { requireBrokerageAdmin } from "@/lib/requireBrokerageAdmin";
 import { stripe } from "@/lib/stripe";
-import { TEAM_PLAN, brokeragePlanById } from "@/lib/plans";
-import { brokeragePlanItemOf } from "@/lib/brokeragePlanServer";
+import { brokeragePlanById, extraBrokersNeeded } from "@/lib/plans";
+import { brokeragePlanItemOf, extraBrokerItemOf, extraBrokerItemsUpdate } from "@/lib/brokeragePlanServer";
 import { demoGuardFromSession } from "@/lib/demoServer";
 
 export const runtime = "nodejs";
@@ -19,6 +20,12 @@ export const dynamic = "force-dynamic";
  * invoice. During a trial there is nothing to prorate; the new price simply
  * applies when the trial ends. The webhook (customer.subscription.updated)
  * keeps `brokerages` in step; this route also records status and period now.
+ *
+ * Extra brokers (Dec 12 2026): any plan may be chosen whatever the broker
+ * count (Team no longer refused over 4). In the SAME update the extra-broker
+ * item is set to extraBrokersNeeded(target, brokers) — added, updated or
+ * deleted — so an office never keeps paying for extras the new plan already
+ * includes, and never ends up short of the brokers it has.
  */
 export async function POST(req: NextRequest) {
   const auth = await requireBrokerageAdmin();
@@ -44,20 +51,13 @@ export async function POST(req: NextRequest) {
   }
 
   // Same count as the Billing page: brokers (not assistants) in this brokerage.
-  if (target.id === TEAM_PLAN.id) {
-    const { count } = await admin
-      .from("profiles")
-      .select("*", { count: "exact", head: true })
-      .eq("brokerage_id", brokerageId)
-      .eq("role", "broker");
-    const brokers = count ?? 0;
-    if (brokers > TEAM_PLAN.brokerCap) {
-      return NextResponse.json(
-        { error: `Team covers up to ${TEAM_PLAN.brokerCap} brokers. Your office has ${brokers}, so the Office plan is the one that fits.` },
-        { status: 400 }
-      );
-    }
-  }
+  const { count } = await admin
+    .from("profiles")
+    .select("*", { count: "exact", head: true })
+    .eq("brokerage_id", brokerageId)
+    .eq("role", "broker");
+  const brokers = count ?? 0;
+  const extrasTo = extraBrokersNeeded(target, brokers);
 
   try {
     const sub = await stripe.subscriptions.retrieve(subscriptionId);
@@ -75,11 +75,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, unchanged: true });
     }
 
+    const extrasFrom = extraBrokerItemOf(sub)?.quantity ?? 0;
+    const items: Stripe.SubscriptionUpdateParams.Item[] = [{ id: current.item.id, price: target.priceId }];
+    const extraItems = extraBrokerItemsUpdate(sub, extrasTo);
+    for (let i = 0; i < extraItems.length; i++) items.push(extraItems[i]);
     const updated = await stripe.subscriptions.update(subscriptionId, {
-      items: [{ id: current.item.id, price: target.priceId }],
+      items,
       proration_behavior: "create_prorations",
       metadata: { ...(sub.metadata ?? {}), brokerage_id: brokerageId, plan: target.id },
     });
+    if (extrasFrom !== extrasTo) {
+      console.log(`[brokerage-extra-brokers] ${JSON.stringify({ brokerage: brokerageId, from: extrasFrom, to: extrasTo, plan: target.id })}`);
+    }
 
     // Record it now (the webhook does the same moments later).
     const rawEnd = (updated as unknown as { current_period_end?: number }).current_period_end
@@ -89,7 +96,7 @@ export async function POST(req: NextRequest) {
     if (rawEnd) patch.current_period_end = new Date(rawEnd * 1000).toISOString();
     await admin.from("brokerages").update(patch).eq("id", brokerageId);
 
-    return NextResponse.json({ ok: true, plan: target.id });
+    return NextResponse.json({ ok: true, plan: target.id, extras: extrasTo });
   } catch (e) {
     console.error("[brokerage] change-plan failed:", e);
     return NextResponse.json({ error: "We couldn't change your plan just now. Please try again in a moment." }, { status: 500 });

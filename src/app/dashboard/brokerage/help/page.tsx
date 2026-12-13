@@ -90,11 +90,12 @@ const sections = [
     title: "Team and Office Plans",
     steps: [
       "One plan covers your whole brokerage location — your brokers, all of their assistants and every boat — instead of each broker paying for their own.",
-      "Two sizes, both per location: Team is $129 a month for up to 4 brokers; Office is $249 a month for up to 8.",
-      "Billing lives under Brokerage → Billing. Both plans are shown there, with the one that fits your office marked; start it from its button. The same page then shows the plan's status, the renewal date, and how many brokers you have against the plan.",
+      "Two sizes, both per location: Team is $129 a month with 4 brokers included; Office is $249 a month with 8 included. Extra brokers are $30 a month each, beyond the 4 on Team or the 8 on Office.",
+      "Billing lives under Brokerage → Billing. Both plans are shown there with their monthly total for your office, extra brokers included, and the lower one marked as the one that fits; start it from its button. The same page then shows the plan's status, the renewal date, and how many brokers your plan covers.",
       "While it's active every broker in your brokerage is covered automatically — no plan of their own needed — and your shared inventory is included.",
-      "Growing past 4 brokers on Team: the page says so and offers Move to Office. If your office fits Team again, you can switch back to Team from the same page.",
-      "Office covers up to 8 brokers per location. If you go over, the page says so — reach out to YachtPics to add seats.",
+      "Adding brokers past your plan: nobody is switched off. Billing says how many brokers aren't on the plan yet and offers Add extra brokers, with the new monthly total to confirm. The rest of the month is prorated on your next invoice.",
+      "If brokers leave, Billing says when you're paying for more extra brokers than you need and offers Remove. Extra brokers never change by themselves; you add or remove them on Billing.",
+      "You can switch between Team and Office from the same page. Each is shown with its total for your office, and switching sets the extra brokers to what the new plan needs.",
     ],
   },
   {
@@ -123,6 +124,7 @@ const quickRef = [
   ["Retire an old boat", "Open the boat → Edit → Status: Sold or Archived"],
   ["Change your password", "My Profile → Change Password"],
   ["Start or manage the Team or Office plan", "Brokerage → Billing"],
+  ["Add or remove extra brokers ($30 a month each)", "Brokerage → Billing → Add extra brokers / Remove"],
   ["Open and close every broker's reels and slideshows with your logo", "Brokerage → Open and close with our logo"],
   ["Cover your brokers' boats with your own plan", "Billing → choose a plan (the Portal counts the boats in use; over the range is a note only). For the whole office, Team or Office under Brokerage → Billing"],
 ];

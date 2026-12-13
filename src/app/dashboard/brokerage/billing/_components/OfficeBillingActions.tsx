@@ -41,12 +41,17 @@ export function StartPlanButton({ planId, label, disabled = false }: { planId: s
   );
 }
 
-type SwitchTo = { id: string; name: string; price: number; prominent: boolean } | null;
+/**
+ * The other plan, priced for THIS office: `label` is "Office" or
+ * "Team + 2 extra brokers", `total` the monthly total with those extras.
+ */
+type SwitchTo = { id: string; name: string; label: string; total: number } | null;
 
 /**
- * For a subscribed brokerage: "Manage billing & invoices", plus the one plan
- * move the page offers (Team → Office when over Team's cap, Office → Team
- * when the office fits), with an inline Confirm / Cancel step.
+ * For a subscribed brokerage: "Manage billing & invoices", plus a quiet link
+ * to the other plan (Dec 12 2026: offered either way, priced with the extra
+ * brokers this office would need on it — no push from Team to Office), with
+ * an inline Confirm / Cancel step that states the resulting monthly total.
  */
 export default function OfficeBillingActions({ switchTo, trialing }: { switchTo: SwitchTo; trialing: boolean }) {
   const router = useRouter();
@@ -89,9 +94,7 @@ export default function OfficeBillingActions({ switchTo, trialing }: { switchTo:
     }
   }
 
-  const switchLabel = switchTo
-    ? `${switchTo.prominent ? "Move to" : "Switch to"} ${switchTo.name} — $${switchTo.price}/mo`
-    : "";
+  const switchLabel = switchTo ? `Switch to ${switchTo.label} · $${switchTo.total} a month` : "";
 
   return (
     <div>
@@ -100,27 +103,22 @@ export default function OfficeBillingActions({ switchTo, trialing }: { switchTo:
           {busy ? "Opening…" : "Manage billing & invoices"}
         </Button>
         {switchTo && !confirming && !done && (
-          switchTo.prominent ? (
-            <Button onClick={() => setConfirming(true)} className="px-5">
-              {switchLabel}
-            </Button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              className="text-sm text-gray-500 hover:text-gray-800 underline underline-offset-2 transition-colors"
-            >
-              {switchLabel}
-            </button>
-          )
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            className="text-sm text-gray-500 hover:text-gray-800 underline underline-offset-2 transition-colors"
+          >
+            {switchLabel}
+          </button>
         )}
       </div>
 
       {switchTo && confirming && (
         <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
           <p className="text-sm text-gray-700">
+            {`Your plan becomes ${switchTo.label}, $${switchTo.total} a month. `}
             {trialing
-              ? `Your trial carries on. The ${switchTo.name} price starts when it ends.`
+              ? `Your trial carries on. The new price starts when it ends.`
               : "Stripe credits or charges the difference on your next bill."}
           </p>
           <div className="mt-3 flex items-center gap-2">

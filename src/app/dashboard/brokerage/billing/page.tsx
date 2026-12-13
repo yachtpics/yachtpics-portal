@@ -2,11 +2,29 @@ import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BROKERAGE_PLANS, OFFICE_PLAN, TEAM_PLAN, brokeragePlanFitting, type BrokeragePlan } from "@/lib/plans";
+import {
+  BROKERAGE_PLANS,
+  EXTRA_BROKER_PRICE,
+  OFFICE_PLAN,
+  TEAM_PLAN,
+  brokeragePlanMonthly,
+  extraBrokersNeeded,
+  type BrokeragePlan,
+} from "@/lib/plans";
 import { currentBrokeragePlan } from "@/lib/brokeragePlanServer";
 import OfficeBillingActions, { StartPlanButton } from "./_components/OfficeBillingActions";
+import ExtraBrokersAction from "./_components/ExtraBrokersAction";
 
 export const dynamic = "force-dynamic";
+
+function extraBrokersLabel(n: number): string {
+  return `${n} extra ${n === 1 ? "broker" : "brokers"}`;
+}
+
+/** "Team" or "Team + 2 extra brokers": a plan as THIS office would need it. */
+function planLabel(p: BrokeragePlan, extras: number): string {
+  return extras > 0 ? `${p.name} + ${extraBrokersLabel(extras)}` : p.name;
+}
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
@@ -45,23 +63,45 @@ export default async function BrokerageBillingPage({ searchParams }: { searchPar
   const active = status === "active" || status === "trialing";
   const subscribed = active || status === "past_due";
   const brokers = brokerCount ?? 0;
-  const fits = brokeragePlanFitting(brokers);
 
-  // Which plan (Team / Office): one Stripe lookup, on this page only — there's
-  // no plan column. Falls back to Office (src/lib/brokeragePlanServer.ts).
+  // Which plan (Team / Office) and how many extra brokers are paid for: one
+  // Stripe lookup, on this page only — there's no plan column. Falls back to
+  // Office with no extras (src/lib/brokeragePlanServer.ts).
   let plan: BrokeragePlan = OFFICE_PLAN;
+  let extras = 0;
   if (subscribed && brokerage?.stripe_subscription_id) {
-    plan = (await currentBrokeragePlan(brokerage.stripe_subscription_id as string)).plan;
+    const found = await currentBrokeragePlan(brokerage.stripe_subscription_id as string);
+    plan = found.plan;
+    extras = found.extras;
   }
-  const onTeam = plan.id === TEAM_PLAN.id;
-  const overage = Math.max(0, brokers - plan.brokerCap);
+  const covered = plan.brokerCap + extras;
+  const needed = extraBrokersNeeded(plan, brokers);
+  const monthlyNow = brokeragePlanMonthly(plan, extras);
 
-  // The one plan move this page offers, if any (only while active / trialing).
-  let switchTo: { id: string; name: string; price: number; prominent: boolean } | null = null;
-  if (active && onTeam && brokers > TEAM_PLAN.brokerCap) {
-    switchTo = { id: OFFICE_PLAN.id, name: OFFICE_PLAN.name, price: OFFICE_PLAN.price, prominent: true };
-  } else if (active && !onTeam && brokers <= TEAM_PLAN.brokerCap) {
-    switchTo = { id: TEAM_PLAN.id, name: TEAM_PLAN.name, price: TEAM_PLAN.price, prominent: false };
+  // Each plan's real monthly total for THIS office (with the extra brokers it
+  // would need). The lower total is the one that fits; a tie goes to the
+  // current plan, or Office when there's no plan yet.
+  const options = BROKERAGE_PLANS.map((p) => {
+    const need = extraBrokersNeeded(p, brokers);
+    return { plan: p, extras: need, total: brokeragePlanMonthly(p, need), label: planLabel(p, need) };
+  });
+  const tieTo = subscribed ? plan.id : OFFICE_PLAN.id;
+  let fitsId = tieTo;
+  let lowest = Infinity;
+  for (let i = 0; i < options.length; i++) {
+    const o = options[i];
+    if (o.total < lowest || (o.total === lowest && o.plan.id === tieTo)) {
+      lowest = o.total;
+      fitsId = o.plan.id;
+    }
+  }
+
+  // The other plan, offered quietly while active / trialing (change-plan sets
+  // the extra brokers to what that plan needs, in the same update).
+  let switchTo: { id: string; name: string; label: string; total: number } | null = null;
+  if (active) {
+    const other = options.filter((o) => o.plan.id !== plan.id)[0];
+    if (other) switchTo = { id: other.plan.id, name: other.plan.name, label: other.label, total: other.total };
   }
 
   return (
@@ -100,25 +140,55 @@ export default async function BrokerageBillingPage({ searchParams }: { searchPar
           </div>
 
           <div className="mt-4 flex items-baseline gap-1">
-            <span className="text-3xl font-bold text-gray-900">${plan.price}</span>
+            <span className="text-3xl font-bold text-gray-900">${monthlyNow}</span>
             <span className="text-gray-400 text-sm">/ month, per location</span>
           </div>
+          {extras > 0 && (
+            <p className="text-xs text-gray-500 mt-1">
+              {plan.name} ${plan.price} + {extraBrokersLabel(extras)} at ${EXTRA_BROKER_PRICE} each
+            </p>
+          )}
 
           <p className="text-sm text-gray-500 mt-3">
-            <span className="font-semibold text-gray-900">{brokers}</span> of {plan.brokerCap} included brokers
-            {!onTeam && overage > 0 && <span className="text-amber-600"> · {overage} over the cap — reach out to YachtPics to add seats</span>}.
+            {extras > 0 ? (
+              <>
+                <span className="font-semibold text-gray-900">{brokers}</span> {brokers === 1 ? "broker" : "brokers"}
+                {" "}· your plan covers {covered} ({plan.brokerCap} included + {extras} extra).
+              </>
+            ) : (
+              <>
+                <span className="font-semibold text-gray-900">{brokers}</span> of {plan.brokerCap} included brokers.
+              </>
+            )}
             {" "}Every broker&rsquo;s assistants and your shared inventory are included.
           </p>
-          {onTeam && overage > 0 && (
-            <p className="text-sm text-amber-600 mt-2">
-              Your office has {brokers} brokers. Team covers {TEAM_PLAN.brokerCap}. Office covers up to {OFFICE_PLAN.brokerCap}.
-            </p>
+          {active && (
+            <ExtraBrokersAction extras={extras} needed={needed} monthlyNow={monthlyNow} trialing={status === "trialing"} />
           )}
 
           {active && brokerage?.current_period_end && (
             <p className="text-xs text-gray-400 mt-1">
               {status === "trialing" ? "Trial ends" : "Renews"} {fmtDate(brokerage.current_period_end)}
             </p>
+          )}
+
+          {active && (
+            <div className="mt-5 border-t border-gray-100 pt-4">
+              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">For your office of {brokers}</p>
+              <ul className="mt-2 space-y-1">
+                {options.map((o) => (
+                  <li key={o.plan.id} className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+                    <span>{o.label} · ${o.total} a month</span>
+                    {o.plan.id === plan.id && (
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">Your plan</span>
+                    )}
+                    {o.plan.id === fitsId && (
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">Fits your office</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
           <div className="mt-5">
@@ -128,30 +198,26 @@ export default async function BrokerageBillingPage({ searchParams }: { searchPar
       ) : (
         <div className="mb-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {BROKERAGE_PLANS.map((p) => {
-              const tooMany = brokers > p.brokerCap;
+            {options.map((o) => {
+              const p = o.plan;
               return (
                 <div key={p.id} className="bg-white border border-gray-200 rounded-xl p-6 flex flex-col">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm font-semibold text-gray-900">{p.name} plan</p>
-                    {fits.id === p.id && (
+                    <p className="text-sm font-semibold text-gray-900">{o.label}</p>
+                    {fitsId === p.id && (
                       <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">Fits your office</span>
                     )}
                   </div>
                   <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-3xl font-bold text-gray-900">${p.price}</span>
+                    <span className="text-3xl font-bold text-gray-900">${o.total}</span>
                     <span className="text-gray-400 text-sm">/ month, per location</span>
                   </div>
-                  <p className="text-xs text-gray-500 mt-2 flex-1">{p.description}</p>
+                  <p className="text-xs text-gray-500 mt-2 flex-1">
+                    {p.description}
+                    {o.extras > 0 && <> {p.name} ${p.price} + {extraBrokersLabel(o.extras)} at ${EXTRA_BROKER_PRICE} each.</>}
+                  </p>
                   <div className="mt-5">
-                    {p.id === TEAM_PLAN.id && tooMany ? (
-                      <>
-                        <StartPlanButton planId={p.id} label={`Start the ${p.name} plan — $${p.price}/mo`} disabled />
-                        <p className="text-xs text-gray-500 mt-2">Your office has {brokers} brokers. Team covers up to {TEAM_PLAN.brokerCap}.</p>
-                      </>
-                    ) : (
-                      <StartPlanButton planId={p.id} label={`Start the ${p.name} plan — $${p.price}/mo`} />
-                    )}
+                    <StartPlanButton planId={p.id} label={`Start the ${p.name} plan — $${o.total}/mo`} />
                   </div>
                 </div>
               );
@@ -160,13 +226,15 @@ export default async function BrokerageBillingPage({ searchParams }: { searchPar
           <p className="text-sm text-gray-500 mt-4">
             Your office has <span className="font-semibold text-gray-900">{brokers}</span> {brokers === 1 ? "broker" : "brokers"}.
             {" "}Every broker&rsquo;s assistants and your shared inventory are included.
-            {brokers > OFFICE_PLAN.brokerCap && <span className="text-amber-600"> Office covers {OFFICE_PLAN.brokerCap}. Reach out to YachtPics to add seats.</span>}
           </p>
         </div>
       )}
 
       <p className="text-xs text-gray-400">
         Individual brokers don&rsquo;t need their own plan while a Team or Office plan is active. They&rsquo;re covered automatically.
+      </p>
+      <p className="text-xs text-gray-400 mt-1">
+        Extra brokers are ${EXTRA_BROKER_PRICE} a month each, beyond the {TEAM_PLAN.brokerCap} on Team or the {OFFICE_PLAN.brokerCap} on Office.
       </p>
     </div>
   );

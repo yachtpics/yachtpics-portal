@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireBrokerageAdmin } from "@/lib/requireBrokerageAdmin";
 import { stripe } from "@/lib/stripe";
-import { OFFICE_PLAN, TEAM_PLAN, brokeragePlanById } from "@/lib/plans";
+import { EXTRA_BROKER_MAX, EXTRA_BROKER_PRICE_ID, OFFICE_PLAN, brokeragePlanById, extraBrokersNeeded } from "@/lib/plans";
 
 export const runtime = "nodejs";
 
 // Start (or resume) the Team or Office plan subscription for the caller's
 // brokerage. Body { plan?: "team" | "office" }; Office when absent or
 // unreadable, so an older open page keeps working.
+//
+// Extra brokers (Dec 12 2026): either plan can be started whatever the
+// broker count. When the office already has more brokers than the plan
+// covers, the extra-broker line ($30 a month each) is added to the Checkout
+// with quantity = extraBrokersNeeded, so the first bill is right. Same trial
+// as the plan: both lines start billing when the trial ends.
 export async function POST(req: NextRequest) {
   const auth = await requireBrokerageAdmin();
   if (auth.error) return auth.error;
@@ -17,20 +23,12 @@ export async function POST(req: NextRequest) {
   const plan = brokeragePlanById(typeof body?.plan === "string" ? body.plan : null) ?? OFFICE_PLAN;
 
   // Same count as the Billing page: brokers (not assistants) in this brokerage.
-  if (plan.id === TEAM_PLAN.id) {
-    const { count } = await admin
-      .from("profiles")
-      .select("*", { count: "exact", head: true })
-      .eq("brokerage_id", brokerageId)
-      .eq("role", "broker");
-    const brokers = count ?? 0;
-    if (brokers > TEAM_PLAN.brokerCap) {
-      return NextResponse.json(
-        { error: `Team covers up to ${TEAM_PLAN.brokerCap} brokers. Your office has ${brokers}, so the Office plan is the one that fits.` },
-        { status: 400 }
-      );
-    }
-  }
+  const { count } = await admin
+    .from("profiles")
+    .select("*", { count: "exact", head: true })
+    .eq("brokerage_id", brokerageId)
+    .eq("role", "broker");
+  const extras = Math.min(extraBrokersNeeded(plan, count ?? 0), EXTRA_BROKER_MAX);
 
   const { data: brokerage } = await admin
     .from("brokerages")
@@ -59,7 +57,9 @@ export async function POST(req: NextRequest) {
     customer: customerId,
     mode: "subscription",
     payment_method_types: ["card"],
-    line_items: [{ price: plan.priceId, quantity: 1 }],
+    line_items: extras > 0
+      ? [{ price: plan.priceId, quantity: 1 }, { price: EXTRA_BROKER_PRICE_ID, quantity: extras }]
+      : [{ price: plan.priceId, quantity: 1 }],
     success_url: `${origin}/dashboard/brokerage/billing?success=1`,
     cancel_url: `${origin}/dashboard/brokerage/billing?cancelled=1`,
     subscription_data: {

@@ -10,9 +10,9 @@ import {
   handleReelServiceSubscriptionChanged,
   isReelServiceSubscription,
 } from "@/lib/reelServiceStripe";
-import { planItemOf, syncWebsiteFromPlanSubscription } from "@/lib/websiteAddon";
+import { planItemOf, syncWebsiteFromPlanSubscription, websiteItemOf } from "@/lib/websiteAddon";
 import { BILLING_INVOICE_KIND, handleBillingCheckoutEvent } from "@/lib/books/onlinePayments";
-import { brokeragePlanForPriceId } from "@/lib/plans";
+import { brokeragePlanForPriceId, isExtraBrokerPriceId } from "@/lib/plans";
 
 export const runtime = "nodejs";
 // A paid Reel Service checkout plans the boat's month right here.
@@ -169,12 +169,19 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Total across items (plan + website line), named after the plan item.
+      // Total across items (plan + website line, or plan + extra brokers on
+      // an office plan), named after the plan item. The website note looks for
+      // the website item itself: a second item is not always the website.
       const price = planItemOf(subscription)?.price;
-      const cents = (subscription.items?.data ?? []).reduce((sum, i) => sum + (i.price?.unit_amount ?? 0) * (i.quantity ?? 1), 0);
-      const withWebsite = (subscription.items?.data ?? []).length > 1;
+      const allItems = subscription.items?.data ?? [];
+      const cents = allItems.reduce((sum, i) => sum + (i.price?.unit_amount ?? 0) * (i.quantity ?? 1), 0);
+      const withWebsite = !!websiteItemOf(subscription);
+      let extraBrokers = 0;
+      for (let i = 0; i < allItems.length; i++) {
+        if (isExtraBrokerPriceId(allItems[i].price?.id)) extraBrokers += allItems[i].quantity ?? 0;
+      }
       const amount = cents
-        ? `$${(cents / 100).toFixed(0)}/${price?.recurring?.interval ?? "mo"}${withWebsite ? " incl. website" : ""}`
+        ? `$${(cents / 100).toFixed(0)}/${price?.recurring?.interval ?? "mo"}${withWebsite ? " incl. website" : ""}${extraBrokers > 0 ? ` incl. ${extraBrokers} extra broker${extraBrokers === 1 ? "" : "s"}` : ""}`
         : "";
       const plan = [price?.nickname, amount].filter(Boolean).join(" — ");
 
