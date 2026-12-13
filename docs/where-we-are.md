@@ -1,5 +1,19 @@
 # Where we are — October 6, 2026
 
+## Help PDF rebuilt and rate sheet updated (Dec 12, 2026) — PUSHED
+
+- **Help PDF**: `public/YachtPics_Portal_User_Guide.pdf` rebuilt in the cloud session and committed (16 pages). Nothing is owed on Charlie's computer as of this commit. The script needs Lato TTFs at `/usr/share/fonts/truetype/lato/`; in the cloud they were made from the `lato-font` npm package's .woff files with fontTools (apt has no `fonts-lato` there). Redo that after a container reset.
+- **Rate sheet**: `scripts/build_rates.py` is now in the repo (it used to live only as an upload). `python3 scripts/build_rates.py out.pdf` writes the one-page Letter sheet. Updated Dec 12: Team $129 / 4, Office $299 / 12, extra brokers $30, Reel Service box, "December 2026". Its prices are typed in the script: keep them in step with `src/lib/plans.ts`; Admin → Rates shows the live numbers to check against. The PDF is not published anywhere in the Portal; Charlie prints it.
+
+## Admin → Rates: every Portal price on one page (Dec 12, 2026) — **PUSHED Dec 12** · no migration · admin only · typecheck clean · lint clean · not browser-tested
+
+- **What it is**: a read-only page at `/admin/rates` (nav item "Rates", right after Trials) for Charlie to look up any price while on the phone with a broker. Sections: Always free (photo/video downloads; 2 reels per listing without a plan) · Broker plans (Plan · Active boats · Portal · Portal + website, "Website included" on Elite; note "The website is +$50 a month on any plan below Elite.") · Brokerage plans (Team/Office · brokers included · price · "$30 each beyond N"; note "Per location. Every boat and all assistants covered.") · What an office pays (one row per office size, 1 to 16 brokers: plan, monthly, per broker rounded) · Reel Service · Trials · footnote on Full access. A **Print** button prints it on Letter without the admin nav. No Stripe price ids shown.
+- **Where the numbers come from** — nothing is typed in: `src/lib/plans.ts` (`PLANS`, `WEBSITE_PRICE`, `planIncludesWebsite`, `planPriceWithWebsite`, `BROKERAGE_PLANS` = `TEAM_PLAN`/`OFFICE_PLAN`, `EXTRA_BROKER_PRICE`, `brokeragePlanFitting`, `extraBrokersNeeded`, `brokeragePlanMonthly`, `REEL_SERVICE_PRICE`, `REEL_SERVICE_REELS_PER_BOAT`, new `BROKERAGE_TRIAL_DAYS`); `src/lib/subscriptionAccess.ts` (`trialDaysFor` for an account opened today, `TRIAL_DAYS_LEGACY`, `TRIAL_CUTOVER` for the muted "accounts opened before Oct 24, 2026 had 30 days" note); `src/lib/reelAllowance.ts` (`REELS_PER_LISTING`).
+- **Small refactor, no behavior change**: the Office/Team trial `30` was a literal in `src/app/api/brokerage/checkout/route.ts`; it is now `BROKERAGE_TRIAL_DAYS` in `plans.ts`, used by the route and the page.
+- **Print**: `print:hidden` on the admin nav's sidebar, mobile bars and spacer (`AdminNav.tsx`); the admin layout drops its flex/background/padding for print only (`layout.tsx`). Screen layout unchanged.
+- **Help: no change** — admin-only page, so no Help step and no PDF rebuild.
+- **To check (Charlie)**, after pushing: Admin → Rates. Office table should read Team $129 at 1–4 brokers, Team + 1 extra $159 at 5 … Team + 5 extra $279 at 9, Office $299 at 10–12, Office + 1 extra $329 at 13. Click Print: preview shows only the page, no dark sidebar, one or two pages.
+
 ## Office plan is now $299 a month for 12 brokers (Dec 12, 2026) — **PUSHED Dec 12** · no migration · typecheck clean · lint clean · offline checks pass · not browser-tested · **Help PDF rebuild owed**
 
 - **Decided (Charlie, Dec 12)**: Office goes from $249 covering 8 brokers to **$299 covering 12**. Team stays $129 covering 4. Extra brokers stay $30 a month each, beyond 4 on Team or 12 on Office.

@@ -15,9 +15,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const showBilling = !!billing && (billing.state === "ok" || billing.state === "not_ready");
 
   return (
-    <div className="flex min-h-screen bg-ink-50">
+    <div className="flex min-h-screen bg-ink-50 print:block print:min-h-0 print:bg-white">
       <AdminNav showBilling={showBilling} />
-      <main className="flex-1 overflow-auto pb-20 md:pb-0 pt-12 md:pt-0">{children}</main>
+      <main className="flex-1 overflow-auto pb-20 md:pb-0 pt-12 md:pt-0 print:overflow-visible print:p-0">{children}</main>
     </div>
   );
 }

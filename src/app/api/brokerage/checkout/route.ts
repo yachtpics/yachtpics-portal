@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireBrokerageAdmin } from "@/lib/requireBrokerageAdmin";
 import { stripe } from "@/lib/stripe";
-import { EXTRA_BROKER_MAX, EXTRA_BROKER_PRICE_ID, OFFICE_PLAN, brokeragePlanById, extraBrokersNeeded } from "@/lib/plans";
+import { BROKERAGE_TRIAL_DAYS, EXTRA_BROKER_MAX, EXTRA_BROKER_PRICE_ID, OFFICE_PLAN, brokeragePlanById, extraBrokersNeeded } from "@/lib/plans";
 
 export const runtime = "nodejs";
 
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
   }
 
   const origin = req.headers.get("origin") ?? "https://portal.yachtpics.com";
-  const trialDays = brokerage?.trial_used ? undefined : 30;
+  const trialDays = brokerage?.trial_used ? undefined : BROKERAGE_TRIAL_DAYS;
 
   const session = await stripe.checkout.sessions.create({
     customer: customerId,

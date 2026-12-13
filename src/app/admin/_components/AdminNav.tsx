@@ -26,6 +26,7 @@ import {
   MonitorPlay,
   Share2,
   Tags,
+  Tag,
   Anchor,
   ListChecks,
   HardDrive,
@@ -53,6 +54,7 @@ const navItems: NavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutGrid },
   { label: "Brokers", href: "/admin/brokers", icon: Users },
   { label: "Trials", href: "/admin/trials", icon: CreditCard },
+  { label: "Rates", href: "/admin/rates", icon: Tag },
   { label: "Assistants", href: "/admin/assistants", icon: UserCheck },
   { label: "Brokerages", href: "/admin/brokerages", icon: Building2 },
   { label: "Listings", href: "/admin/listings", icon: Ship },
@@ -144,7 +146,7 @@ export default function AdminNav({ showBilling = false }: { showBilling?: boolea
   return (
     <>
       {/* Mobile top bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-40 bg-ink-950 border-b border-hairline-inverse px-4 py-3 flex items-center justify-between">
+      <div className="md:hidden print:hidden fixed top-0 left-0 right-0 z-40 bg-ink-950 border-b border-hairline-inverse px-4 py-3 flex items-center justify-between">
         <span className="flex items-baseline gap-2.5">
           <span className="text-white text-[0.8125rem] font-light uppercase tracking-caps-wide leading-none">
             YachtPics
@@ -162,7 +164,7 @@ export default function AdminNav({ showBilling = false }: { showBilling?: boolea
       </div>
 
       {/* Mobile bottom tab bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-ink-950 border-t border-hairline-inverse flex items-stretch overflow-x-auto">
+      <div className="md:hidden print:hidden fixed bottom-0 left-0 right-0 z-40 bg-ink-950 border-t border-hairline-inverse flex items-stretch overflow-x-auto">
         {visible(mobileNavItems).map((item) => {
           const active = isActive(pathname, item.href);
           return (
@@ -182,7 +184,7 @@ export default function AdminNav({ showBilling = false }: { showBilling?: boolea
       </div>
 
       {/* Spacer so content clears the fixed top bar on mobile */}
-      <div className="md:hidden h-12" />
+      <div className="md:hidden print:hidden h-12" />
 
       {/* Desktop sidebar */}
       {/* Desktop sidebar — pinned. `self-start` stops the flex parent stretching
@@ -191,7 +193,7 @@ export default function AdminNav({ showBilling = false }: { showBilling?: boolea
           scroll on its own if the list outgrows a short window. Without this the
           nav scrolled away and you had to scroll a 200-photo listing back to the
           top just to change page. */}
-      <aside className="hidden md:flex flex-col w-60 shrink-0 bg-ink-950 border-r border-hairline-inverse-soft sticky top-0 self-start h-screen overflow-y-auto px-4 py-7">
+      <aside className="hidden md:flex print:hidden flex-col w-60 shrink-0 bg-ink-950 border-r border-hairline-inverse-soft sticky top-0 self-start h-screen overflow-y-auto px-4 py-7">
         {/* Wordmark lockup — thin, wide-tracked, hairline rule, small caps */}
         <div className="px-3 pt-1">
           <span className="block text-white text-[0.9375rem] font-light uppercase tracking-caps-wide leading-none">
