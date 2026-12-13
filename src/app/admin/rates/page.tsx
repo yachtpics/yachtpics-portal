@@ -208,7 +208,11 @@ export default async function AdminRatesPage() {
       <Section title="Trials">
         <ul className="text-sm text-ink-700 space-y-1.5 print:space-y-0.5">
           <li>New broker: {days(newTrialDays)}.</li>
-          <li>Office plan: {days(BROKERAGE_TRIAL_DAYS)}, on a brokerage&rsquo;s first Team or Office plan.</li>
+          <li>
+            {BROKERAGE_TRIAL_DAYS > 0
+              ? <>Team and Office plans: {days(BROKERAGE_TRIAL_DAYS)}, on a brokerage&rsquo;s first plan.</>
+              : <>Team and Office plans: no free trial. Billing starts the day the plan starts.</>}
+          </li>
         </ul>
         <p className={note}>
           Broker trial length is set by signup date. Accounts opened before {cutover} had {days(TRIAL_DAYS_LEGACY)}.

@@ -129,12 +129,13 @@ export function brokeragePlanFitting(brokerCount: number): BrokeragePlan {
 export const EXTRA_BROKER_PRICE = 30;
 export const EXTRA_BROKER_PRICE_ID = "price_1Um28LK5G1w3hzIsqxGgeMZt";
 /**
- * Free trial on a brokerage's first Team or Office plan, in days. Given only
- * while the brokerage has never had one (brokerages.trial_used false); read by
- * /api/brokerage/checkout. Both lines (plan and extra brokers) start billing
- * when it ends.
+ * Free-trial days on a brokerage's Team or Office plan. 0 = none: brokerage
+ * plans bill from the day they start (owner decision, Dec 12 2026; it was 30
+ * days on a brokerage's first plan before that, and no brokerage had started
+ * one). Read by /api/brokerage/checkout and shown on Admin -> Rates. The
+ * individual broker trial is separate (trialDaysFor, subscriptionAccess.ts).
  */
-export const BROKERAGE_TRIAL_DAYS = 30;
+export const BROKERAGE_TRIAL_DAYS = 0;
 
 /** Most extra brokers one office can buy through the Portal. */
 export const EXTRA_BROKER_MAX = 40;

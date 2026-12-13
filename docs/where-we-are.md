@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## Decision (Charlie, Dec 12, 2026): brokerage plans have no free trial — PUSHED
+
+- Team and Office bill from the day they start. `BROKERAGE_TRIAL_DAYS` in `src/lib/plans.ts` is now 0 (it was 30 days on a brokerage's first plan; no brokerage had ever started one). `/api/brokerage/checkout` sends no `trial_period_days` when it is 0. Admin → Rates says "Team and Office plans: no free trial."
+- Unchanged: the individual broker trial (14 days, `trialDaysFor`). The "trialing" wording on Brokerage → Billing is left in place but can't be reached by a new office plan.
+- Help never promised an office trial, so Help and the PDF are unchanged. The rate sheet's "14-day free trial" line is about new broker accounts and stays true.
+
 ## Help PDF rebuilt and rate sheet updated (Dec 12, 2026) — PUSHED
 
 - **Help PDF**: `public/YachtPics_Portal_User_Guide.pdf` rebuilt in the cloud session and committed (16 pages). Nothing is owed on Charlie's computer as of this commit. The script needs Lato TTFs at `/usr/share/fonts/truetype/lato/`; in the cloud they were made from the `lato-font` npm package's .woff files with fontTools (apt has no `fonts-lato` there). Redo that after a container reset.

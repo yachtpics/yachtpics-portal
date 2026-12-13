@@ -12,8 +12,8 @@ export const runtime = "nodejs";
 // Extra brokers (Dec 12 2026): either plan can be started whatever the
 // broker count. When the office already has more brokers than the plan
 // covers, the extra-broker line ($30 a month each) is added to the Checkout
-// with quantity = extraBrokersNeeded, so the first bill is right. Same trial
-// as the plan: both lines start billing when the trial ends.
+// with quantity = extraBrokersNeeded, so the first bill is right. No free
+// trial on brokerage plans: both lines bill from the first day.
 export async function POST(req: NextRequest) {
   const auth = await requireBrokerageAdmin();
   if (auth.error) return auth.error;
@@ -51,7 +51,9 @@ export async function POST(req: NextRequest) {
   }
 
   const origin = req.headers.get("origin") ?? "https://portal.yachtpics.com";
-  const trialDays = brokerage?.trial_used ? undefined : BROKERAGE_TRIAL_DAYS;
+  // Brokerage plans have no free trial (BROKERAGE_TRIAL_DAYS is 0, Dec 12
+  // 2026): billing starts with the plan. Stripe rejects 0, so send nothing.
+  const trialDays = !brokerage?.trial_used && BROKERAGE_TRIAL_DAYS > 0 ? BROKERAGE_TRIAL_DAYS : undefined;
 
   const session = await stripe.checkout.sessions.create({
     customer: customerId,
