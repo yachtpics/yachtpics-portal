@@ -7,6 +7,7 @@ import { PHOTO_CATEGORIES } from "@/lib/photoCategories";
 import { withVideoUrls } from "@/lib/videoUrls";
 import { signOriginalPaths } from "@/lib/photoStore";
 import { booksServiceClient, lookupBillingStaff } from "@/lib/books/staff";
+import { ownerHasAccess } from "@/lib/publicSlideshow";
 
 type DownloadProfile = { first_name: string | null; last_name: string | null; display_email: string | null };
 type DownloadRecord = {
@@ -244,8 +245,19 @@ export default async function AdminListingPage({ params, searchParams }: { param
   const billing = await billingLookup;
   const canBill = !!billing && billing.state === "ok" && billing.staff.brands.indexOf("yachtpics") !== -1;
 
+  // Is the broker's own /s/ link live for buyers? (Plan, trial, office cover,
+  // Reel Service boat — the same answer the public slideshow page uses.) On any
+  // error say yes: a wrong warning is worse than none.
+  let ownerLinkLive = true;
+  try {
+    ownerLinkLive = await ownerHasAccess({ id: (listing as any).id, broker_id: (listing as any).broker_id });
+  } catch (e) {
+    console.warn(`[admin-listing] owner access check failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
   return (
     <AdminListingDetail
+      ownerLinkLive={ownerLinkLive}
       listing={listing as any}
       photos={photosWithUrls}
       videos={videosWithUrls}

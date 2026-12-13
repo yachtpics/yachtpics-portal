@@ -121,7 +121,7 @@ const EMAIL_TYPE_LABELS: Record<string, string> = {
 
 type Lead = { id: string; name: string | null; email: string | null; phone: string | null; message: string | null; status: string; created_at: string };
 
-export default function AdminListingDetail({ listing, photos: initialPhotos, videos: initialVideos = [], globalCustomCategories = [], downloads = [], sentEmails = [], canShare = false, brokerOptions = [], sitePages = [], coBrokers = [], leads = [], fromBroker = false, pocketSetBy = null, canBill = false }: { listing: Listing; photos: Photo[]; videos?: Video[]; globalCustomCategories?: string[]; downloads?: DownloadRecord[]; sentEmails?: SentEmail[]; canShare?: boolean; brokerOptions?: { id: string; name: string }[]; sitePages?: { label: string; filename: string }[]; coBrokers?: { id: string; name: string }[]; leads?: Lead[]; fromBroker?: boolean; pocketSetBy?: string | null; canBill?: boolean }) {
+export default function AdminListingDetail({ listing, photos: initialPhotos, videos: initialVideos = [], globalCustomCategories = [], downloads = [], sentEmails = [], canShare = false, brokerOptions = [], sitePages = [], coBrokers = [], leads = [], fromBroker = false, pocketSetBy = null, canBill = false, ownerLinkLive = true }: { listing: Listing; photos: Photo[]; videos?: Video[]; globalCustomCategories?: string[]; downloads?: DownloadRecord[]; sentEmails?: SentEmail[]; canShare?: boolean; brokerOptions?: { id: string; name: string }[]; sitePages?: { label: string; filename: string }[]; coBrokers?: { id: string; name: string }[]; leads?: Lead[]; fromBroker?: boolean; pocketSetBy?: string | null; canBill?: boolean; ownerLinkLive?: boolean }) {
   const supabase = createClient();
   const [status, setStatus] = useState(listing.status);
   const [isShared, setIsShared] = useState(listing.is_shared === true);
@@ -415,7 +415,12 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
     setSlideshowBusy(false);
   }
 
+  // Unpublishing also darkens the admin's YachtPics share link (/yp), which
+  // is easy to forget — so it asks first, inline (Dec 12 2026).
+  const [confirmUnpublish, setConfirmUnpublish] = useState(false);
+
   async function unpublishSlideshow() {
+    setConfirmUnpublish(false);
     setSlideshowBusy(true);
     const { error } = await supabase.from("listings").update({ slideshow_published: false }).eq("id", listing.id);
     if (!error) setSlideshowPublished(false);
@@ -1096,7 +1101,7 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
                 <a href={`/s/${slideshowSlug}`} target="_blank" rel="noopener noreferrer" className="text-sm text-ink-600 border border-hairline-strong hover:border-ink-400 px-3 py-2 rounded-ctl transition-colors duration-fast ease-quiet">
                   Open
                 </a>
-                <button onClick={unpublishSlideshow} disabled={slideshowBusy} className="text-sm text-ink-500 border border-hairline-strong hover:border-danger-300 hover:text-danger-600 px-3 py-2 rounded-ctl transition-colors duration-fast ease-quiet disabled:opacity-50">
+                <button onClick={() => setConfirmUnpublish(true)} disabled={slideshowBusy || confirmUnpublish} className="text-sm text-ink-500 border border-hairline-strong hover:border-danger-300 hover:text-danger-600 px-3 py-2 rounded-ctl transition-colors duration-fast ease-quiet disabled:opacity-50">
                   {slideshowBusy ? "…" : "Unpublish"}
                 </button>
               </>
@@ -1107,6 +1112,18 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
             )}
           </div>
         </div>
+        {slideshowPublished && confirmUnpublish && (
+          <div className="mt-3 flex items-center gap-3 flex-wrap rounded-ctl border border-hairline-strong bg-ink-50 px-3 py-2">
+            <p className="text-sm text-ink-700">Unpublish? This also turns off your YachtPics share link, and any link already sent stops opening.</p>
+            <div className="flex items-center gap-2">
+              <button onClick={unpublishSlideshow} className="text-sm font-semibold text-danger-700 border border-danger-300 hover:bg-danger-50 px-3 py-1.5 rounded-ctl transition-colors duration-fast ease-quiet">Unpublish</button>
+              <button onClick={() => setConfirmUnpublish(false)} className="text-sm text-ink-600 border border-hairline-strong hover:border-ink-400 px-3 py-1.5 rounded-ctl transition-colors duration-fast ease-quiet">Keep it published</button>
+            </div>
+          </div>
+        )}
+        {slideshowPublished && !ownerLinkLive && (
+          <p className="text-xs text-warn-800 mt-3">Buyers can&rsquo;t open this link until {brokerName} has a plan. To send this boat yourself, use the YachtPics share link below.</p>
+        )}
         {slideshowPublished && slideshowSlug && (
           <p className="text-xs text-ink-400 mt-3 break-all">{typeof window !== "undefined" ? window.location.origin : ""}/s/{slideshowSlug}</p>
         )}

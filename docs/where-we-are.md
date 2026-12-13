@@ -1,5 +1,12 @@
 # Where we are — October 6, 2026
 
+## Admin listing page: two notes on the slideshow links (Dec 12, 2026) — PUSHED · admin only, Help unchanged · no migration
+
+- **Why**: Charlie sent a buyer a broker's Client Slideshow link (`/s/...`) for a broker with no plan; it showed "temporarily unavailable" to the buyer but looked fine to him (admins get the preview). He then unpublished, which also darkened his YachtPics share link (`/yp/...`).
+- **The rule, for the record**: both links need the slideshow PUBLISHED. Only `/s/` also needs the broker to have access (plan, trial, office cover). `/yp/` is admin-only and ignores the broker's plan.
+- **What changed** (`src/app/admin/listings/[id]/page.tsx`, `AdminListingDetail.tsx`): (1) when the slideshow is published and the broker's own link isn't live (`ownerHasAccess`, the same answer `/s/` uses; on error it says nothing), the Client Slideshow card says "Buyers can't open this link until {broker} has a plan. To send this boat yourself, use the YachtPics share link below." (2) Unpublish now asks inline first: "Unpublish? This also turns off your YachtPics share link, and any link already sent stops opening." with Unpublish / Keep it published.
+- **Open, waiting on Charlie**: Office plan to cover 12 brokers (now 8), at $249 or $299; tie at 8 brokers should recommend Office.
+
 ## Extra brokers on Team and Office: $30 a month each (Dec 12, 2026) — **PUSHED Dec 12** · no migration · typecheck clean · lint clean · offline checks pass · not browser-tested · **Help PDF rebuild owed**
 
 - **What it is**: an office with more brokers than its plan includes (4 on Team, 8 on Office) can now pay for the extra ones: **$30 a month for each broker beyond the cap**. Stripe price `price_1Um28LK5G1w3hzIsqxGgeMZt` (product "YachtPics Portal: Extra broker", $30/month, licensed per unit, live mode). It is a SECOND item on the brokerage's existing plan subscription; its quantity is the number of extra brokers. Team + 4 extras = $249 = Office, so Team-plus-extras is never dearer than Office and equal from 8 brokers up. The page no longer pushes offices from Team to Office; it shows both totals honestly.
