@@ -282,9 +282,18 @@ function rangeLabel(p: { name: string; minListings: number; maxListings: number 
  * Nov 25 2026: when a paying admin's plan is covering OTHER brokers' boats,
  * the over / full note points at the brokerage plan that fits the office's
  * broker count instead of the next broker tier. No price here.
+ * Dec 12 2026: "fits" is the lower monthly total with extra brokers counted
+ * (brokeragePlanFitting): Team up to 9 brokers, Office from 10. Past the
+ * plan's cap the sentence says extra brokers can be added:
+ *   4 → "Team covers every boat for up to 4 brokers."
+ *   6 → "Team covers every boat for 4 brokers, and extra brokers can be added."
+ *   10 → "Office covers every boat for up to 12 brokers."
  */
 export function officePlanSentence(officeBrokers: number): string {
   const p = brokeragePlanFitting(officeBrokers);
+  if (officeBrokers > p.brokerCap) {
+    return `${p.name} covers every boat for ${p.brokerCap} brokers, and extra brokers can be added.`;
+  }
   return `${p.name} covers every boat for up to ${p.brokerCap} brokers.`;
 }
 

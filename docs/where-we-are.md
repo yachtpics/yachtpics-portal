@@ -1,11 +1,28 @@
 # Where we are — October 6, 2026
 
+## Office plan is now $299 a month for 12 brokers (Dec 12, 2026) — **PUSHED Dec 12** · no migration · typecheck clean · lint clean · offline checks pass · not browser-tested · **Help PDF rebuild owed**
+
+- **Decided (Charlie, Dec 12)**: Office goes from $249 covering 8 brokers to **$299 covering 12**. Team stays $129 covering 4. Extra brokers stay $30 a month each, beyond 4 on Team or 12 on Office.
+- **Why**: so Office is a real step up. Team grows by $30 a broker up to nine; Office is flat from ten to twelve. Before, Team + 4 extras equaled Office at 8 brokers and was never dearer, so Office never earned its place.
+- **The bill by office size** (the lower total; no ties at any size):
+
+  | Brokers | 1–4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | Monthly | $129 | $159 | $189 | $219 | $249 | $279 | $299 | $299 | $299 | $329 | $359 |
+  | Plan | Team | Team +1 | Team +2 | Team +3 | Team +4 | Team +5 | Office | Office | Office | Office +1 | Office +2 |
+
+- **Stripe**: new live price `price_1Um3fOK5G1w3hzIsYfT592iJ` ($299/month) on the same Office product — used for every new checkout and plan switch. The old `price_1TkUDuK5G1w3hzIsSBIAigXP` ($249) stays in Stripe, retired for new sign-ups, and is still RECOGNIZED as Office (`OFFICE_LEGACY_PRICE_IDS` in `src/lib/plans.ts`, read by `brokeragePlanForPriceId`, so `isPlanPriceId`, `planForPriceId`, `brokeragePlanItemOf` and the webhook's "new subscriber" email all treat it as Office). Nobody was on Team or Office when this changed, so no bill moves. If someone were on the legacy price, "switch to Office" would answer "unchanged" and leave them on it.
+- **Code**: `src/lib/plans.ts` — `OFFICE_PLAN` price 299, brokerCap 12, new priceId, description "Per location — 12 brokers and their assistants included. Every boat covered."; `brokeragePlanFitting(n)` now returns the plan with the LOWER monthly total counting extra brokers (Team up to 9, Office from 10), not the smallest plan whose cap fits. `src/lib/officeCoverSlots.ts` — `officePlanSentence` (the over / full note a paying company admin sees on listings, Billing and the reminder) now names that plan, and past its cap says extras can be added: 4 → "Team covers every boat for up to 4 brokers."; 5–9 → "Team covers every boat for 4 brokers, and extra brokers can be added."; 10–12 → "Office covers every boat for up to 12 brokers."; 13+ → "Office covers every boat for 12 brokers, and extra brokers can be added." This also settles the Dec 12 "Left as is" wording note below. Brokerage → Billing already works its totals, "fits" mark and footer from the constants, so it needed no edit.
+- **Help: CHANGED** — Brokerage Help "Team and Office Plans": "Office is $299 a month with 12 included. Extra brokers are $30 a month each, beyond the 4 on Team or the 12 on Office." Broker Help: "Office is $299 a month for up to 12." **PDF rebuild owed**: `python3 scripts/build_user_guide.py`, then commit `public/YachtPics_Portal_User_Guide.pdf`.
+- **Checks**: `scripts/extra_brokers_check.ts` now pins the table above (1–14 brokers), Office $299 / 12 / new id, and the legacy id still reading as Office. `scripts/office_cover_slots_check.ts` pins the new `officePlanSentence` wording (its fixture office now reads "Team … extra brokers can be added."). `office_admin_plan_check.ts` unchanged and passing.
+- **Rate sheet**: the rate sheet (`scripts/build_rates.py`, not in this repo) likely still says Office $249 / 8 brokers and may need the new line plus "$30 a month per extra broker". Not edited.
+- **To check (Charlie)**, after pushing: Brokerage → Billing on a test brokerage with no plan — at 5 brokers "Team + 1 extra broker · $159" marked as the fit, Office $299; at 10 brokers Office $299 marked. Start Office → Stripe Checkout shows $299. Help → Team and Office says $299 / 12.
+
 ## Admin listing page: two notes on the slideshow links (Dec 12, 2026) — PUSHED · admin only, Help unchanged · no migration
 
 - **Why**: Charlie sent a buyer a broker's Client Slideshow link (`/s/...`) for a broker with no plan; it showed "temporarily unavailable" to the buyer but looked fine to him (admins get the preview). He then unpublished, which also darkened his YachtPics share link (`/yp/...`).
 - **The rule, for the record**: both links need the slideshow PUBLISHED. Only `/s/` also needs the broker to have access (plan, trial, office cover). `/yp/` is admin-only and ignores the broker's plan.
 - **What changed** (`src/app/admin/listings/[id]/page.tsx`, `AdminListingDetail.tsx`): (1) when the slideshow is published and the broker's own link isn't live (`ownerHasAccess`, the same answer `/s/` uses; on error it says nothing), the Client Slideshow card says "Buyers can't open this link until {broker} has a plan. To send this boat yourself, use the YachtPics share link below." (2) Unpublish now asks inline first: "Unpublish? This also turns off your YachtPics share link, and any link already sent stops opening." with Unpublish / Keep it published.
-- **Open, waiting on Charlie**: Office plan to cover 12 brokers (now 8), at $249 or $299; tie at 8 brokers should recommend Office.
 
 ## Extra brokers on Team and Office: $30 a month each (Dec 12, 2026) — **PUSHED Dec 12** · no migration · typecheck clean · lint clean · offline checks pass · not browser-tested · **Help PDF rebuild owed**
 

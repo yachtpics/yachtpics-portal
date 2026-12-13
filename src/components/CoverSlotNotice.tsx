@@ -9,7 +9,7 @@ import type { ListingSlotInfo } from "@/lib/useCoverSlot";
  * Soft mode (default): only the paying admin gets a line — "3 of 5 boats in
  * use on your Starter plan." or, over the range, "You're using the Portal's
  * tools on 7 boats. Your Starter plan covers 5. Team covers every boat for up
- * to 4 brokers." (Office for 5+ brokers; Nov 25 2026)
+ * to 4 brokers." (Team with extra brokers up to 9, Office from 10; Dec 12 2026)
  * with a Billing link. Nobody else sees anything. Hard cap only:
  *   subtle — company admin, boat AVAILABLE: "Your Starter plan covers 5 boats. 3 are in use. Using a tool on this boat will use one."
  *   full   — company admin, FULL: "…and all 5 are in use: …. Team covers every boat for up to 4 brokers." + Billing link

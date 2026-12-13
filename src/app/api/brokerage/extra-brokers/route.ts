@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * POST /api/brokerage/extra-brokers { count } → { ok, extras } | { ok, unchanged }
  *
  * Sets how many extra brokers (Dec 12 2026, $30 a month each, beyond the 4 on
- * Team or the 8 on Office) the caller's brokerage pays for. The extra-broker
+ * Team or the 12 on Office) the caller's brokerage pays for. The extra-broker
  * line is a second item on the brokerage's EXISTING plan subscription:
  * its quantity is updated, the item is deleted at 0, or added when there is
  * none — in ONE subscriptions.update with proration_behavior

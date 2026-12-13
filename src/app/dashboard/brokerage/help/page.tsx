@@ -90,7 +90,7 @@ const sections = [
     title: "Team and Office Plans",
     steps: [
       "One plan covers your whole brokerage location — your brokers, all of their assistants and every boat — instead of each broker paying for their own.",
-      "Two sizes, both per location: Team is $129 a month with 4 brokers included; Office is $249 a month with 8 included. Extra brokers are $30 a month each, beyond the 4 on Team or the 8 on Office.",
+      "Two sizes, both per location: Team is $129 a month with 4 brokers included; Office is $299 a month with 12 included. Extra brokers are $30 a month each, beyond the 4 on Team or the 12 on Office.",
       "Billing lives under Brokerage → Billing. Both plans are shown there with their monthly total for your office, extra brokers included, and the lower one marked as the one that fits; start it from its button. The same page then shows the plan's status, the renewal date, and how many brokers your plan covers.",
       "While it's active every broker in your brokerage is covered automatically — no plan of their own needed — and your shared inventory is included.",
       "Adding brokers past your plan: nobody is switched off. Billing says how many brokers aren't on the plan yet and offers Add extra brokers, with the new monthly total to confirm. The rest of the month is prorated on your next invoice.",

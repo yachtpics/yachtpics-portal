@@ -56,14 +56,29 @@ export const TEAM_PLAN = {
   priceId: "price_1UfnMfK5G1w3hzIs9Ga7o1dV",
 };
 
+// Office changed Dec 12 2026 (owner decision): $299 a month covering 12
+// brokers, was $249 covering 8. Team grows by $30 a broker up to nine
+// ($279); Office is flat from ten to twelve, so it is the lower total from
+// ten brokers up. New Stripe price on the same Office product; the old $249
+// price stays in Stripe, retired for new sign-ups (OFFICE_LEGACY_PRICE_IDS).
 export const OFFICE_PLAN = {
   id: "office",
   name: "Office",
-  description: "Per location — 8 brokers and their assistants included. Every boat covered.",
-  price: 249,
-  brokerCap: 8,
-  priceId: "price_1TkUDuK5G1w3hzIsSBIAigXP",
+  description: "Per location — 12 brokers and their assistants included. Every boat covered.",
+  price: 299,
+  brokerCap: 12,
+  priceId: "price_1Um3fOK5G1w3hzIsYfT592iJ",
 };
+
+/**
+ * Retired Office price ids, still RECOGNIZED as the Office plan so a
+ * subscription on one reads as Office (brokeragePlanForPriceId,
+ * isPlanPriceId, planForPriceId, brokeragePlanItemOf). Never used for a new
+ * checkout or plan switch — those use OFFICE_PLAN.priceId. Nobody was on a
+ * Team or Office plan when the price changed (Dec 12 2026).
+ *   price_1TkUDuK5G1w3hzIsSBIAigXP — $249 a month, 8 brokers (until Dec 12 2026)
+ */
+export const OFFICE_LEGACY_PRICE_IDS: string[] = ["price_1TkUDuK5G1w3hzIsSBIAigXP"];
 
 export type BrokeragePlan = typeof OFFICE_PLAN;
 export type BrokeragePlanId = "team" | "office";
@@ -79,16 +94,32 @@ export function brokeragePlanById(id: string | null | undefined): BrokeragePlan 
 /** The brokerage plan a Stripe price id belongs to, else null. */
 export function brokeragePlanForPriceId(priceId: string | null | undefined): BrokeragePlan | null {
   if (!priceId) return null;
+  if (OFFICE_LEGACY_PRICE_IDS.indexOf(priceId) >= 0) return OFFICE_PLAN;
   return BROKERAGE_PLANS.find((p) => p.priceId === priceId) ?? null;
 }
 
-/** The smallest brokerage plan that covers this many brokers (Office when none does). */
+/**
+ * The brokerage plan with the lower monthly total for this many brokers,
+ * counting the extra brokers each would need: Team up to 9 brokers ($129 to
+ * $279), Office from 10 ($299, then $30 a broker past 12). A tie (none at
+ * today's prices) goes to the larger plan.
+ */
 export function brokeragePlanFitting(brokerCount: number): BrokeragePlan {
-  return BROKERAGE_PLANS.find((p) => p.brokerCap >= brokerCount) ?? OFFICE_PLAN;
+  let best: BrokeragePlan = OFFICE_PLAN;
+  let lowest = Infinity;
+  for (let i = 0; i < BROKERAGE_PLANS.length; i++) {
+    const p = BROKERAGE_PLANS[i];
+    const total = brokeragePlanMonthly(p, extraBrokersNeeded(p, brokerCount));
+    if (total <= lowest) {
+      lowest = total;
+      best = p;
+    }
+  }
+  return best;
 }
 
 // Extra brokers (Dec 12 2026): $30 a month for each broker beyond the plan's
-// cap (4 on Team, 8 on Office). A SECOND item on the brokerage's own plan
+// cap (4 on Team, 12 on Office). A SECOND item on the brokerage's own plan
 // subscription, quantity = number of extra brokers (Stripe product
 // "YachtPics Portal: Extra broker", licensed per unit). The brokerage admin
 // buys them explicitly on Brokerage → Billing; the quantity never changes by
