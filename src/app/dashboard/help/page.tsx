@@ -500,6 +500,25 @@ export default async function HelpPage() {
           information. We will respond promptly.
         </p>
       </div>
+
+      {/* Music credits. The Rhodes samples are CC BY 4.0: this line is the
+          required credit (see public/music-v2/index.json). Outside `sections`,
+          so it is not in the PDF guide. */}
+      <div className="bg-white border border-hairline rounded-card shadow-elev-1 px-6 py-5 mt-4">
+        <p className="label-caps mb-2">Music Credits</p>
+        <p className="text-ink-600 text-xs leading-relaxed">
+          Reel music is composed by YachtPics and is yours to post anywhere. It is played on openly
+          licensed instrument recordings. Electric piano samples from{" "}
+          <a href="https://github.com/sfzinstruments/jlearman.jRhodes3d" target="_blank" rel="noopener noreferrer" className="text-accent-700 hover:underline font-medium">
+            jRhodes3d
+          </a>
+          {" "}by Jeff Learman, used under{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="text-accent-700 hover:underline font-medium">
+            CC BY 4.0
+          </a>
+          . Other instruments from Versilian Studios, Karoryfer Samples, FreePats and FluidR3 (Frank Wen).
+        </p>
+      </div>
     </div>
   );
 }

@@ -73,6 +73,14 @@ const files = [
     .filter((f) => f.endsWith(".bin") || f === "index.json")
     .sort()
     .map((f) => `music/${f}`),
+  // The v2 instrument packs (Dec 2026): their own folder, so browsers that
+  // cached the v1 .bin files for a year never mix the two.
+  ...(existsSync(join("public", "music-v2"))
+    ? readdirSync(join("public", "music-v2"))
+        .filter((f) => f.endsWith(".bin") || f === "index.json")
+        .sort()
+        .map((f) => `music-v2/${f}`)
+    : []),
 ];
 
 // 1. The bucket.
@@ -118,7 +126,7 @@ for (const path of files) {
   }
   const body = readFileSync(local);
   const contentType = TYPES[extname(path)] || "application/octet-stream";
-  const cacheControl = path === "music/index.json" ? INDEX_CACHE : YEAR;
+  const cacheControl = path.endsWith("/index.json") ? INDEX_CACHE : YEAR;
   const mb = (statSync(local).size / 1048576).toFixed(1);
   const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
     contentType,
