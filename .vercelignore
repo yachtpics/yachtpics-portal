@@ -9,3 +9,7 @@
 /public/depth/v1/depth-anything-v2-small-q8.onnx
 /public/depth/v1/ort-wasm-simd-threaded.wasm
 /public/music/*.bin
+# The v2 instrument packs (Dec 14, 2026 experiment, NOT LIVE — see
+# MUSIC_PACKS in src/lib/reelSampler.ts). Kept out of deployments; going live
+# means uploading public/music-v2/ to the bucket first, like public/music/.
+/public/music-v2/*.bin

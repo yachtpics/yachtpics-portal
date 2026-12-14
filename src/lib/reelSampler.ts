@@ -19,6 +19,9 @@
  *     rate — decodeAudioData on the 48 kHz OfflineAudioContext resamples the
  *     44.1 kHz files for us) and builds the nodes, in queue order.
  *
+ * Dec 14, 2026: a second set of packs from real recordings (public/music-v2/,
+ * with velocity layers) can be switched on with MUSIC_PACKS below — off.
+ *
  * Always queuing (even when every buffer is already decoded) keeps the node
  * graph — and so the rendered audio — identical whether or not this is the
  * first render of the session: same seed, same music, sample for sample.
@@ -68,17 +71,36 @@ export type HitOptions = {
   reverse?: boolean;
 };
 
-type NoteEntry = { midi: number; name?: string; offset: number; length: number; seconds: number };
-type InstrumentEntry = { file: string; hold: number; release: number; notes: NoteEntry[] };
+/**
+ * `vel` (v2 packs only): this note is one velocity layer, played for
+ * velocities up to `vel` (0–1); the loudest layer also takes anything above.
+ * Notes without it are the only recording of their pitch (v1 packs).
+ */
+type NoteEntry = { midi: number; name?: string; offset: number; length: number; seconds: number; vel?: number };
+/** `gainDb` (v2 packs only): a level trim for the whole instrument, set when the pack is built. */
+type InstrumentEntry = { file: string; hold: number; release: number; notes: NoteEntry[]; gainDb?: number };
 type SampleIndex = { sampleRate: number; instruments: Partial<Record<InstrumentName, InstrumentEntry>> };
 
 /**
- * The instrument index and its .bin packs: the Supabase `portal-assets`
- * bucket when NEXT_PUBLIC_ASSETS_BASE is set, otherwise same-origin /music/.
- * The index and the packs always come from the same place, so they can't
- * drift apart (and checkPack below still verifies every pack).
+ * Which instrument packs the studio engine plays (Dec 14, 2026 experiment).
+ *   "v1" — public/music/: rendered from the FluidR3 GM soundfont. LIVE.
+ *   "v2" — public/music-v2/: real instrument recordings (Steinway B piano,
+ *          VSCO 2 string sections, a FreePats nylon guitar, Karoryfer's
+ *          upright bass and drum kit), denser sampling, velocity layers.
+ *          Built by scripts/build_music_packs_v2.py. NOT LIVE: it waits on
+ *          Charlie's ear, and on the packs being uploaded to `portal-assets`.
+ * With "v1" the output is bit-identical to before this switch existed: the
+ * layer and trim code below only acts on fields that only v2 packs have.
  */
-const MUSIC_BASE = assetUrl("music/");
+export const MUSIC_PACKS = "v1" as "v1" | "v2";
+
+/**
+ * The instrument index and its .bin packs: the Supabase `portal-assets`
+ * bucket when NEXT_PUBLIC_ASSETS_BASE is set, otherwise same-origin /music/
+ * (or /music-v2/). The index and the packs always come from the same place,
+ * so they can't drift apart (and checkPack below still verifies every pack).
+ */
+const MUSIC_BASE = assetUrl(MUSIC_PACKS === "v2" ? "music-v2/" : "music/");
 
 /**
  * Default release per instrument, seconds. Not the index's `release` (that is
@@ -108,6 +130,25 @@ export function nearestSample(midis: number[], midi: number): number {
     if (d < bestD) { bestD = d; best = i; }
   }
   return best;
+}
+
+/**
+ * The velocity layer to play: `i` is a note of the right pitch (or drum
+ * name); among the notes recorded at that same pitch/name, the softest layer
+ * whose `vel` ceiling covers `velocity`, else the loudest. A note without
+ * `vel` (every v1 pack) is returned unchanged.
+ */
+export function pickLayer(notes: { midi: number; name?: string; vel?: number }[], i: number, velocity: number): number {
+  const base = notes[i];
+  if (!base || base.vel === undefined) return i;
+  let fit = -1, top = i;
+  for (let k = 0; k < notes.length; k++) {
+    const n = notes[k];
+    if (n.midi !== base.midi || n.name !== base.name || n.vel === undefined) continue;
+    if (n.vel > (notes[top].vel as number)) top = k;
+    if (velocity <= n.vel && (fit < 0 || n.vel < (notes[fit].vel as number))) fit = k;
+  }
+  return fit >= 0 ? fit : top;
 }
 
 /** playbackRate that turns the sampled note into `midi` (plus a detune in cents). */
@@ -413,6 +454,12 @@ function chain(ctx: BaseAudioContext, src: AudioBufferSourceNode, dest: AudioNod
   return env;
 }
 
+/** A level with the pack's own trim for `inst` (v2 packs); untouched when the pack has none (v1). */
+function trimmed(ix: SampleIndex, inst: InstrumentName, level: number): number {
+  const db = ix.instruments[inst]?.gainDb;
+  return typeof db === "number" && Number.isFinite(db) && db !== 0 ? level * Math.pow(10, db / 20) : level;
+}
+
 /**
  * Decode what the queued notes need, then build them, in the order they were
  * queued. Call once, after all scheduling and before startRendering().
@@ -430,11 +477,12 @@ export async function flushNotes(ctx: BaseAudioContext): Promise<number> {
       const e = entryOf(ix, j.o.instrument);
       const midis = e.notes.map((n) => n.midi);
       const midi = foldIntoRange(j.o.midi, midis[0], midis[midis.length - 1]);
-      return { inst: j.o.instrument as InstrumentName, i: nearestSample(midis, midi), midi, reverse: false };
+      return { inst: j.o.instrument as InstrumentName, i: pickLayer(e.notes, nearestSample(midis, midi), j.o.velocity), midi, reverse: false };
     }
     const e = entryOf(ix, "drums");
-    const i = e.notes.findIndex((n) => n.name === j.o.name);
-    if (i < 0) throw new Error(`No “${j.o.name}” in the drum kit.`);
+    const first = e.notes.findIndex((n) => n.name === j.o.name);
+    if (first < 0) throw new Error(`No “${j.o.name}” in the drum kit.`);
+    const i = pickLayer(e.notes, first, j.o.velocity);
     return { inst: "drums" as InstrumentName, i, midi: e.notes[i].midi, reverse: !!j.o.reverse };
   });
   const need = new Map<string, Promise<Voice>>();
@@ -457,7 +505,7 @@ export async function flushNotes(ctx: BaseAudioContext): Promise<number> {
       const at = Math.max(0, o.at);
       if (at >= end) return;
       const rate = playbackRateFor(p.midi, v.midi, o.detuneCents ?? 0);
-      const peak = velocityGain(o.velocity);
+      const peak = trimmed(ix, p.inst, velocityGain(o.velocity));
       if (!(peak > 1e-5)) return;
       const attack = Math.max(0.001, o.attack ?? 0.004);
       const rel = Math.max(0.01, o.release ?? DEFAULT_RELEASE[o.instrument]);
@@ -485,7 +533,7 @@ export async function flushNotes(ctx: BaseAudioContext): Promise<number> {
     const o = j.o;
     const rate = Math.pow(2, (o.pitch ?? 0) / 12);
     const len = Math.max(0.005, (v.buffer.duration - v.onset) / rate);
-    const peak = velocityGain(o.velocity);
+    const peak = trimmed(ix, "drums", velocityGain(o.velocity));
     if (!(peak > 1e-5)) return;
     const src = ctx.createBufferSource();
     src.buffer = v.buffer;
