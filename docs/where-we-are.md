@@ -14,6 +14,15 @@
   - **Kit:** hats on the 8ths with one 16th pickup a bar, shaker on the off-beat 8ths, both about 3.5 dB down (`softHats`). Clap top low-passed at 5 kHz (`softClap`). Kick and backbeat unchanged.
   - **Harmony:** the sections cycle A, A′, C, C′ (16 chords, 8 bars). An answer always changes its second bar, so no 4-chord loop runs past 4 bars without a variation.
   - **Mix / level:** re-set by measurement (bass about −5 LU against the mix, was −8.6). Drive −10 dB. Same loudness target as Sail. Samples: 30 s −11.6 LUFS / −1.5 dBTP, 60 s −11.5 LUFS / −1.5 dBTP.
+  - **Two mixes awaiting Charlie's ear (Dec 14).** The notes and arrangement are the same; only mix and tone differ. `SUNLIT_MIX` in `reelMusic.ts` picks between them, and the **default is "A"** until he chooses.
+    - **A:** v3 as committed — heavy low end, a soft round hook. Samples: `sunlit_sample_30s.wav`, `sunlit_sample_60s.wav`.
+    - **B, "balanced":**
+      - The bassline's roots never go under A1 (`lineFloor` 33), with less bass and sub.
+      - The hook is louder, with more saw and a higher filter (`pluckBright`); decays and range are unchanged.
+      - Piano, pad and kit are up.
+      - The master is tilted toward the mids (`midTilt`: −2.5 dB at 220 Hz, +4.5 dB at 1.2 kHz).
+      - Samples: `sunlit_v3B_30s.wav`, `sunlit_v3B_60s.wav` (both in `/home/claude/out`).
+    - To make B the default, change the one constant. The harness builds `render-repoB.cjs` / `render-debugB.cjs` for B.
   - The v2 notes below still describe the arrangement. Where they differ (hook, piano, Rhodes double, bass, hats, levels), the v3 notes above win.
 
 - **v1 was turned down** (Charlie: "it sounds like a child's song"). It was a bright major key, I–IV–V-family chords, fingerpicked nylon 16ths and high piano notes. That code is gone. Charlie on his reference: the tune is carried by **a synth / electronic lead and piano or keys** (not guitar), it feels **tropical / beachy**, and the closest Portal mood is **Sail**.

@@ -9,7 +9,7 @@ const H = "/home/claude/music-harness";
 
 function must(s, a, b) { if (!s.includes(a)) throw new Error("debug patch anchor missing: " + a.slice(0, 60)); return s.replace(a, b); }
 
-function aliasPlugin(reelMusicPath, debug) {
+function aliasPlugin(reelMusicPath, debug, mix) {
   return {
     name: "alias",
     setup(b) {
@@ -18,9 +18,14 @@ function aliasPlugin(reelMusicPath, debug) {
         const p = path.join(REPO_SRC, a.path.slice(2));
         return { path: p.endsWith(".ts") || p.endsWith(".tsx") ? p : p + ".ts" };
       });
-      if (!debug) return;
+      if (!debug && !mix) return;
+      if (!debug) {
+        b.onLoad({ filter: /reelMusic\.ts$/ }, (a) => ({ contents: must(fs.readFileSync(a.path, "utf8"), 'const SUNLIT_MIX = "A" as "A" | "B";', `const SUNLIT_MIX = "${mix}" as "A" | "B";`), loader: "ts" }));
+        return;
+      }
       b.onLoad({ filter: /reelMusic\.ts$/ }, (a) => {
         let s = fs.readFileSync(a.path, "utf8");
+        if (mix) s = must(s, 'const SUNLIT_MIX = "A" as "A" | "B";', `const SUNLIT_MIX = "${mix}" as "A" | "B";`);
         const G = "(globalThis as any)";
         s = must(s, "const trim = (b: StudioBus) => STUDIO_TRIM[b] * Math.pow(10, (STUDIO_MIX[mood][b] ?? 0) / 20);",
           `const trim = (b: StudioBus) => STUDIO_TRIM[b] * Math.pow(10, (STUDIO_MIX[mood][b] ?? 0) / 20) * (${G}.__solo && ${G}.__solo !== b ? 0 : 1);`);
@@ -46,12 +51,14 @@ function aliasPlugin(reelMusicPath, debug) {
   };
 }
 
-const BUNDLES = [["repo", path.join(REPO_SRC, "lib/reelMusic.ts"), false], ["orig", path.join(H, "orig/reelMusic.ts"), false], ["debug", path.join(REPO_SRC, "lib/reelMusic.ts"), true]];
+const BUNDLES = [["repo", path.join(REPO_SRC, "lib/reelMusic.ts"), false], ["orig", path.join(H, "orig/reelMusic.ts"), false], ["debug", path.join(REPO_SRC, "lib/reelMusic.ts"), true],
+  // Sunlit's mix B (SUNLIT_MIX = "B"): render-repoB.cjs / render-debugB.cjs. compare.py: BUNDLE=debugB.
+  ["repoB", path.join(REPO_SRC, "lib/reelMusic.ts"), false, "B"], ["debugB", path.join(REPO_SRC, "lib/reelMusic.ts"), true, "B"]];
 // An earlier Sunlit, for before/after numbers: put `git show <rev>:src/lib/reelMusic.ts` at v2/reelMusic.ts.
 if (fs.existsSync(path.join(H, "v2/reelMusic.ts"))) BUNDLES.push(["debugv2", path.join(H, "v2/reelMusic.ts"), true]);
 // ONLY=name1,name2 builds just those (so a running comparison's bundle isn't rewritten under it).
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
-for (const [name, file, debug] of BUNDLES.filter(([n]) => !ONLY || ONLY.includes(n))) {
+for (const [name, file, debug, mix] of BUNDLES.filter(([n]) => !ONLY || ONLY.includes(n))) {
   await esbuild.build({
     entryPoints: [path.join(H, "render.ts")],
     bundle: true, platform: "node", format: "cjs", target: "node20",
@@ -59,7 +66,7 @@ for (const [name, file, debug] of BUNDLES.filter(([n]) => !ONLY || ONLY.includes
     external: ["node-web-audio-api"],
     nodePaths: [path.join(H, "node_modules")],
     define: { "process.env.NEXT_PUBLIC_ASSETS_BASE": '""' },
-    plugins: [aliasPlugin(file, debug)],
+    plugins: [aliasPlugin(file, debug, mix)],
     logLevel: "warning",
   });
 }

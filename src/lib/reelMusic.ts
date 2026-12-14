@@ -354,6 +354,15 @@ function makeImpulse(ctx: BaseAudioContext, sec: number, rand: () => number): Au
 // ── The studio engine: instruments, rooms, buses (Oct 23) ────────────────
 
 /**
+ * Sunlit's mix (Dec 14): two candidate mixes of the same v3 notes, awaiting
+ * Charlie's ear. "A" is v3 as first rendered (heavy low end, a soft round
+ * hook); "B" ("balanced") has the bassline's lowest roots an octave up (none
+ * under A1), less bass and sub, the hook louder and brighter, the piano, pad
+ * and kit up. A is the default until he picks.
+ */
+const SUNLIT_MIX = "A" as "A" | "B";
+
+/**
  * What each mood plays in the studio engine (only these packs are fetched).
  * Oct 23, from the owner's ear: no vibes or glockenspiel anywhere (they made
  * it sound like a child's toy) — a cut is marked by one soft piano note two
@@ -426,7 +435,7 @@ const STUDIO_INSTRUMENTS: Record<MusicMood, InstrumentName[]> = {
  * compressor, seeing the body of the track around -15 dBFS, works 1–2 dB.
  */
 const STUDIO_DRIVE_DB: Record<MusicMood, number> = {
-  calm: -5.2, cinematic: -8, elegant: -5.9, upbeat: -4.3, groove: -6.4, lift: -4.6, coastal: -6.8, coastal_drive: -7.2, sail: -5, sunlit: -10,
+  calm: -5.2, cinematic: -8, elegant: -5.9, upbeat: -4.3, groove: -6.4, lift: -4.6, coastal: -6.8, coastal_drive: -7.2, sail: -5, sunlit: SUNLIT_MIX === "B" ? -12.3 : -10,
 };
 
 /** How much of the classic sub bass stays under the finger bass (Calm and Cinematic keep it all). */
@@ -467,7 +476,9 @@ const STUDIO_MIX: Record<MusicMood, Partial<Record<StudioBus, number>>> = {
   coastal_drive: { pluck: 4.5, keys: 1.7, strings: -2.8, guitar: 7.2, bass: -1.9, kit: 5.8, perc: 7.7 },
   sail: { pluck: 6.2, strings: -2.7, guitar: 6.6, bass: -2.5, kit: 4.5, perc: 7.8 },
   // Sunlit (Dec 14): Sail's sheet, with the piano stabs on the keys bus and no guitar.
-  sunlit: { pluck: 9, keys: 8.8, strings: 0.8, bass: 4.2, kit: 9.2, perc: 12 },
+  sunlit: SUNLIT_MIX === "B"
+    ? { pluck: 10, keys: 12, strings: 3.4, bass: 4, kit: 12.5, perc: 12.9 }
+    : { pluck: 9, keys: 8.8, strings: 0.8, bass: 4.2, kit: 9.2, perc: 12 },
 };
 
 /** The keys/guitar (and bed) dip under each kick: about -1.5 dB for ~120 ms. */
@@ -1007,7 +1018,17 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
       comp.threshold.value = -18; comp.ratio.value = 2.5; comp.attack.value = 0.02; comp.release.value = 0.25; comp.knee.value = 12;
       // Lively: a firmer bus compressor — the glue of a produced track.
       if (live) { comp.threshold.value = -20; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.15; comp.knee.value = 6; }
-      master.connect(hp); hp.connect(low); low.connect(air); air.connect(drive); drive.connect(shaper); shaper.connect(comp); comp.connect(fade);
+      // Sunlit mix B: a tilt toward the mids — no low shelf, -2.5 dB around 220 Hz (the crowded
+      // low-mids), +4.5 dB around 1.2 kHz — so the tune carries on a phone.
+      if (live?.midTilt) {
+        low.gain.value = 0;
+        const lowMid = c.createBiquadFilter(); lowMid.type = "peaking"; lowMid.frequency.value = 220; lowMid.Q.value = 0.9; lowMid.gain.value = -2.5;
+        const mid = c.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1200; mid.Q.value = 0.8; mid.gain.value = 4.5;
+        master.connect(hp); hp.connect(low); low.connect(lowMid); lowMid.connect(mid); mid.connect(air);
+      } else {
+        master.connect(hp); hp.connect(low); low.connect(air);
+      }
+      air.connect(drive); drive.connect(shaper); shaper.connect(comp); comp.connect(fade);
     } else {
       const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 28; hp.Q.value = 0.7;
       const comp = c.createDynamicsCompressor();
@@ -3410,6 +3431,12 @@ type LiveStyle = {
   softClap?: boolean;
   /** No double of the hook in the final section (Sunlit v3). */
   noDouble?: boolean;
+  /** The bassline's lowest root (MIDI; default 28 = E1). Sunlit mix B: 33 (A1), so nothing sits under ~55 Hz. */
+  lineFloor?: number;
+  /** The pluck with more saw and a higher filter: body in 500 Hz–2 kHz (Sunlit mix B). */
+  pluckBright?: boolean;
+  /** The master tilted toward the mids: no low shelf, -2.5 dB around 220 Hz, +4.5 dB around 1.2 kHz (Sunlit mix B). */
+  midTilt?: boolean;
 };
 
 const LIVE_STYLES: Partial<Record<MusicMood, LiveStyle>> = {
@@ -3442,7 +3469,8 @@ const LIVE_STYLES: Partial<Record<MusicMood, LiveStyle>> = {
   // phone-audible harmonics, a slower, rounder, lower pluck, one ringing piano chord per change,
   // softer hats and clap, no Rhodes double.
   sunlit:        { kick: "four",   swing: 0.54, chords: "piano",  chordStyle: "ring",    hook: "pluck",  double: "epiano", bass: "line",    guitar: false, pump: 0.5,  minorHook: true,
-                   softHook: "epiano", chordLow: 52, hookRange: [56, 69], halfBar: true, dropAt: 0.2, subGain: 2.2, softHats: true, softClap: true, noDouble: true },
+                   softHook: "epiano", chordLow: 52, hookRange: [56, 69], halfBar: true, dropAt: 0.2, subGain: SUNLIT_MIX === "B" ? 2.5 : 2.2, softHats: true, softClap: true, noDouble: true,
+                   lineFloor: SUNLIT_MIX === "B" ? 33 : 28, pluckBright: SUNLIT_MIX === "B", midTilt: SUNLIT_MIX === "B" },
 };
 
 /** Lively sub (sine) and 808 levels, straight to the master (set by measurement). */
@@ -3762,13 +3790,13 @@ function composeLivelyLayers(g: {
     const o1 = c.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = f; o1.detune.value = -6;
     const o2 = c.createOscillator(); o2.type = "square"; o2.frequency.value = f; o2.detune.value = 6;
     const o3 = c.createOscillator(); o3.type = "sine"; o3.frequency.value = f;
-    const g1 = c.createGain(); g1.gain.value = 0.45;
+    const g1 = c.createGain(); g1.gain.value = S.pluckBright ? 1 : 0.45;
     const g2 = c.createGain(); g2.gain.value = 0.1;
     const g3 = c.createGain(); g3.gain.value = 1;
     const drift = 1 + 0.15 * Math.sin((2 * Math.PI * (s0 - phase)) / (4 * bar));
     const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.8;
-    lp.frequency.setValueAtTime(Math.min(3200, (f * 3 + 800 * vel) * drift), s0);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(350, f * 1.5), s0 + decay * 0.8);
+    lp.frequency.setValueAtTime(S.pluckBright ? Math.min(5000, (f * 6 + 1500 * vel) * drift) : Math.min(3200, (f * 3 + 800 * vel) * drift), s0);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(S.pluckBright ? 800 : 350, f * (S.pluckBright ? 3.2 : 1.5)), s0 + decay * 0.8);
     const env = c.createGain();
     env.gain.setValueAtTime(0, s0);
     env.gain.linearRampToValueAtTime(vel * 0.8, s0 + 0.015);
@@ -4139,9 +4167,10 @@ function composeLivelyLayers(g: {
           const t = b0 + q * beat;
           if (t >= E - 0.05 || preDropBeat(t) || (lastBar && qi > 0)) return;
           const r = rootOf(chordAt(t + 0.01));
-          const lo = 28 + mod(r - 28, 12);
+          const fl = S.lineFloor ?? 28;
+          const lo = fl + mod(r - fl, 12);
           const nextR = rootOf(chordAt(t + 2 * beat + 0.01));
-          const nlo = 28 + mod(nextR - 28, 12);
+          const nlo = fl + mod(nextR - fl, 12);
           const span = Math.min((lastBar ? 4 : 2) * beat, E - t - 0.03);
           const v = isDrop(s) ? 0.86 : 0.7;
           const note = (m: number, at: number, len: number, vel: number) => {

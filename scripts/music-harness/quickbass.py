@@ -9,7 +9,7 @@ H = os.path.dirname(os.path.abspath(__file__))
 mood, seed, dur, end, cuts = sys.argv[1:6]
 def render(out, env):
     e = dict(os.environ); e.update(env)
-    r = subprocess.run(["node", f"{H}/dist/render-debug.cjs", out, mood, seed, dur, end, cuts], capture_output=True, text=True, env=e)
+    r = subprocess.run(["node", f"{H}/dist/render-{os.environ.get('BUNDLE', 'debug')}.cjs", out, mood, seed, dur, end, cuts], capture_output=True, text=True, env=e)
     return json.loads(r.stdout)
 def kw(x):
     x = lfilter([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585], x, axis=0)
