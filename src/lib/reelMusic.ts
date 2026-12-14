@@ -54,11 +54,11 @@
 import type { StyleKey } from "@/lib/reelStyles";
 import { discardNotes, flushNotes, loadInstruments, playHit, playNote, type DrumHit, type InstrumentName, type SampledInstrument } from "@/lib/reelSampler";
 
-export type MusicMood = "calm" | "cinematic" | "elegant" | "upbeat" | "groove" | "lift" | "coastal" | "coastal_drive" | "sail";
+export type MusicMood = "calm" | "cinematic" | "elegant" | "upbeat" | "groove" | "lift" | "coastal" | "coastal_drive" | "sail" | "sunlit";
 export type MusicChoice = "off" | "auto" | MusicMood;
 
-export const MUSIC_MOODS: MusicMood[] = ["calm", "cinematic", "elegant", "upbeat", "groove", "lift", "coastal", "coastal_drive", "sail"];
-export const MUSIC_CHOICES: MusicChoice[] = ["off", "auto", "calm", "cinematic", "elegant", "upbeat", "groove", "lift", "coastal", "coastal_drive", "sail"];
+export const MUSIC_MOODS: MusicMood[] = ["calm", "cinematic", "elegant", "upbeat", "groove", "lift", "coastal", "coastal_drive", "sail", "sunlit"];
+export const MUSIC_CHOICES: MusicChoice[] = ["off", "auto", "calm", "cinematic", "elegant", "upbeat", "groove", "lift", "coastal", "coastal_drive", "sail", "sunlit"];
 export const MUSIC_LABEL: Record<MusicChoice, string> = {
   off: "Off",
   auto: "Auto",
@@ -71,6 +71,7 @@ export const MUSIC_LABEL: Record<MusicChoice, string> = {
   coastal: "Coastal",
   coastal_drive: "Coastal Drive",
   sail: "Sail",
+  sunlit: "Sunlit",
 };
 
 /** One line on what each mood sounds like (shown under the picker). */
@@ -84,11 +85,13 @@ export const MUSIC_BLURB: Record<MusicMood, string> = {
   coastal: "Warm, melodic, feel-good",
   coastal_drive: "Coastal with more punch",
   sail: "Bright, breezy, sunlit — a tropical-house glide",
+  sunlit: "Light, acoustic, easygoing — fingerpicked guitar in the sun",
 };
 
 /**
  * Each look's own mood — what "Auto" means. Groove, Lift (Oct 6), Coastal and
- * Coastal Drive (Oct 7) are never a look's default: they're picked on purpose.
+ * Coastal Drive (Oct 7), Sail and Sunlit (Dec 14) are never a look's default:
+ * they're picked on purpose.
  */
 const LOOK_MOOD: Record<StyleKey, MusicMood> = {
   walkthrough: "calm",
@@ -201,7 +204,7 @@ type MoodParams = {
   reverbSec: number;
   reverbWet: number;
   delayWet: number;
-  rhythm: "none" | "pulse" | "soft" | "full" | "groove" | "lift" | "coastal" | "sail";
+  rhythm: "none" | "pulse" | "soft" | "full" | "groove" | "lift" | "coastal" | "sail" | "sunlit";
   minorChance: number;
   riser: number;
 };
@@ -221,6 +224,9 @@ const MOOD: Record<MusicMood, MoodParams> = {
   sail:      { tempo: [108, 114], harmonic: 1, keysStep: [0.5, 0.5], keysDecay: 0.5, keysLevel: 0.13, padCut: 1800, padLevel: 0.034, reverbSec: 2.6, reverbWet: 0.32, delayWet: 0.24, rhythm: "sail", minorChance: 0, riser: 0.045 },
   coastal_drive: { tempo: [126, 130], harmonic: 1, keysStep: [0.5, 0.5], keysDecay: 0.5, keysLevel: 0.13, padCut: 1700, padLevel: 0.034, reverbSec: 2.5, reverbWet: 0.32, delayWet: 0.22, rhythm: "coastal", minorChance: 1, riser: 0.045 },
   coastal:   { tempo: [118, 126], harmonic: 1, keysStep: [0.5, 0.5], keysDecay: 0.5, keysLevel: 0.13, padCut: 1600, padLevel: 0.036, reverbSec: 2.8, reverbWet: 0.36, delayWet: 0.22, rhythm: "coastal", minorChance: 1, riser: 0.04 },
+  // Sunlit (Dec 14, studio only — the classic engine plays it as Upbeat): fingerpicked
+  // nylon 16ths, two chords a bar, major only, light percussion (see composeSunlitLayers).
+  sunlit:    { tempo: [100, 108], harmonic: 1, keysStep: [0.5, 0.5], keysDecay: 0.5, keysLevel: 0.13, padCut: 1700, padLevel: 0.034, reverbSec: 2.4, reverbWet: 0.3, delayWet: 0.16, rhythm: "sunlit", minorChance: 0, riser: 0.03 },
 };
 
 type Chord = { root: number; pad: number[]; arp: number[] };
@@ -393,6 +399,11 @@ function makeImpulse(ctx: BaseAudioContext, sec: number, rand: () => number): Au
  *   velocity with a downbeat accent, ~55% swing on guitar and shaker 8ths, and
  *   guitar notes of different lengths, some ringing over the next.
  * Every mood keeps the noise riser into the end card and its sub bloom.
+ *   • Sunlit (Dec 14, its own arrangement — composeSunlitLayers, not the
+ *     lively one): fingerpicked nylon 16ths, a low strings line, soft high
+ *     piano notes in the hall (no vibes or glockenspiel, per the rule above),
+ *     finger bass with no sub, a quiet pad, a light kit (shaker, soft kick,
+ *     rim). No noise riser or sub bloom: an airy cymbal instead.
  */
 const STUDIO_INSTRUMENTS: Record<MusicMood, InstrumentName[]> = {
   calm: ["pad", "strings", "piano", "bass", "drums"],
@@ -404,6 +415,7 @@ const STUDIO_INSTRUMENTS: Record<MusicMood, InstrumentName[]> = {
   coastal: ["epiano", "nylon", "pad", "strings", "bass", "drums"],
   coastal_drive: ["epiano", "nylon", "bass", "pad", "strings", "drums"],
   sail: ["pad", "strings", "nylon", "bass", "drums"],
+  sunlit: ["nylon", "pad", "strings", "bass", "piano", "drums"],
 };
 
 /**
@@ -413,12 +425,12 @@ const STUDIO_INSTRUMENTS: Record<MusicMood, InstrumentName[]> = {
  * compressor, seeing the body of the track around -15 dBFS, works 1–2 dB.
  */
 const STUDIO_DRIVE_DB: Record<MusicMood, number> = {
-  calm: -5.2, cinematic: -8, elegant: -5.9, upbeat: -4.3, groove: -6.4, lift: -4.6, coastal: -6.8, coastal_drive: -7.2, sail: -5,
+  calm: -5.2, cinematic: -8, elegant: -5.9, upbeat: -4.3, groove: -6.4, lift: -4.6, coastal: -6.8, coastal_drive: -7.2, sail: -5, sunlit: 1,
 };
 
-/** How much of the classic sub bass stays under the finger bass (Calm and Cinematic keep it all). */
+/** How much of the classic sub bass stays under the finger bass (Calm and Cinematic keep it all; Sunlit has none — acoustic). */
 const STUDIO_SUB: Record<MusicMood, number> = {
-  calm: 1, cinematic: 1, elegant: 0.45, upbeat: 0.45, groove: 1, lift: 1, coastal: 1, coastal_drive: 1, sail: 1,
+  calm: 1, cinematic: 1, elegant: 0.45, upbeat: 0.45, groove: 1, lift: 1, coastal: 1, coastal_drive: 1, sail: 1, sunlit: 0,
 };
 
 /** Studio bus levels (relative; the level pass sets the overall loudness). */
@@ -439,6 +451,9 @@ type StudioBus = keyof typeof STUDIO_TRIM;
  *   Elegant — strings and piano chords -4, bass -6, brushes -6 to -8.
  *   Cinematic (v3, Nov 1) — the low strings and ostinato -3, the wide strings
  *     and pad -5, the kick-and-tom drive -2, bass -6, sub -5, the cymbals -10.
+ *   Sunlit (Dec 14; not lively — its own arrangement) — balanced around the
+ *     guitar (measured in the full section, K-weighted): bass -4.5 LU, strings
+ *     line -6, pad -9, kick -10, shaker/rim -11, the sparse piano notes ≈ -16.
  */
 const STUDIO_MIX: Record<MusicMood, Partial<Record<StudioBus, number>>> = {
   calm: { pluck: 8.6, strings: -1.5, bass: -0.3, kit: 6.4, perc: 12 },
@@ -450,6 +465,7 @@ const STUDIO_MIX: Record<MusicMood, Partial<Record<StudioBus, number>>> = {
   coastal: { pluck: -0.6, keys: 1.2, strings: -4.3, guitar: 7.1, bass: -0.2, kit: 6.1, perc: 8.5 },
   coastal_drive: { pluck: 4.5, keys: 1.7, strings: -2.8, guitar: 7.2, bass: -1.9, kit: 5.8, perc: 7.7 },
   sail: { pluck: 6.2, strings: -2.7, guitar: 6.6, bass: -2.5, kit: 4.5, perc: 7.8 },
+  sunlit: { guitar: 6, strings: 3, bells: 12, bass: -2.7, kit: 2.5, perc: 12, bed: -4 },
 };
 
 /** The keys/guitar (and bed) dip under each kick: about -1.5 dB for ~120 ms. */
@@ -578,7 +594,8 @@ function makeStudio(c: BaseAudioContext, master: AudioNode, delayIn: AudioNode, 
     keys: bus({ hp: 90, trim: trim("keys"), room: 0.22, hall: 0.2, delay: 0.5, duck: true }),
     // Coastal moods (owner's ear, Oct 23: "a little tinny"): the nylon gets a
     // 120 Hz high-pass, +1.5 dB of low-mid warmth at 250 Hz and -2 dB above 6 kHz.
-    guitar: mood === "coastal" || mood === "coastal_drive"
+    // Sunlit (Dec 14), whose lead voice is the nylon, takes the same warmth.
+    guitar: mood === "coastal" || mood === "coastal_drive" || mood === "sunlit"
       ? bus({ hp: 120, shelves: [["lowshelf", 250, 1.5], ["highshelf", 6000, -2]], trim: trim("guitar"), room: 0.3, hall: 0.12, delay: 0.3, duck: true })
       : bus({ hp: 110, trim: trim("guitar"), room: 0.3, hall: 0.12, delay: 0.3, duck: true }),
     bells: bus({ hp: 250, trim: trim("bells"), hall: 0.5, delay: 0.25 }),
@@ -772,8 +789,11 @@ export async function composeReelMusic(opts: ComposeOptions): Promise<AudioBuffe
     }
   }
   // The classic engine has no Sail of its own: it plays Coastal Drive's
-  // voicing, so the A/B checkbox still has something to compare.
-  return composeTrack(opts.mood === "sail" ? { ...opts, mood: "coastal_drive" } : opts, false);
+  // voicing, so the A/B checkbox still has something to compare. Nor Sunlit:
+  // it plays Upbeat — the nearest classic sound (a major key at 98–104 BPM, a
+  // steady 8th-note arpeggio, shaker and a light snap on 2 and 4).
+  const classicMood: MusicMood = opts.mood === "sail" ? "coastal_drive" : opts.mood === "sunlit" ? "upbeat" : opts.mood;
+  return composeTrack(classicMood === opts.mood ? opts : { ...opts, mood: classicMood }, false);
 }
 
 async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<AudioBuffer> {
@@ -800,6 +820,8 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
   const coastalDrive = opts.mood === "coastal_drive";
   const coastal = opts.mood === "coastal" || coastalDrive; // Coastal Drive shares Coastal's world
   const sail = opts.mood === "sail";
+  /** Sunlit (Dec 14): studio only — composeReelMusic sends the classic engine to Upbeat. */
+  const sunlit = studio && opts.mood === "sunlit";
   const rand = mulberry32((opts.seed >>> 0) ^ seedFromString(opts.mood));
   const jitter = (amt: number) => (rand() - 0.5) * 2 * amt;
   // The studio's own choices draw from a separate stream, so `rand` stays in
@@ -828,6 +850,8 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
   // Lively: the first drop lands ON the cut nearest 4–6 bars in (after the
   // intro and build), and the grid is turned so that cut is a downbeat.
   let liveDrop: number | null = null;
+  /** Sunlit: the cut its opening ends on (null: the bar line nearest 10%). */
+  let sunlitIntroCut: number | null = null;
   if (live) {
     const bar0 = 240 / grid.bpm;
     let E0 = opts.endCardStartSec ?? NaN;
@@ -851,6 +875,17 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
     });
     if (liftDrop === null) liftDrop = target;
     grid.phase = mod(liftDrop, 4 * 60 / grid.bpm);
+  } else if (sunlit) {
+    // Sunlit: the opening ends ON a cut — the one nearest 10% of the reel —
+    // and the grid is turned so that cut is a downbeat (when it sits on a beat).
+    const beat0 = 60 / grid.bpm, target = dur * 0.1;
+    let bestD = Infinity;
+    cuts.forEach((ct) => {
+      const onBeat = Math.abs(mod(ct - grid.phase + beat0 / 2, beat0) - beat0 / 2) < 0.09;
+      const d = Math.abs(ct - target);
+      if (onBeat && ct >= Math.max(1.5, dur * 0.05) && ct <= dur * 0.14 + 1e-6 && d < bestD) { bestD = d; sunlitIntroCut = ct; }
+    });
+    if (sunlitIntroCut !== null) grid.phase = mod(sunlitIntroCut, 4 * beat0);
   }
   const beat = 60 / grid.bpm;
   const bar = beat * 4;
@@ -879,6 +914,9 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
   const livePlan: LivePlan | null = live && liveDrop !== null ? planLively(liveDrop, bar, E, cuts, !!live.compactPlan) : null;
   if (livePlan) buildStart = livePlan.d1;
   if (coastal) buildStart = introEnd;
+  // Sunlit: the opening, the point it is full, and the thinning — on bar lines, on cuts where they can be.
+  const sunlitSec: SunlitSections | null = sunlit ? planSunlit({ firstBar, bar, dur, E, cuts, introCut: sunlitIntroCut }) : null;
+  if (sunlitSec) { introEnd = sunlitSec.intro; buildStart = sunlitSec.full; }
 
   // Chord segments up to the end card: bar lines, grouped by harmonic rhythm.
   const barLines: number[] = [];
@@ -897,6 +935,14 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
     const dSeg = segStarts.indexOf(barLines[di]);
     // …on the home chord: the drop resolves to I wherever it sits in the progression.
     chordOffset = mod(Math.max(0, prog.indexOf(tonic)) - Math.max(0, dSeg), prog.length);
+  } else if (sunlit) {
+    // Sunlit: two chords a bar — a change every two beats from each bar line
+    // (a first bar that took in a pickup gets its extra changes too).
+    barLines.forEach((bl, i) => {
+      const next = i + 1 < barLines.length ? barLines[i + 1] : E;
+      segStarts.push(bl);
+      for (let t = bl + 2 * beat; t < next - 0.9 * beat; t += 2 * beat) if (t > 0.2) segStarts.push(t);
+    });
   } else {
     for (let i = 0; i < barLines.length; i += p.harmonic) segStarts.push(barLines[i]);
   }
@@ -908,6 +954,8 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
   segs.push({ start: E, end: dur, chord: tonic });
   // Coastal has its own harmony: minor, leaning to the relative major, resolving there.
   if (coastal) assignCoastalChords(segs, rand);
+  // Sunlit has its own seeded harmony: phrases that often open on vi, lean to IV and ii, resolve to I.
+  if (sunlit) assignSunlitChords(segs, firstBar, bar, rand);
   // Studio: the middle moves to a second, related progression, so no reel is
   // one 4-chord loop from start to finish (after 8 bars, or at the build).
   if (livePlan && segs.length >= 4) {
@@ -927,7 +975,7 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
       const n = segs.filter((sg, j) => j < i && sg.start >= from - 1e-3).length;
       segs[i].chord = inB ? B[n % 4] : A[n % 4];
     }
-  } else if (studio && segs.length >= 5) {
+  } else if (studio && segs.length >= 5 && !sunlit) {
     const target = Math.min(firstBar + 8 * bar, Math.max(buildStart, introEnd + bar));
     let from = segs.findIndex((sg) => sg.start >= target - 1e-3);
     if (lift) from = Math.max(from, segs.findIndex((sg) => sg.start >= buildStart - 1e-3) + 1); // the drop keeps its home chord
@@ -1134,7 +1182,7 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
       const tones = sg.chord.pad.map((iv) => { const pc = mod(rootPc + iv, 12); return 55 + mod(pc - 55, 12); }).sort((a, b) => a - b);
       const attack = i === 0 ? Math.max(1.2, Math.min(2.6, introEnd)) : 0.9;
       const end = i === segs.length - 1 ? dur + 1 : sg.end;
-      if (mixer) { if (!live) studioBed(sg, i, rootPc, tones, attack, end); return; }
+      if (mixer) { if (!live && !sunlit) studioBed(sg, i, rootPc, tones, attack, end); return; }
       tones.forEach((m, k) => padVoice(m, sg.start, end, (k / Math.max(1, tones.length - 1) - 0.5) * 0.7, attack));
     });
 
@@ -1168,7 +1216,7 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
       if (stop > s0) { o.start(s0); o8.start(s0); o.stop(stop); o8.stop(stop); }
     };
     segs.forEach((sg) => {
-      if (groove || lift || coastal || sail || live) return; // Groove's low end is its 808; Lift, Coastal and Sail have their own bass (below)
+      if (groove || lift || coastal || sail || sunlit || live) return; // Groove's low end is its 808; Lift, Coastal and Sail have their own bass (below)
       const s0 = Math.max(sg.start, introEnd);
       if (sg.end <= s0) return;
       const midi = 33 + mod(tonicPc + sg.chord.root - 33, 12);
@@ -1231,7 +1279,7 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
       return tones;
     };
     const keysFrom = introEnd;
-    if (mixer && feel && !groove && !lift && !coastal && !sail && !live) {
+    if (mixer && feel && !groove && !lift && !coastal && !sail && !sunlit && !live) {
       // Studio: the arpeggio follows the plan — its pattern bar by bar, its
       // register every 4 bars, out in a keys drop-out, lighter early and late.
       const sub = 0.5 * beat;
@@ -1275,12 +1323,12 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
       }
     }
     // The landing: a rolled tonic chord on the end card, left to ring.
-    if (!groove && !lift && !coastal && !sail && !live) {
+    if (!groove && !lift && !coastal && !sail && !sunlit && !live) {
       const tones = keyTones(tonic);
       tones.slice(0, 4).forEach((m, i) => keyNote(m, E + i * 0.07 + jitter(0.006), 0.9 - i * 0.08, Math.min(3.5, dur - E + 0.2), (i - 1.5) * 0.18));
     }
     // A soft bell on cuts that land on a beat (no more than one a bar).
-    if (!groove && !lift && !coastal && !sail && !live) {
+    if (!groove && !lift && !coastal && !sail && !sunlit && !live) {
       let last = -Infinity;
       cuts.forEach((ct) => {
         if (ct < introEnd || ct >= E - 0.2) return;
@@ -1412,7 +1460,7 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
         if (pos === 1 || pos === 3) snap(feel.time(t), 0.9 * pv);
       }
     };
-    if (p.rhythm !== "none" && !groove && !lift && !coastal && !sail && !live) {
+    if (p.rhythm !== "none" && !groove && !lift && !coastal && !sail && !sunlit && !live) {
       const sub = 0.5 * beat;
       const from = p.rhythm === "full" ? introEnd : buildStart;
       let t = grid.phase + Math.ceil((from - grid.phase) / sub - 1e-6) * sub;
@@ -1498,6 +1546,12 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
       });
     }
 
+    if (sunlit && mixer && sunlitSec) {
+      composeSunlitLayers({
+        c, padBus, mixer, dur, beat, bar, phase: grid.phase, sec: sunlitSec, E, segs, cuts, tonicPc, tonic,
+      });
+    }
+
     if (coastal && !live) {
       composeCoastalLayers({
         c, master, reverb: verb, delayIn, noise, padOut, rand, jitter, dur, beat, bar, phase: grid.phase,
@@ -1506,7 +1560,8 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
     }
 
     // ── Riser into the end card, and the landing underneath it ──
-    {
+    // (Sunlit has none: an airy cymbal swell and its own landing, in composeSunlitLayers.)
+    if (!sunlit) {
       const t0 = Math.max(0, E - riserLen);
       const src = c.createBufferSource(); src.buffer = noise; src.loop = true;
       const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.6;
@@ -1557,6 +1612,8 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
     // before. The studio engine levels every mood by K-weighted loudness.
     // Lively (Oct 30): louder — about -11.5 LUFS, true peak under -1 dBTP.
     if (live) levelLoud(rendered, 0, Math.floor(SR * fadeStart), live.lufs ?? -11.5, -1.4);
+    // Sunlit: K-weighted to SUNLIT_LUFS through the same look-ahead limiter and true-peak check.
+    else if (sunlit) levelLoud(rendered, 0, Math.floor(SR * fadeStart), SUNLIT_LUFS, -1.4);
     else levelMaster(rendered, Math.floor(SR * Math.max(0, introEnd)), Math.floor(SR * fadeStart), studio || groove || lift || coastal ? -14 : null, lift || coastal ? -1.6 : -1);
     return rendered;
   } finally {
@@ -3154,6 +3211,463 @@ function composeSailLayers(g: {
   const hold = Math.max(0.2, Math.min(1.6, dur - E - 0.1));
   playNote(c, mixer.bass, { instrument: "bass", midi: 36 + mod(rootPc - 36, 12), at: E, duration: hold, velocity: 0.8, release: 0.3 });
   subNote(36 + mod(rootPc - 36, 12), E, hold, 0.8);
+}
+
+// ── Sunlit (Dec 14) ────────────────────────────────────────────────────────
+
+/**
+ * Sunlit's level: K-weighted to -14 LUFS (levelLoud: look-ahead limiter,
+ * true peak checked to -1.4 dBTP so the AAC encode stays under -1 dBTP).
+ */
+const SUNLIT_LUFS = -13;
+
+/** Sunlit's sections, seconds: the opening ends, the music is full, the thinning starts. */
+type SunlitSections = { intro: number; full: number; thin: number };
+
+/**
+ * Sunlit's arc, on bar lines: a sparse opening (≈ the first 10% — ending on
+ * the cut chosen for it when there is one), full by ≈ 20%, steady through the
+ * middle, thinning from ≈ 82% (the last 15–20%) into the end card. The full
+ * and thinning points prefer a bar line with a cut on it.
+ */
+function planSunlit(o: { firstBar: number; bar: number; dur: number; E: number; cuts: number[]; introCut: number | null }): SunlitSections {
+  const { firstBar, bar, dur, E, cuts } = o;
+  const lines: number[] = [];
+  for (let t = firstBar; t < E - 1e-3; t += bar) lines.push(t);
+  const onCut = (t: number) => cuts.some((ct) => Math.abs(ct - t) < 0.09);
+  const pick = (target: number, lo: number, hi: number, fallback: number) => {
+    let best = fallback, bestS = Infinity;
+    lines.forEach((t) => {
+      if (t < lo - 1e-3 || t > hi + 1e-3) return;
+      const s = Math.abs(t - target) + (onCut(t) ? 0 : 0.4 * bar);
+      if (s < bestS) { bestS = s; best = t; }
+    });
+    return best;
+  };
+  const introMin = Math.max(firstBar + bar, 1.6);
+  let intro = o.introCut !== null && lines.some((t) => Math.abs(t - (o.introCut as number)) < 1e-3)
+    ? (o.introCut as number)
+    : pick(dur * 0.1, introMin, Math.max(introMin, dur * 0.14), introMin);
+  intro = Math.min(intro, Math.max(firstBar + bar, E * 0.4));
+  const full = pick(dur * 0.2, intro + bar, Math.max(intro + bar, dur * 0.28), Math.min(intro + bar, E - bar));
+  const thinHi = E - bar;
+  const thin = thinHi > full + bar ? pick(dur * 0.82, Math.max(full + 2 * bar, dur * 0.72), thinHi, Math.max(full + bar, thinHi)) : Math.max(full, thinHi);
+  return { intro, full: Math.max(intro, full), thin: Math.max(full, thin) };
+}
+
+/** Sunlit's chords: the major set plus a plain V (add 9, as Sail's). */
+const SUNLIT_CH: Record<string, Chord> = { ...MAJ, V: { root: 7, pad: [4, 7, 14], arp: [0, 4, 7, 12] } };
+/** Where each chord tends to go next (weights). Diatonic, leaning to IV and ii; no chord follows itself. */
+const SUNLIT_NEXT: Record<string, [string, number][]> = {
+  I: [["IV", 2.5], ["vi", 1.5], ["V", 1.2], ["ii", 1], ["iii", 0.4]],
+  ii: [["V", 1.6], ["IV", 1.5], ["vi", 1], ["Vsus", 1.2], ["I", 0.6]],
+  iii: [["vi", 2], ["IV", 2], ["ii", 0.8]],
+  IV: [["I", 2], ["V", 1.6], ["ii", 1], ["vi", 1.5], ["Vsus", 0.8]],
+  V: [["vi", 2.5], ["I", 2], ["IV", 1.5]],
+  Vsus: [["I", 2], ["vi", 2], ["IV", 1]],
+  vi: [["IV", 3], ["ii", 2], ["I", 1], ["V", 1], ["iii", 0.5]],
+};
+
+function sunlitWeighted(opts: [string, number][], rand: () => number): string {
+  const total = opts.reduce((a, [, w]) => a + w, 0);
+  let r = rand() * total;
+  for (let i = 0; i < opts.length; i++) { r -= opts[i][1]; if (r <= 0) return opts[i][0]; }
+  return opts[opts.length - 1][0];
+}
+
+/**
+ * A 4-chord phrase (two bars) from `head`, each chord chosen from
+ * SUNLIT_NEXT; the last never the tonic, so it leads on. Every phrase visits
+ * I somewhere, so the key stays bright (vi–IV–ii alone reads as minor).
+ */
+function sunlitPhrase(head: string[], rand: () => number): string[] {
+  let out: string[] = [];
+  for (let tries = 0; tries < 6; tries++) {
+    out = head.slice();
+    while (out.length < 4) {
+      const prev = out[out.length - 1];
+      let opts = SUNLIT_NEXT[prev].filter(([k]) => out.indexOf(k) < 0 || out.length >= 3);
+      if (out.length === 3) opts = opts.filter(([k]) => k !== "I" && k !== out[0]);
+      if (!opts.length) opts = SUNLIT_NEXT[prev];
+      out.push(sunlitWeighted(opts, rand));
+    }
+    if (out.indexOf("I") >= 0) return out;
+  }
+  if (head.length < 3) out[2] = "I";
+  else if (head.indexOf("I") < 0) out[1] = "I";
+  return out;
+}
+
+/**
+ * Sunlit's harmony, two chords a bar, from this composer's own seeded
+ * generator (no progression taken from any track): a phrase A that most
+ * often opens on vi (else I or IV), an answer A′ with a new second half, a
+ * phrase B opening on IV, ii or I, and its answer B′ — A A′ B B′ in turn
+ * from the top. The cadence (IV or ii → V or Vsus → I on the end card) is
+ * left as composeTrack set it, re-seeded between its two flavors.
+ */
+function assignSunlitChords(segs: Seg[], firstBar: number, bar: number, rand: () => number) {
+  const r = rand();
+  const A = sunlitPhrase([r < 0.6 ? "vi" : r < 0.85 ? "I" : "IV"], rand);
+  const answer = (P: string[]) => {
+    let out = P;
+    for (let k = 0; k < 4 && out.join() === P.join(); k++) out = sunlitPhrase(P.slice(0, 2), rand);
+    return out;
+  };
+  const A2 = answer(A);
+  const heads = ["IV", "ii", "I"].filter((k) => k !== A[0]);
+  const B = sunlitPhrase([heads[Math.floor(rand() * heads.length)]], rand);
+  const B2 = answer(B);
+  const order = [A, A2, B, B2];
+  const n = segs.length - 1; // the last is the end card's tonic
+  const cadFrom = Math.max(0, n - 2);
+  const names: string[] = [];
+  for (let i = 0; i < cadFrom; i++) {
+    const half = Math.round((segs[i].start - firstBar) / (bar / 2));
+    const phrase = order[Math.floor(Math.max(0, half) / 4) % 4];
+    let k = phrase[mod(half, 4)];
+    // Where one phrase ends on the chord the next begins with, the ending moves on instead.
+    if (i > 0 && k === names[i - 1]) {
+      const nextK = i + 1 < cadFrom ? order[Math.floor(Math.max(0, half + 1) / 4) % 4][mod(half + 1, 4)] : "";
+      const alt = SUNLIT_NEXT[names[i - 1]].filter(([x]) => x !== k && x !== nextK && x !== "I");
+      if (alt.length) k = alt[0][0];
+    }
+    names.push(k);
+    segs[i].chord = SUNLIT_CH[k];
+  }
+  // The cadence: a seeded predominant and dominant; never the same chord twice running into it.
+  const pre = rand() < 0.65 ? "IV" : "ii";
+  const dom = rand() < 0.5 ? "V" : "Vsus";
+  if (n >= 2) segs[n - 2].chord = SUNLIT_CH[pre];
+  if (n >= 1) segs[n - 1].chord = SUNLIT_CH[dom];
+  if (n >= 3 && names[n - 3] === pre) {
+    const alt = ["vi", "I", "IV", "ii"].filter((k) => k !== pre && k !== names[n - 4]);
+    segs[n - 3].chord = SUNLIT_CH[alt[0]];
+  }
+  segs[n].chord = MAJ.I;
+}
+
+/** A 16th-note picking figure for one bar: a chord voice (0 = the thumb's bass note) or -1 (rest) per 16th. */
+type SunlitFigure = number[];
+
+/**
+ * Four seeded fingerpicking figures (the plan picks one a bar, never the
+ * same three bars running). The thumb takes the bass note on each beat
+ * (alternating with the lowest treble voice on beats 2 and 4 in some); the
+ * fingers fill the 16ths between with a seeded contour over the four treble
+ * voices, the second half of the bar a variation of the first (a new chord
+ * arrives on beat 3), with one to three rests — about 13–15 notes a bar.
+ */
+function makeSunlitFigures(rand: () => number): SunlitFigure[] {
+  const figs: SunlitFigure[] = [];
+  for (let k = 0; k < 4; k++) {
+    const alt = rand() < 0.5;
+    const half: number[] = [];
+    let v = 1 + Math.floor(rand() * 3);
+    let dir = rand() < 0.5 ? 1 : -1;
+    for (let st = 0; st < 8; st++) {
+      if (st === 0) { half.push(0); continue; }
+      if (st === 4) { half.push(alt ? 1 : 0); continue; }
+      const step = rand() < 0.7 ? 1 : 2;
+      v += dir * step;
+      if (v > 4) { v = 4 - (v - 4); dir = -1; }
+      if (v < 1) { v = 1 + (1 - v); dir = 1; }
+      if (rand() < 0.2) dir = -dir;
+      half.push(clamp(v, 1, 4));
+    }
+    const second = half.slice();
+    // The second half: its fingers moved a voice, or its last two notes swapped.
+    if (rand() < 0.5) { for (let st = 5; st < 8; st++) second[st] = clamp(second[st] + (rand() < 0.5 ? 1 : -1), 1, 4); }
+    else { const x = second[6]; second[6] = second[7]; second[7] = x; }
+    const fig = half.concat(second);
+    // One to three rests, never on a beat.
+    const rests = 1 + Math.floor(rand() * 3);
+    for (let r = 0; r < rests; r++) {
+      const cand = [1, 3, 5, 7, 9, 11, 13, 15, 6, 14];
+      fig[cand[Math.floor(rand() * cand.length)]] = -1;
+    }
+    figs.push(fig);
+  }
+  return figs;
+}
+
+/**
+ * Sunlit (Dec 14, studio engine only): light, acoustic, easygoing — daylight
+ * on the water. Built from broad style traits only (a reference the owner
+ * likes): no melody, chord sequence, riff or hook taken from it. Every note
+ * comes from this composer's seeded generators.
+ *   • 100–108 BPM (fitted to the cuts), 4/4, a seeded major key, two chords a
+ *     bar (assignSunlitChords), resolving to I on the end card.
+ *   • Nylon guitar: a steady 16th-note fingerpicked figure with short decays
+ *     (≈ 0.1–0.2 s; the thumb's bass note rings a little longer), four seeded
+ *     figures chosen bar by bar by the plan, the register moving every 4
+ *     bars, humanized timing and touch. Kept below C5 (the owner found the
+ *     guitar tinny above it).
+ *   • Strings: a sparse, low "sung" line (around B3–E4), a few chord tones
+ *     a phrase, phrase A answered by A′, in the full section only.
+ *   • Piano: a soft high note in the hall at some phrase starts and answers
+ *     and on cuts that fall on a beat — no vibes or glockenspiel (the owner,
+ *     Oct 23: they sound like a toy).
+ *   • Finger bass: warm roots on each chord with a passing note into some
+ *     chord changes; no sine sub (acoustic, not a club).
+ *   • Pad: a quiet bed under it all.
+ *   • Drums: shaker 8ths with some 16ths (a closed hat in some blocks), a
+ *     soft kick on 1 and 3, a rim (with a light clap in some blocks) on 2 and
+ *     4, varied every 4 bars by the plan; an airy cymbal swell into the full
+ *     section and a soft crash on the end card. No 808, no snare roll, no
+ *     noise riser; nothing pumps.
+ *   • Arc: the opening (≈ 10%) is guitar 8ths and the pad only — half the
+ *     density, no drums or bass; shaker, kick and bass come in at its end and
+ *     the guitar fills to 16ths, full (rim, lead) by ≈ 20%; steady; from ≈ 82%
+ *     the guitar and drums thin (no rim or lead, fewer 16ths) into the end
+ *     card: a kick, the soft crash, the tonic picked slowly up the guitar,
+ *     the bass, the pad and a last high piano note, left to ring into the fade.
+ */
+function composeSunlitLayers(g: {
+  c: OfflineAudioContext; padBus: AudioNode; mixer: StudioMix;
+  dur: number; beat: number; bar: number; phase: number; sec: SunlitSections; E: number; segs: Seg[]; cuts: number[]; tonicPc: number; tonic: Chord;
+}) {
+  const { c, padBus, mixer, dur, beat, bar, phase, sec, E, segs, cuts, tonicPc } = g;
+  const rnd = mixer.rand, plan = mixer.plan;
+  const s16 = beat / 4;
+  const firstBar = phase - Math.ceil(phase / bar) * bar;
+  const chordAt = (t: number): Chord => {
+    for (let i = segs.length - 1; i >= 0; i--) if (t >= segs[i].start - 1e-4) return segs[i].chord;
+    return segs[0].chord;
+  };
+  const rootOf = (ch: Chord) => mod(tonicPc + ch.root, 12);
+  type Part = "intro" | "rise" | "full" | "thin" | "end";
+  const part = (t: number): Part => (t >= E - 1e-3 ? "end" : t < sec.intro - 1e-3 ? "intro" : t < sec.full - 1e-3 ? "rise" : t < sec.thin - 1e-3 ? "full" : "thin");
+  /** 0 → 1 across the rise; 1 → 0 across the thinning. */
+  const riseX = (t: number) => clamp((t - sec.intro) / Math.max(1e-3, sec.full - sec.intro), 0, 1);
+  const thinX = (t: number) => clamp((t - sec.thin) / Math.max(1e-3, E - sec.thin), 0, 1);
+  const hum = (t: number, amt: number) => Math.max(0, t + (rnd() - 0.5) * 2 * amt);
+  const vv = (v: number, amt = 0.1) => clamp(v * (1 + (rnd() - 0.5) * 2 * amt), 0.03, 1);
+
+  // ── The bed: a quiet pad, one voicing per chord (through the shared opening sweep) ──
+  segs.forEach((sg, i) => {
+    const rp = rootOf(sg.chord);
+    const tones = sg.chord.pad.map((iv) => 55 + mod(rp + iv - 55, 12)).sort((a, b) => a - b);
+    const start = Math.max(0, sg.start - 0.04);
+    const last = i === segs.length - 1;
+    const end = last ? dur + 1 : sg.end;
+    const v = last ? 0.46 : part(sg.start + 0.01) === "intro" ? 0.4 : 0.36;
+    tones.forEach((m, k) => playNote(c, padBus, {
+      instrument: "pad", midi: m, at: start, duration: Math.max(0.2, end - start), velocity: v, attack: i === 0 ? 1.4 : 0.3, release: last ? 1.6 : 0.7,
+      pan: (k / Math.max(1, tones.length - 1) - 0.5) * 0.8,
+    }));
+  });
+
+  // ── The guitar: seeded 16th-note fingerpicking ──
+  const figures = makeSunlitFigures(rnd);
+  /** The guitar's voices for a chord: the thumb's bass note (A2–G♯3) and four treble chord tones (from ≈ A3, under C5). */
+  const LOWS = [57, 59, 55, 60];
+  const guitarVoices = (ch: Chord, t: number): number[] => {
+    const rp = rootOf(ch);
+    const thumb = 45 + mod(rp - 45, 12);
+    const low = LOWS[plan.voicing(t).inv % LOWS.length];
+    const pcs = [0].concat(ch.pad).map((iv) => mod(rp + iv, 12)).filter((pc, i, a) => a.indexOf(pc) === i);
+    const treble = pcs.map((pc) => low + mod(pc - low, 12)).sort((a, b) => a - b).slice(0, 4);
+    while (treble.length < 4) treble.push(treble[treble.length - 1] + 12 > 71 ? treble[0] : treble[treble.length - 1] + 12);
+    return [thumb].concat(treble.map((m) => (m > 71 ? m - 12 : m)));
+  };
+  for (let b0 = firstBar; b0 < E - 0.05; b0 += bar) {
+    const fig = figures[plan.pattern(b0 + 0.01)];
+    for (let st = 0; st < 16; st++) {
+      const t = b0 + st * s16;
+      if (t < 0 || t >= E - 0.04) continue;
+      const pt = part(t);
+      let v = fig[st];
+      const even = st % 2 === 0;
+      if (pt === "intro") {
+        // Half the density: the 8ths only (a rest in the figure becomes a treble voice).
+        if (!even) continue;
+        if (v < 0) v = 2;
+      } else if (v < 0) continue;
+      else if (!even) {
+        const keep = pt === "rise" ? 0.55 + 0.45 * riseX(t) : pt === "thin" ? 1 - 0.6 * thinX(t) : 1;
+        if (rnd() > keep) continue;
+      }
+      const voices = guitarVoices(chordAt(t + 0.01), t);
+      const m = voices[v];
+      const thumb = v === 0 && (st % 4 === 0);
+      const accent = st % 8 === 0 ? 1 : st % 4 === 0 ? 0.92 : even ? 0.84 : 0.74;
+      const lvl = pt === "intro" ? 0.82 : pt === "thin" ? 0.94 - 0.14 * thinX(t) : 1;
+      playNote(c, mixer.guitar, {
+        instrument: "nylon", midi: m, at: hum(t, 0.005), velocity: vv((thumb ? 0.62 : 0.52) * accent * lvl),
+        duration: thumb ? 0.16 : 0.07 + rnd() * 0.03, release: thumb ? 0.2 : 0.11, pan: thumb ? -0.12 : 0.08 + (v - 2.5) * 0.08,
+      });
+    }
+  }
+
+  // ── The bass: warm roots, two chords a bar, a passing note into some changes ──
+  const bassLp = 1100;
+  segs.forEach((sg, i) => {
+    if (i === segs.length - 1) return; // the end card, below
+    const s0 = Math.max(sg.start, sec.intro);
+    if (sg.end <= s0 + 0.05) return;
+    const rp = rootOf(sg.chord);
+    const root = 36 + mod(rp - 36, 12);
+    const pt = part(s0 + 0.01);
+    const lvl = pt === "rise" ? 0.7 + 0.2 * riseX(s0) : pt === "thin" ? 0.82 - 0.12 * thinX(s0) : 0.9;
+    const next = segs[i + 1];
+    const nextRoot = 36 + mod(rootOf(next.chord) - 36, 12);
+    const len = sg.end - s0;
+    const shape = pt === "rise" || pt === "thin" ? 2 : Math.floor(rnd() * 4);
+    const note = (m: number, at: number, l: number, v: number) => playNote(c, mixer.bass, { instrument: "bass", midi: m, at: Math.max(s0, hum(at, 0.004)), duration: Math.max(0.08, l), velocity: vv(v * lvl, 0.06), release: 0.14, lowpassHz: bassLp });
+    const into = nextRoot !== root && len >= 1.5 * beat && next.start < E + 1e-3;
+    if (shape === 0 && into) {
+      // The root held, then a step (in the key) toward the next root on the last 8th.
+      const step = nextRoot > root ? -1 : 1;
+      const pass = [2, 1].map((d) => nextRoot + step * d).filter((m) => [0, 2, 4, 5, 7, 9, 11].indexOf(mod(m - tonicPc, 12)) >= 0)[0] ?? nextRoot + step * 2;
+      note(root, s0, len - 0.5 * beat - 0.03, 0.78);
+      note(pass, sg.end - 0.5 * beat, 0.5 * beat - 0.03, 0.6);
+    } else if (shape === 1) {
+      // Root, then the fifth on the second beat of the chord.
+      note(root, s0, Math.min(beat, len) - 0.03, 0.78);
+      if (len >= 1.5 * beat) note(root + 7 > 50 ? root - 5 : root + 7, s0 + beat, len - beat - 0.04, 0.6);
+    } else if (shape === 3 && into) {
+      // Root, and the next root an 8th early (a push into the change).
+      note(root, s0, len - 0.5 * beat - 0.03, 0.78);
+      note(nextRoot, sg.end - 0.5 * beat, 0.5 * beat - 0.02, 0.55);
+    } else {
+      note(root, s0, len - 0.04, 0.78);
+    }
+  });
+
+  // ── The sung line: strings, low and sparse, in the full section ──
+  const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+  /** A motif: 3–4 onsets (in 8ths over the 2-bar phrase) and a contour of target pitches inside B3–E4. */
+  const makeMotif = () => {
+    const k = 3 + Math.floor(rnd() * 2);
+    const pool = [3, 4, 5, 6, 8, 9, 10, 11, 12];
+    const at = [rnd() < 0.6 ? 0 : 1];
+    while (at.length < k && pool.length) at.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+    at.sort((a, b) => a - b);
+    const tgt = [60 + Math.floor(rnd() * 4)];
+    while (tgt.length < at.length) {
+      const prev = tgt[tgt.length - 1];
+      const step = (1 + Math.floor(rnd() * 3)) * (prev >= 63 ? -1 : prev <= 60 ? 1 : rnd() < 0.5 ? -1 : 1);
+      tgt.push(clamp(prev + step, 59, 64));
+    }
+    return { at, tgt };
+  };
+  const motA = makeMotif(), motB = makeMotif();
+  /** The chord tone (else a scale tone) nearest `target` in A3–F4, preferring B3–E4 and not the note just sung. */
+  const leadNear = (target: number, ch: Chord, prev: number | null) => {
+    const pcs = [0].concat(ch.pad).map((iv) => mod(rootOf(ch) + iv, 12));
+    let best = target, bestS = Infinity;
+    for (let m = 57; m <= 65; m++) {
+      if (pcs.indexOf(mod(m, 12)) < 0 && MAJOR.indexOf(mod(m - tonicPc, 12)) < 0) continue;
+      const tone = pcs.indexOf(mod(m, 12)) >= 0;
+      const s = Math.abs(m - target) + (tone ? 0 : 2.5) + (m === prev ? 1.5 : 0) + (m < 59 || m > 64 ? 1.5 : 0);
+      if (s < bestS) { bestS = s; best = m; }
+    }
+    return best;
+  };
+  let prevLead: number | null = null;
+  let silent = 0;
+  for (let p0 = firstBar, pi = 0; p0 < E - 0.05; p0 += 2 * bar, pi++) {
+    if (part(p0 + 0.01) !== "full" || p0 + bar > sec.thin) continue;
+    const answer = pi % 2 === 1;
+    const mo = Math.floor(pi / 2) % 2 === 0 ? motA : motB;
+    // Most phrases sing; a rest now and then (never two running).
+    if (silent === 0 && rnd() < 0.15) { silent++; continue; }
+    silent = 0;
+    // Each time the motif comes back it sits a little higher or lower (a seeded shift).
+    const shift = [-2, -1, 0, 0, 1, 2][Math.floor(rnd() * 6)];
+    mo.at.forEach((e8, i) => {
+      if (answer && i === mo.at.length - 1 && mo.at.length > 2) return; // the answer is a note shorter…
+      const t = p0 + e8 * (beat / 2);
+      if (t >= sec.thin - 0.1 || t >= E - 0.2) return;
+      const ch = chordAt(t + 0.01);
+      let m = leadNear(mo.tgt[i] + shift, ch, prevLead);
+      if (answer && i === mo.at.length - 2 && mo.at.length > 2) m = leadNear(m + 3, ch, m); // …and ends on another chord tone
+      const nextAt = i + 1 < mo.at.length ? p0 + mo.at[i + 1] * (beat / 2) : p0 + 2 * bar;
+      const len = Math.min(1.6, nextAt - t - 0.06, sec.thin - t - 0.05);
+      if (len < 0.15) return;
+      playNote(c, mixer.strings, { instrument: "strings", midi: m, at: hum(t, 0.006), duration: len, velocity: vv(0.5), attack: 0.09, release: 0.55, pan: 0.12 });
+      prevLead = m;
+    });
+  }
+
+  // ── Sparkle: a soft high piano note in the hall — phrase starts, answers, and cuts on a beat ──
+  const sparkleAt: number[] = [];
+  const sparkle = (t: number, which: number, v: number) => {
+    if (sparkleAt.some((x) => Math.abs(x - t) < bar * 0.95)) return;
+    sparkleAt.push(t);
+    const ch = chordAt(t + 0.01);
+    const pcs = [0].concat(ch.pad).map((iv) => mod(rootOf(ch) + iv, 12));
+    const m = 72 + mod(pcs[Math.min(which, pcs.length - 1)] - 72, 12);
+    playNote(c, mixer.bells, { instrument: "piano", midi: m, at: t, duration: 0.25, velocity: vv(v), release: 1.6, pan: (rnd() - 0.5) * 0.6 });
+  };
+  cuts.forEach((ct) => {
+    if (ct < sec.intro - 1e-3 || ct >= sec.thin) return;
+    const nb = phase + Math.round((ct - phase) / beat) * beat;
+    if (Math.abs(nb - ct) < 0.06) sparkle(nb, 0, 0.3);
+  });
+  for (let p0 = firstBar, pi = 0; p0 < E - 0.05; p0 += 2 * bar, pi++) {
+    if (part(p0 + 0.01) !== "full" || p0 + bar > sec.thin) continue;
+    if (rnd() < 0.55) sparkle(p0, 2, 0.26); // a phrase start
+    if (rnd() < 0.35) sparkle(p0 + bar + 2 * beat, 1, 0.22); // its answer
+  }
+
+  // ── Drums: light, underneath ──
+  const kick = (t: number, v: number) => playHit(c, mixer.kit, { name: "kick", at: t, velocity: vv(v, 0.06), choke: 0.35, lowpassHz: 2400 });
+  const perc = (name: DrumHit, t: number, v: number, pan: number, lp?: number) => playHit(c, mixer.perc, { name, at: Math.max(sec.intro, hum(t, 0.004)), velocity: vv(v), pan, lowpassHz: lp });
+  for (let b0 = firstBar; b0 < E - 0.05; b0 += bar) {
+    const dv = plan.drums(b0 + 0.01), lastBar = plan.barInBlock(b0 + 0.01) === 3;
+    const fillBar = lastBar && plan.block(b0 + 0.01) % 2 === 1;
+    for (let st = 0; st < 16; st++) {
+      const t = b0 + st * s16;
+      if (t < sec.intro - 1e-3 || t >= E - 0.04) continue;
+      const pt = part(t);
+      const x = pt === "rise" ? riseX(t) : pt === "thin" ? 1 - thinX(t) : 1;
+      const lvl = pt === "rise" ? 0.62 + 0.38 * x : pt === "thin" ? 0.7 + 0.25 * x : 1;
+      // Kick: soft, on 1 and 3 (1 only as it thins); an and-of-2 push in some blocks.
+      if (st === 0) kick(t, 0.56 * lvl);
+      if (st === 8 && pt !== "thin" && !(dv === 3 && lastBar)) kick(t, (pt === "rise" ? 0.4 : 0.46) * lvl);
+      if (st === 6 && dv === 2 && pt === "full") kick(t, 0.32);
+      // Rim on 2 and 4 from the full section (a light clap with it in some blocks); 4 only as it thins.
+      if ((st === 4 || st === 12) && (pt === "full" || (pt === "thin" && st === 12 && x > 0.35))) {
+        perc("rim", t, 0.42 * lvl, -0.12);
+        if ((dv === 1 || dv === 3) && pt === "full") perc("snap", t, 0.17, 0.05);
+      }
+      // A light rim pickup closing every 8 bars.
+      if (fillBar && pt === "full" && (st === 14 || st === 15)) perc("rim", t, st === 14 ? 0.22 : 0.28, -0.12);
+      // Shaker 8ths (the off-beats leaning), some 16ths; a closed hat on the off-beats in block variant 2.
+      const off8 = st % 4 === 2, on8 = st % 4 === 0;
+      if (off8 && dv === 2 && pt !== "rise") perc("hat", t, 0.2 * lvl, 0.28, 7000);
+      else if (off8) perc("shaker", t, 0.3 * lvl, -0.25);
+      else if (on8) perc("shaker", t, 0.19 * lvl, -0.25);
+      else if (pt === "full" && (dv === 1 || st === 15 || (dv === 3 && st === 7))) perc("shaker", t, 0.13, -0.25);
+    }
+  }
+  // An airy cymbal swell into the full section, a soft one on it.
+  if (sec.full > sec.intro + 0.5 && sec.full < E - bar) {
+    playHit(c, mixer.bells, { name: "crash", at: sec.full, velocity: 0.105, reverse: true, lowpassHz: 6500 });
+    playHit(c, mixer.bells, { name: "ride", at: sec.full, velocity: 0.13, lowpassHz: 9000 });
+  }
+
+  // ── The end card: a kick, a soft crash, the tonic picked slowly up the guitar, the bass, a last high note ──
+  const rp = mod(tonicPc + g.tonic.root, 12);
+  const ring = Math.max(0.3, Math.min(2.6, dur - E - 0.1));
+  kick(E, 0.5);
+  playHit(c, mixer.bells, { name: "crash", at: E, velocity: 0.1, reverse: true, lowpassHz: 6000 });
+  playHit(c, mixer.bells, { name: "crash", at: E, velocity: 0.12, lowpassHz: 7000 });
+  // The guitar's last chord a plain major triad (root, fifth, root, third, fifth), so the end card resolves cleanly.
+  const thumbE = 45 + mod(rp - 45, 12);
+  const voices = [thumbE, thumbE + 7, thumbE + 12, thumbE + 16, thumbE + 19].map((m) => (m > 71 ? m - 12 : m)).sort((x, y) => x - y);
+  voices.forEach((m, k) => playNote(c, mixer.guitar, { instrument: "nylon", midi: m, at: E + k * 0.075, duration: ring - k * 0.075, velocity: 0.55 - 0.03 * k, release: 0.9, pan: -0.1 + k * 0.06 }));
+  playNote(c, mixer.bass, { instrument: "bass", midi: 36 + mod(rp - 36, 12), at: E, duration: ring, velocity: 0.75, release: 0.6, lowpassHz: bassLp });
+  playNote(c, mixer.bells, { instrument: "piano", midi: 72 + mod(rp + 4 - 72, 12), at: E + 0.32, duration: 0.3, velocity: 0.28, release: 2, pan: 0.2 });
+  // The sung line lands on the tonic's third or root, whichever is nearer its last note.
+  let landing = 57 + mod(rp + 4 - 57, 12);
+  for (let m = 57; m <= 66; m++) {
+    const iv = mod(m - rp, 12);
+    if ((iv === 0 || iv === 4) && Math.abs(m - (prevLead ?? 62)) < Math.abs(landing - (prevLead ?? 62))) landing = m;
+  }
+  playNote(c, mixer.strings, { instrument: "strings", midi: landing, at: E + 0.05, duration: Math.max(0.3, ring - 0.4), velocity: 0.42, attack: 0.2, release: 1.2, pan: 0.12 });
 }
 
 // ── Lively (Oct 30): a produced-pop arrangement for the lively moods ───────
