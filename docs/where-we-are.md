@@ -1,5 +1,12 @@
 # Where we are — October 6, 2026
 
+## Music: "Sunlit" parked; decision to keep making our own music (Charlie, Dec 14, 2026)
+
+- **Sunlit is NOT in the Portal.** Three versions were built from a phone recording of a track Charlie likes ("Sunlit glade", from Uppbeat) and he didn't like any: v1 fingerpicked nylon in a major key ("sounds like a child's song"), v2 a minor-key tropical-house sibling of Sail ("needs more bass and less high staccato beats"), v3 in two mixes ("not a big fan of it"). All of it is on branch `sunlit-mood` (last commit f288d39), with the offline render harness in `scripts/music-harness/` on that branch only. Main's music is unchanged: nine moods.
+- **Why it stalled, so it isn't repeated**: the session can't hear, a phone recording hides the production, and the engine (FluidR3 GM samples + generated synth) is near its ceiling for polished electronic styles. Stop tuning by measurement; a new mood needs a better way to produce the sound first.
+- **Uppbeat is out for the Portal**: its licenses follow the publisher (creator plans cover Charlie's own channels only; client posting needs Pro/Business and safelists at most 10 YouTube channels). Charlie's decision: don't deal with licensing; **the Portal uses its own music**, and the open question is how to produce it better (options discussed: commissioned original tracks delivered as stems and fitted to the cuts by the Portal; a better instrument library for the composer; AI-generated tracks only after a terms check). Nothing chosen yet.
+- Charlie's Oct 23 rule still stands: no vibraphone or glockenspiel in any mood.
+
 ## Optional note on the ready email (Dec 14, 2026) — **PUSHED Dec 14** · admin only, Help unchanged · no migration
 
 - **Why**: Charlie delivered a drone video and had nowhere to say "this is just the drone video; the full video follows when it's finished."
