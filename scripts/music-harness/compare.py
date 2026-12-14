@@ -18,7 +18,7 @@ NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
 def render(mood, seed, dur, end, cuts, out, env=None):
     e = dict(os.environ)
     e.update(env or {})
-    r = subprocess.run(["node", f"{H}/dist/render-debug.cjs", out, mood, str(seed), str(dur), str(end), cuts], capture_output=True, text=True, env=e)
+    r = subprocess.run(["node", f"{H}/dist/render-{os.environ.get('BUNDLE', 'debug')}.cjs", out, mood, str(seed), str(dur), str(end), cuts], capture_output=True, text=True, env=e)
     if r.returncode:
         raise SystemExit(r.stderr)
     return json.loads(r.stdout)
@@ -53,7 +53,7 @@ def roman(root, pad, minor):
 
 def main():
     mood, seed, dur, end, cuts = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]), sys.argv[5]
-    tmp = f"/tmp/cmp_{mood}_{seed}"
+    tmp = f"/tmp/cmp_{os.environ.get('BUNDLE', 'debug')}_{mood}_{seed}"
     notes_file = tmp + "_notes.json"
     d = render(mood, seed, dur, end, cuts, tmp + ".wav", {"NOTES_OUT": notes_file})
     info = json.loads(d["debug"][0])
@@ -80,6 +80,7 @@ def main():
     sr, xall = analyze.read(tmp + "_all.wav")
     Lall = lufs(xall, sr, full)
     buses = {}
+    bass_band = None
     # Soloing a bus leaves what goes straight to the master (the sine sub / 808,
     # the noise risers): render that alone and subtract it (the PROBE path is linear).
     render(mood, seed, dur, end, cuts, tmp + "_none.wav", {"PROBE": "1", "SOLO": "__none"})
@@ -93,6 +94,14 @@ def main():
         if np.abs(xb).max() < 1e-6:
             continue
         buses[names.get(bus, bus)] = round(lufs(xb, sr, full) - Lall, 1)
+        if bus == "bass":
+            # The bass stem's level in 100-300 Hz against the whole mix's (power ratio, dB), over the full sections.
+            def band_pow(z):
+                zz = np.concatenate([z.mean(axis=1)[int(a * sr):int(b * sr)] for a, b in full])
+                Z = np.abs(np.fft.rfft(zz)) ** 2; fz = np.fft.rfftfreq(len(zz), 1 / sr)
+                return Z[(fz >= 100) & (fz < 300)].sum(), Z.sum()
+            bb, _ = band_pow(xb); ab, at = band_pow(xall)
+            bass_band = {"bass_stem_100_300_vs_mix_total_dB": round(10 * np.log10(bb / at), 1), "bass_share_of_mix_100_300_pct": round(100 * bb / ab, 1)}
     # spectrum of the final mix over the full sections
     _, x = analyze.read(tmp + ".wav")
     m = x.mean(axis=1)
@@ -102,9 +111,22 @@ def main():
         acc += np.abs(np.fft.rfft(seg[i:i + nfft] * w)) ** 2
     f = np.fft.rfftfreq(nfft, 1 / sr)
     tot = acc.sum()
-    bands = {"<120": (0, 120), "120-500": (120, 500), "500-2k": (500, 2000), "2k-6k": (2000, 6000), ">6k": (6000, 1e9)}
+    bands = {"<120": (0, 120), "120-300": (120, 300), "300-500": (300, 500), "500-2k": (500, 2000), "2k-6k": (2000, 6000), ">6k": (6000, 1e9)}
     spec = {k: round(100 * acc[(f >= lo) & (f < hi)].sum() / tot, 1) for k, (lo, hi) in bands.items()}
     centroid = round(float((f * acc).sum() / tot))
+    # Onsets per second above 1.5 kHz (spectral flux on those bins), full sections.
+    hop = 256; nf = 1024; wn = np.hanning(nf); fb = np.fft.rfftfreq(nf, 1 / sr) >= 1500
+    def hi_onsets(z):
+        fr = 1 + (len(z) - nf) // hop
+        S = np.array([np.abs(np.fft.rfft(z[i * hop:i * hop + nf] * wn))[fb] for i in range(fr)])
+        S = np.log1p(100 * S); fl = np.maximum(0, np.diff(S, axis=0)).sum(axis=1)
+        thr = np.median(fl) + np.std(fl)
+        pk = [i for i in range(1, len(fl) - 1) if fl[i] > thr and fl[i] >= fl[i - 1] and fl[i] > fl[i + 1]]
+        o = []
+        for q in pk:
+            if not o or (q - o[-1]) * hop / sr > 0.04: o.append(q)
+        return len(o)
+    hi_rate = round(sum(hi_onsets(m[int(a * sr):int(b * sr)]) for a, b in full) / sum(b - a for a, b in full), 2)
     # lead and piano
     lead_name = "pluck" if any(n["i"] == "pluck" for n in ns) else "synthlead"
     lead = sorted([n for n in ns if n["i"] == lead_name], key=lambda n: n["at"])
@@ -114,7 +136,10 @@ def main():
             return None
         inwin = sum(1 for n in lst if any(a <= n["at"] < b for a, b in wins))
         span = sum(b - a for a, b in wins)
-        return {"lowest": min(ms), "highest": max(ms), "median": float(np.median(ms)), "notes_per_s_full": round(inwin / span, 2), "count": len(ms)}
+        out = {"lowest": min(ms), "highest": max(ms), "median": float(np.median(ms)), "notes_per_s_full": round(inwin / span, 2), "count": len(ms)}
+        if "d" in lst[0]: out["median_len_s"] = round(float(np.median([n["d"] for n in lst])), 3)
+        if "dec" in lst[0]: out["median_decay_s"] = round(float(np.median([n["dec"] for n in lst])), 3)
+        return out
     piano = [n for n in ns if n["i"] == "piano"]
     # runs of 5+ in one direction, steps all <=2 (scale) or all 3-4 (triad), notes < 0.5 s apart
     runs = 0
@@ -143,7 +168,7 @@ def main():
         "key": NAMES[info["tonicPc"]] + (" minor" if minor else " major"),
         "sections": {k: round(v, 2) for k, v in P.items()}, "fullWindows": [(round(a, 2), round(b, 2)) for a, b in full],
         "chords": " ".join(seq),
-        "busesVsMix_LU": buses, "spectrum_pct": spec, "centroid_Hz": centroid,
+        "busesVsMix_LU": buses, "phoneBass": bass_band, "spectrum_pct": spec, "centroid_Hz": centroid, "onsets_above_1k5_per_s": hi_rate,
         "lead": stats(lead, full), "leadVoice": lead_name, "piano": stats(piano, full),
         "nursery": {
             "lead_above_C5_pct": round(100 * sum(1 for n in lead if n["m"] > 72) / max(1, len(lead)), 1),

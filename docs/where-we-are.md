@@ -1,6 +1,20 @@
 # Where we are — October 6, 2026
 
-## 10th music mood "Sunlit", v2 — a tropical-house sibling of Sail (Dec 14, 2026) — ON BRANCH sunlit-mood, NOT ON MAIN: waiting for Charlie to hear the v2 samples · no migration · typecheck clean · lint clean · rendered offline (Node harness), NOT BROWSER-TESTED · **Help PDF rebuild owed**
+## 10th music mood "Sunlit", v3 — v2 tuned for "more bass and less high staccato" (Dec 14, 2026) — ON BRANCH sunlit-mood, NOT ON MAIN: waiting for Charlie to hear the v3 samples · no migration · typecheck clean · lint clean · rendered offline (Node harness), NOT BROWSER-TESTED · **Help PDF rebuild owed**
+- **v3 (Dec 14, after Charlie heard v2: "needs more bass and less high staccato beats" — probably on a phone).** Sunlit only; all other moods bit-identical.
+  - **Bass (`bass: "line"`):** a bassline, not a pulse. For each of the bar's two chords it plays the root in E1–E2, then, by the plan's pattern, the fifth or a step into the next chord's root. Builds and the last bar hold the root.
+    - Finger bass plus a clean sine body led by its 2nd–5th harmonics, with the fundamental kept low in the blend (`bassTone`, 1 kHz low-pass). The bassline is high-passed at 60 Hz so the lowest fundamentals don't boom; the 100–300 Hz band carries it on a phone.
+    - It ducks gently under each kick (`bassPump`). The sine sub is up a little (`subGain` 2.2).
+  - **Hook:** 5–6 notes a bar with real rests (`pluckRhythm` v3, about 2.5 notes/s), each held to the next note.
+    - Rounder voice: mostly sine, 15 ms attack, 0.45–0.9 s decay, the filter much lower.
+    - A fourth lower (`hookRange` 56–69: nothing above A4).
+    - Delay return lower (`delayWet` 0.14; dotted-8th, low-passed).
+    - No Rhodes double (`noDouble`).
+  - **Piano (`chordStyle: "ring"`):** one chord per chord change, left to ring, from E3 (`chordLow` 52).
+  - **Kit:** hats on the 8ths with one 16th pickup a bar, shaker on the off-beat 8ths, both about 3.5 dB down (`softHats`). Clap top low-passed at 5 kHz (`softClap`). Kick and backbeat unchanged.
+  - **Harmony:** the sections cycle A, A′, C, C′ (16 chords, 8 bars). An answer always changes its second bar, so no 4-chord loop runs past 4 bars without a variation.
+  - **Mix / level:** re-set by measurement (bass about −5 LU against the mix, was −8.6). Drive −10 dB. Same loudness target as Sail. Samples: 30 s −11.6 LUFS / −1.5 dBTP, 60 s −11.5 LUFS / −1.5 dBTP.
+  - The v2 notes below still describe the arrangement. Where they differ (hook, piano, Rhodes double, bass, hats, levels), the v3 notes above win.
 
 - **v1 was turned down** (Charlie: "it sounds like a child's song"). It was a bright major key, I–IV–V-family chords, fingerpicked nylon 16ths and high piano notes. That code is gone. Charlie on his reference: the tune is carried by **a synth / electronic lead and piano or keys** (not guitar), it feels **tropical / beachy**, and the closest Portal mood is **Sail**.
 - **What it is now:** `sunlit` (label "Sunlit", blurb "Warm, tropical, unhurried — a minor-key island groove"). It plays **Sail's lively tropical-house arrangement** (`LIVE_STYLES.sunlit`): Sail's four-on-the-floor kit, clap on 2 and 4, 16th hats and shaker, off-beat bass with the sine sub, pumped pad, builds, a breakdown and a final section. Traits only from the reference; every progression and line comes from seeded generators. Studio engine only. Not the Auto default for any look.

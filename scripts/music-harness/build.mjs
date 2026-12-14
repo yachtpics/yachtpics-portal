@@ -31,7 +31,7 @@ function aliasPlugin(reelMusicPath, debug) {
         s = must(s, "    if (live) levelLoud(", `    if (${G}.__probe) { /* probe: no level pass */ }\n    else if (live) levelLoud(`);
         // Log the generated hook voices too (Sail's synth lead, Sunlit's pluck).
         s = must(s, "    const mix = c.createGain(); mix.gain.value = 0.33;", "    ((globalThis as any).__notes ||= []).push({ i: \"synthlead\", at: s0, m: midi, d: len, v: vel });\n    const mix = c.createGain(); mix.gain.value = 0.33;");
-        s = must(s, "    const decay = clamp(len + 0.12, 0.16, 0.3);", "    ((globalThis as any).__notes ||= []).push({ i: \"pluck\", at: s0, m: midi, d: len, v: vel });\n    const decay = clamp(len + 0.12, 0.16, 0.3);");
+        s = s.replace(/\n(    const decay = clamp\(len \+ [^\n]*\);)/, (_m, line) => `\n${line}\n    ((globalThis as any).__notes ||= []).push({ i: "pluck", at: s0, m: midi, d: len, dec: decay, v: vel });`);
         return { contents: s, loader: "ts" };
       });
       b.onLoad({ filter: /reelSampler\.ts$/ }, (a) => {
@@ -46,7 +46,12 @@ function aliasPlugin(reelMusicPath, debug) {
   };
 }
 
-for (const [name, file, debug] of [["repo", path.join(REPO_SRC, "lib/reelMusic.ts"), false], ["orig", path.join(H, "orig/reelMusic.ts"), false], ["debug", path.join(REPO_SRC, "lib/reelMusic.ts"), true]]) {
+const BUNDLES = [["repo", path.join(REPO_SRC, "lib/reelMusic.ts"), false], ["orig", path.join(H, "orig/reelMusic.ts"), false], ["debug", path.join(REPO_SRC, "lib/reelMusic.ts"), true]];
+// An earlier Sunlit, for before/after numbers: put `git show <rev>:src/lib/reelMusic.ts` at v2/reelMusic.ts.
+if (fs.existsSync(path.join(H, "v2/reelMusic.ts"))) BUNDLES.push(["debugv2", path.join(H, "v2/reelMusic.ts"), true]);
+// ONLY=name1,name2 builds just those (so a running comparison's bundle isn't rewritten under it).
+const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
+for (const [name, file, debug] of BUNDLES.filter(([n]) => !ONLY || ONLY.includes(n))) {
   await esbuild.build({
     entryPoints: [path.join(H, "render.ts")],
     bundle: true, platform: "node", format: "cjs", target: "node20",
