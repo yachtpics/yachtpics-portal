@@ -20,8 +20,12 @@ What it does
     drums   — Karoryfer Virtuosity Drums (kick, snare, cross-stick, hats,
               ride, crash, toms, shaker, tambourine) + a VCSL hand clap for
               "snap"; 2 velocity layers on kick, snare and hat
-    epiano, pad — copied unchanged from public/music/ (no clearly better
-              open source found).
+    pad     — copied unchanged from public/music/ (no clearly better open
+              source found).
+  Round two (Dec 15): epiano — a real Rhodes (jRhodes3d, CC BY 4.0: credit
+  required); ebass — a real electric bass (Growlybass); spic — short bowed
+  strings; alternate takes on the drums and harder toms; and new colors no
+  mood loads yet: violin, cello, horn, harp, upright, eguitar, timpani, hand.
   Every note: start trimmed to its onset, tuning corrected when more than
   4 cents off, a fade at its end, and its level set so each instrument (and
   each drum hit) measures the same K-weighted loudness as its v1 counterpart
@@ -92,7 +96,51 @@ SOURCES = {
         "author": "Karoryfer Samples, drummer Austin McMahon, Virtuosity Musical Instruments; Versilian Studios LLC (claps)",
         "license": "CC0 1.0",
         "url": "https://github.com/sfzinstruments/virtuosity_drums ; https://github.com/sgossner/VCSL",
-        "paths": ["Samples/{mid,kickmic,snaremic}/...", "Samples/perc/mid/{shaker,tambourine}/*", "VCSL: Idiophones/Struck Idiophones/Claps/SoloClap_vl2.wav"],
+        "paths": ["Samples/{mid,kickmic,snaremic,oh}/...", "Samples/perc/mid/{shaker,tambourine}/*", "VCSL: Idiophones/Struck Idiophones/Claps/SoloClap_vl*.wav"],
+    },
+    # Dec 15 (round two)
+    "ebass": {
+        "name": "Karoryfer Growlybass — sustained notes (Squier Jazz Bass, fingers, direct)",
+        "author": "Karoryfer Samples",
+        "license": "CC0 1.0",
+        "url": "https://github.com/sfzinstruments/karoryfer.growlybass",
+        "paths": ["sustain/*_{p,f}_rr1.wav"],
+    },
+    "epiano": {
+        "name": "jRhodes3d — 1977 Rhodes Mark I Stage 73, mono",
+        "author": "Jeff Learman",
+        "license": "CC BY 4.0 for the samples when distributed (credit required); CC0 for music made with them",
+        "url": "https://github.com/sfzinstruments/jlearman.jRhodes3d",
+        "credit": "Electric piano samples from jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d",
+        "paths": ["jRhodes3d-mono/A_*_{2,4}.flac"],
+    },
+    "spic, violin, cello, horn, harp, timpani": {
+        "name": "VS Chamber Orchestra 2: Community Edition — string sections spiccato, solo violin (arco vibrato), cello section, French horn sustain, concert harp, timpani",
+        "author": "Versilian Studios LLC / Sam Gossner & Simon Dalzell (Ivy Audio)",
+        "license": "CC0 1.0 (the readme asks for credit and that the samples not be sold on their own)",
+        "url": "https://github.com/sgossner/VSCO-2-CE",
+        "paths": ["Strings/{Cello,Viola,Violin} Section/{spic,Spic}/*", "Strings/Solo Violin/Arco Vib/*", "Strings/Harp/*", "Brass/F Horn/sus/*", "Percussion/Timpani/*"],
+    },
+    "upright": {
+        "name": "FreePats — Upright Piano KW (2022-02-21)",
+        "author": "Gonzalo and Roberto (roberto@zenvoid.org) for the FreePats project",
+        "license": "CC0 1.0",
+        "url": "https://github.com/freepats/upright-piano-kw",
+        "paths": ["samples/*v{L,H}.flac"],
+    },
+    "eguitar": {
+        "name": "Karoryfer Emilyguitar — clean electric guitar (flatwounds, direct)",
+        "author": "Karoryfer Samples (D. Smolken)",
+        "license": "CC0 1.0",
+        "url": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
+        "paths": ["notes/*_{mp,f}_rr1.wav"],
+    },
+    "hand": {
+        "name": "VCSL — congas, bongos, cajon, Tambourine 2, Bass Drum 1, Suspended Cymbal 1",
+        "author": "Versilian Studios LLC",
+        "license": "CC0 1.0",
+        "url": "https://github.com/sgossner/VCSL",
+        "paths": ["Membranophones/Struck Membranophones/{Conga,Bongos,Bass Drum 1}/*", "Idiophones/Struck Idiophones/{Cajon,Tambourine 2,Suspended Cymbal 1}/*"],
     },
 }
 
@@ -111,7 +159,8 @@ PACK_TRIM_DB = {"piano": 1.5}
 HIT_TRIM_DB = {"hat": -1.8, "hat_open": -1.8, "shaker": -1.8, "rim": -1.8, "snap": -1.8, "tamb": -1.8, "crash": -2.0}
 
 # MP3 bitrate per pack (mono). v1 used 80k everywhere.
-BITRATE = {"piano": "80k", "strings": "64k", "nylon": "80k", "bass": "80k", "drums": "96k"}
+BITRATE = {"piano": "80k", "strings": "64k", "nylon": "80k", "bass": "80k", "ebass": "80k", "epiano": "80k", "spic": "64k", "drums": "96k",
+           "violin": "64k", "cello": "64k", "horn": "64k", "harp": "80k", "upright": "80k", "eguitar": "80k", "timpani": "80k", "hand": "96k"}
 
 
 # ── Audio helpers ─────────────────────────────────────────────────────────
@@ -171,12 +220,12 @@ def kweight(x):
 # Where each pack's level is measured, seconds after the onset: about how long
 # the composer actually lets each kind of note sound (short piano, guitar and
 # bass notes; the sustain of a held string chord; a drum hit's body).
-MEASURE = {"piano": (0.0, 0.6), "nylon": (0.0, 0.5), "bass": (0.0, 0.35), "epiano": (0.0, 1.0), "strings": (0.5, 2.5), "pad": (0.5, 2.5), "drums": (0.0, 0.25)}
+MEASURE = {"piano": (0.0, 0.6), "nylon": (0.0, 0.5), "bass": (0.0, 0.35), "epiano": (0.0, 1.0), "strings": (0.5, 2.5), "pad": (0.5, 2.5), "drums": (0.0, 0.25), "ebass": (0.0, 0.35), "spic": (0.0, 0.25)}
 
 
 # K-weighting's 38 Hz high-pass would make the lowest bass notes measure far
 # quieter than they sound (and get boosted far too much): bass is measured flat.
-FLAT = {"bass"}
+FLAT = {"bass", "ebass"}
 
 
 def level(x, inst):
@@ -276,9 +325,12 @@ def pack_notes(folder, inst):
 def v1_reference():
     """Median K-weighted level per v1 instrument, and per drum hit."""
     ref = {}
-    for inst in ["piano", "strings", "nylon", "bass"]:
+    for inst in ["piano", "strings", "nylon", "bass", "epiano"]:
         _, notes = pack_notes(V1, inst)
         ref[inst] = float(np.median([level(x, inst) for _, x in notes]))
+    # Short strings: as loud, over their first quarter second, as v1's strings are over theirs.
+    _, notes = pack_notes(V1, "strings")
+    ref["spic"] = float(np.median([level(x, "spic") for _, x in notes]))
     _, notes = pack_notes(V1, "drums")
     ref["drums"] = {n["name"]: level(x, "drums") for n, x in notes}
     return ref
@@ -298,6 +350,9 @@ def build_piano(src, ref, log):
         midi = name_midi(nm)  # VCSL names: C4 = middle C (checked by pitch)
         if not (34 <= midi <= 96):
             continue
+        # Two layers. A third (vl4, the source's loudest) was tried Dec 15: +1.3 MB
+        # on every piano mood, which put Groove's first reel over 9 MB, for the
+        # few notes above velocity 0.8. Left out.
         for vl, ceil in (("vl2", 0.55), ("vl3", 1.0)):
             x = aligned_mono(load(f.replace("_vl2_", f"_{vl}_")))
             x = tune(x, midi, log=log, tag=f"piano {nm} {vl}")
@@ -387,6 +442,57 @@ def build_strings(src, ref, log):
     return {"hold": STR_HOLD, "release": STR_REL, "notes": notes}
 
 
+def build_spic(src, ref, log):
+    """Short bowed strings (spiccato) — cello, viola and violin sections blended as in build_strings, with
+    the source's two alternate bowings. For fast string figures (Cinematic's 8th-note ostinato on v2): a
+    sustain sample cut short has a soft bow attack and smears; a spiccato note starts and stops."""
+    base = os.path.join(src, "VSCO-2-CE/Strings")
+    sections = {
+        "cello": ("Cello Section/spic", r"^spic_([A-G]#?\d)_(v\d)_RR(\d)\.wav$"),
+        "viola": ("Viola Section/spic", r"^Violas_spic_([A-G]#?\d)_(v\d)_rr(\d)\.wav$"),
+        "violin": ("Violin Section/Spic", r"^VlnEns_Spic_([A-G]#?\d)_(v\d)_rr(\d)\.wav$"),
+    }
+    have = {}  # (section, layer tag, rr) → {midi: path}
+    for sec, (folder, pat) in sections.items():
+        for f in glob.glob(os.path.join(base, folder, "*.wav")):
+            m = re.match(pat, os.path.basename(f))
+            if m:
+                have.setdefault((sec, m.group(2), int(m.group(3))), {})[name_midi(m.group(1), c4=72)] = f
+
+    def weight(sec, m):
+        if sec == "cello":
+            return float(np.clip((72 - m) / 12, 0, 1))
+        if sec == "viola":
+            return float(min(np.clip((m - 46) / 6, 0, 1), np.clip((86 - m) / 10, 0, 1)))
+        return float(np.clip((m - 53) / 7, 0, 1))
+
+    notes = []
+    for m in range(40, 79, 2):
+        for tag, ceil in (("v1", 0.5), ("v2", 1.0)):
+            for rr in (1, 2):
+                mix, used = None, []
+                for sec in sections:
+                    w = weight(sec, m)
+                    cands = have.get((sec, tag, rr), {})
+                    if w <= 0 or not cands:
+                        continue
+                    sm = min(cands, key=lambda k: (abs(k - m), k < m))
+                    if abs(sm - m) > 4:
+                        continue
+                    x = aligned_mono(load(cands[sm]))
+                    x = tune(x, sm, 0.05, 0.3, log=log, tag="spic " + os.path.basename(cands[sm]))
+                    y = shift(x, m - sm)
+                    y = y[onset(y, -30):]
+                    y = y * 10 ** ((-20 - level(y, "spic")) / 20) * w
+                    used.append(f"{os.path.basename(cands[sm])}{'%+d' % (m - sm) if sm != m else ''}×{w:.2f}")
+                    n = int(0.9 * SR)
+                    y = np.pad(y, (0, max(0, n - len(y))))[:n]
+                    mix = y if mix is None else mix + y
+                x = trim_fade(mix, 0.9, 0.4, fade_in=0.002)
+                notes.append({"midi": m, "vel": ceil, "rr": rr - 1, "x": norm_to(x, "spic", ref["spic"]), "src": " + ".join(used)})
+    return {"hold": 0.5, "release": 0.4, "notes": notes}
+
+
 def build_nylon(src, ref, log):
     d = os.path.join(src, "spanish-classical-guitar/samples")
     have = {name_midi(os.path.basename(f)[:-5]): f for f in glob.glob(os.path.join(d, "*.flac"))}
@@ -415,6 +521,186 @@ def build_bass(src, ref, log):
     return {"hold": 2.0, "release": 0.6, "notes": notes}
 
 
+def build_ebass(src, ref, log):
+    """A real electric bass (Squier Jazz Bass, fingers, direct) beside the upright: moods choose (reelMusic V2_SWAP)."""
+    d = os.path.join(src, "karoryfer.growlybass/sustain")
+    notes = []
+    for nm in ["e2", "gb2", "a2", "c3", "eb3", "gb3", "a3", "c4", "eb4", "gb4", "a4", "c5"]:
+        midi = name_midi(nm) - 12  # Growlybass names are an octave above sounding pitch (checked by pitch)
+        for layer, ceil in (("p", 0.7), ("f", 1.0)):
+            f = os.path.join(d, f"{nm}_{layer}_rr1.wav")
+            x = load(f)[:, 0]
+            x = tune(x, midi, 0.15, 1.0, log=log, tag=f"ebass {nm} {layer}")
+            x = trim_fade(x, 2.6, 0.6)
+            notes.append({"midi": midi, "vel": ceil, "x": norm_to(x, "bass", ref["bass"]), "src": os.path.basename(f)})
+    return {"hold": 2.0, "release": 0.6, "notes": notes}
+
+
+def build_epiano(src, ref, log):
+    """A real Rhodes (1977 Mark I Stage 73, jRhodes3d mono) for the FluidR3 electric piano."""
+    d = os.path.join(src, "jlearman.jRhodes3d/jRhodes3d-mono")
+    notes = []
+    for f in sorted(glob.glob(os.path.join(d, "A_*_2.flac"))):
+        midi = int(os.path.basename(f)[2:5])
+        if midi < 35:
+            continue
+        for layer, ceil in (("2", 0.55), ("4", 1.0)):
+            g = f[:-7] + f"_{layer}.flac"
+            x = load(g)[:, 0]
+            x = tune(x, midi, 0.1, 0.8, log=log, tag="epiano " + os.path.basename(g))
+            x = trim_fade(x, 4.0, 0.8)
+            notes.append({"midi": midi, "vel": ceil, "x": norm_to(x, "epiano", ref["epiano"]), "src": os.path.basename(g)})
+    return {"hold": 3.0, "release": 1.0, "notes": notes}
+
+
+# ── New colors (Dec 15): packs no current mood loads; they cost nothing until a mood uses them ──
+# No v1 counterpart to match, so each is set to one fixed K-weighted level (sustained instruments
+# over their sustain, plucked/struck ones over their first 0.6 s, hits over 0.25 s), close to the
+# v2 piano's and strings' stored levels, so a future mood starts from a sensible balance.
+COLOR_LEVEL = {"sustain": -15.0, "pluck": -16.0, "hit": -18.0}
+MEASURE_OF = {"sustain": "strings", "pluck": "piano", "hit": "drums"}
+
+
+def pitched(name, items, kind, keep, fade, log, sustain=False, mono=aligned_mono, tune_win=(0.15, 1.0), hold=STR_HOLD):
+    """items: [(midi, vel ceiling or None, path)] → pack notes at one level, tuned, trimmed, faded."""
+    notes = []
+    for midi, ceil, path in items:
+        x = mono(load(path))
+        x = tune(x, midi, *tune_win, log=log, tag=f"{name} {os.path.basename(path)}")
+        if sustain:
+            x = trim_fade(flatten_sustain(x, t1=hold), hold + STR_REL, STR_REL, fade_in=0.004)
+        else:
+            x = trim_fade(x, keep, fade)
+        x = x * 10 ** ((COLOR_LEVEL[kind] - level(x, MEASURE_OF[kind])) / 20)
+        n = {"midi": midi, "x": x, "src": os.path.basename(path)}
+        if ceil is not None:
+            n["vel"] = ceil
+        notes.append(n)
+    return notes
+
+
+def build_violin(src, ref, log):
+    """Solo violin, sustain with vibrato (VSCO 2 CE), p and f."""
+    d = os.path.join(src, "VSCO-2-CE/Strings/Solo Violin/Arco Vib")
+    items = []
+    for f in sorted(glob.glob(os.path.join(d, "LLVln_ArcoVib_*_p.wav"))):
+        nm = re.search(r"_([A-G]#?\d)_p\.wav$", f).group(1)
+        items += [(name_midi(nm), 0.55, f), (name_midi(nm), 1.0, f.replace("_p.wav", "_f.wav"))]
+    return {"hold": STR_HOLD, "release": STR_REL, "notes": pitched("violin", items, "sustain", 0, 0, log, sustain=True, tune_win=(0.5, 2.5))}
+
+
+def build_cello(src, ref, log):
+    """The cello section alone (VSCO 2 CE; no CC0 solo cello was found), p and f — a darker line than the ensemble."""
+    d = os.path.join(src, "VSCO-2-CE/Strings/Cello Section/susvib")
+    items = []
+    for f in sorted(glob.glob(os.path.join(d, "susvib_*_v1_1.wav"))):
+        nm = re.search(r"susvib_([A-G]#?\d)_v1_1\.wav$", f).group(1)
+        items += [(name_midi(nm, c4=72), 0.55, f), (name_midi(nm, c4=72), 1.0, f.replace("_v1_1", "_v3_1"))]
+    return {"hold": STR_HOLD, "release": STR_REL, "notes": pitched("cello", items, "sustain", 0, 0, log, sustain=True, tune_win=(0.5, 2.5))}
+
+
+HORN_HOLD = 3.0
+
+
+def build_horn(src, ref, log):
+    """French horn, sustain (VSCO 2 CE), soft (v1) and loud (v3) — C2 to C4, every 3 semitones."""
+    d = os.path.join(src, "VSCO-2-CE/Brass/F Horn/sus")
+    items = []
+    for nm in ["C1", "D#1", "G1", "A#1", "D2", "F2", "A2", "C3"]:
+        m = name_midi(nm, c4=72)  # VSCO names are an octave low (checked by pitch: C1 = MIDI 36)
+        items += [(m, 0.55, os.path.join(d, f"MOHorn_sus_{nm}_v1_1.wav")), (m, 1.0, os.path.join(d, f"MOHorn_sus_{nm}_v3_1.wav"))]
+    # Some loud low notes are only ~4.5 s long: a shorter hold (the loop runs 1.5–2.5 s in).
+    return {"hold": HORN_HOLD, "release": STR_REL, "notes": pitched("horn", items, "sustain", 0, 0, log, sustain=True, tune_win=(0.5, 2.0), hold=HORN_HOLD)}
+
+
+def build_harp(src, ref, log):
+    """Concert harp (VSCO 2 CE), one layer, B1–A6."""
+    d = os.path.join(src, "VSCO-2-CE/Strings/Harp")
+    items = []
+    for f in sorted(glob.glob(os.path.join(d, "KSHarp_*.wav"))):
+        m = name_midi(re.search(r"KSHarp_([A-G]#?\d)_", f).group(1))
+        if 34 <= m <= 94:
+            items.append((m, None, f))
+    items.sort()
+    return {"hold": 3.0, "release": 1.0, "notes": pitched("harp", items, "pluck", 4.0, 1.0, log, tune_win=(0.05, 0.5))}
+
+
+def build_upright(src, ref, log):
+    """A soft upright piano (FreePats Upright Piano KW: a Kawai in a living room), soft and hard layers, A1–C7."""
+    d = os.path.join(src, "upright-piano-kw/samples")
+    items = []
+    for f in sorted(glob.glob(os.path.join(d, "*vL.flac"))):
+        m = name_midi(os.path.basename(f)[:-7])
+        if 33 <= m <= 96 and os.path.exists(f.replace("vL.flac", "vH.flac")):
+            items += [(m, 0.55, f), (m, 1.0, f.replace("vL.flac", "vH.flac"))]
+    items.sort()
+    return {"hold": 3.0, "release": 1.0, "notes": pitched("upright", items, "pluck", 4.0, 0.8, log, tune_win=(0.1, 0.8))}
+
+
+def build_eguitar(src, ref, log):
+    """Clean electric guitar (Karoryfer Emilyguitar, flatwounds, direct), mp and f, E2–D6."""
+    d = os.path.join(src, "karoryfer.emilyguitar/notes")
+    items = []
+    for f in sorted(glob.glob(os.path.join(d, "*_mp_rr1.wav"))):
+        m = name_midi(os.path.basename(f).split("_")[0])
+        if m >= 40:
+            items += [(m, 0.55, f), (m, 1.0, f.replace("_mp_", "_f_"))]
+    items.sort()
+    return {"hold": 2.5, "release": 0.8, "notes": pitched("eguitar", items, "pluck", 3.0, 0.8, log, mono=lambda x: x[:, 0], tune_win=(0.1, 0.8))}
+
+
+def loudest(x, win=0.5):
+    """K-weighted level (dB) of the loudest `win` seconds (for swells, which start from silence)."""
+    y = kweight(x)
+    n = int(win * SR)
+    e = np.convolve(y * y, np.ones(n) / n, mode="valid")
+    return 10 * np.log10(float(e.max()) + 1e-20)
+
+
+def hit_pack(entries, log):
+    """entries: [(name, midi, [paths: alternates], keep, fade)] → named hits at one level, alternates as rr.
+    Swells (names with "swell") are leveled on their loudest half second instead of their start."""
+    notes = []
+    for name, midi, paths, keep, fade in entries:
+        for k, p in enumerate(paths):
+            x = trim_fade(aligned_mono(load(p)), keep, fade, fade_in=0.0005)
+            have = loudest(x) if "swell" in name else level(x, "drums")
+            x = x * 10 ** ((COLOR_LEVEL["hit"] - have) / 20)
+            n = {"name": name, "midi": midi, "x": x, "src": os.path.basename(p)}
+            if len(paths) > 1:
+                n["rr"] = k
+            notes.append(n)
+    return notes
+
+
+def build_timpani(src, ref, log):
+    """Timpani (VSCO 2 CE): three drums, two alternates each, and a roll — for cinematic hits."""
+    d = os.path.join(src, "VSCO-2-CE/Percussion/Timpani")
+    e = [("timp_lo", 30, [f"{d}/Timpani2_Hit_v3_rr1_Sum.wav", f"{d}/Timpani2_Hit_v3_rr2_Sum.wav"], 4.0, 1.5),
+         ("timp_mid", 35, [f"{d}/Timpani5_Hit_v3_rr1_Sum.wav", f"{d}/Timpani5_Hit_v3_rr2_Sum.wav"], 4.0, 1.5),
+         ("timp_hi", 40, [f"{d}/Timpani4_Hit_v3_rr1_Sum.wav", f"{d}/Timpani4_Hit_v3_rr2_Sum.wav"], 4.0, 1.5),
+         ("timp_roll", 37, [f"{d}/Rolls/Timpani3_Roll_v3_rr1_Sum.wav"], 5.0, 1.5)]
+    return {"hold": 1.5, "release": 1.0, "notes": hit_pack(e, log)}
+
+
+def build_hand(src, ref, log):
+    """Hand and orchestral percussion (VCSL): congas, bongos, cajon, a second tambourine, a concert bass drum, cymbal swells."""
+    v = os.path.join(src, "VCSL")
+    M, I = f"{v}/Membranophones/Struck Membranophones", f"{v}/Idiophones/Struck Idiophones"
+    e = [("conga_hi", 62, [f"{M}/Conga/Quinto_HitN_v2_rr1_Sum.wav", f"{M}/Conga/Quinto_HitN_v2_rr2_Sum.wav"], 0.8, 0.3),
+         ("conga", 63, [f"{M}/Conga/Conga_HitN_v2_rr1_Sum.wav", f"{M}/Conga/Conga_HitN_v2_rr2_Sum.wav"], 0.8, 0.3),
+         ("conga_lo", 64, [f"{M}/Conga/Tumba_HitN_v2_rr1_Sum.wav", f"{M}/Conga/Tumba_HitN_v2_rr2_Sum.wav"], 0.9, 0.3),
+         ("bongo_hi", 60, [f"{M}/Bongos/BongoH_Hit1_v2_rr1_Mid.wav", f"{M}/Bongos/BongoH_Hit1_v2_rr2_Mid.wav"], 0.5, 0.2),
+         ("bongo_lo", 61, [f"{M}/Bongos/BongoL_Hit1_v2_rr1_Mid.wav", f"{M}/Bongos/BongoL_Hit1_v2_rr2_Mid.wav"], 0.6, 0.2),
+         ("cajon_bass", 35, [f"{I}/Cajon/Cajon_hit1_mp_rr1.wav", f"{I}/Cajon/Cajon_hit1_mp_rr2.wav"], 0.6, 0.2),
+         ("cajon_slap", 38, [f"{I}/Cajon/Cajon_hit3_mp_rr1.wav", f"{I}/Cajon/Cajon_hit3_mp_rr2.wav"], 0.5, 0.2),
+         ("tamb2", 54, [f"{I}/Tambourine 2/Tamb2_Hit_v1_rr1_Mid.wav", f"{I}/Tambourine 2/Tamb2_Hit_v2_rr2_Mid.wav"], 0.8, 0.3),
+         ("bass_drum", 36, [f"{M}/Bass Drum 1/BDrumNew_hit_v5_rr1_Sum.wav", f"{M}/Bass Drum 1/BDrumNew_hit_v5_rr2_Sum.wav"], 3.0, 1.2),
+         ("cymbal_swell", 52, [f"{I}/Suspended Cymbal 1/susCymb1_cresc_2s.wav"], 3.5, 1.2),
+         ("cymbal_swell_long", 57, [f"{I}/Suspended Cymbal 1/susCymb1_cresc_4s.wav"], 6.0, 1.5)]
+    return {"hold": 1.5, "release": 1.0, "notes": hit_pack(e, log)}
+
+
 def build_drums(src, ref, log):
     vd = os.path.join(src, "virtuosity_drums/Samples")
 
@@ -433,33 +719,56 @@ def build_drums(src, ref, log):
     def snare(kind, vl):
         return mic((f"snaremic/snare/snaremic_snare_{kind}_{vl}.flac", 1.0), (f"mid/snare/mid_snare_{kind}_{vl}.flac", 1.4))
 
-    hits = [  # name, [(vel ceiling, signal, keep s, fade s, source)]
-        ("kick", [(0.75, kick("vl2"), 0.6, 0.25, "kick snoff vl2 (kick mic + mid pair)"), (1.0, kick("vl3"), 0.6, 0.25, "kick snoff vl3")]),
-        ("kick2", [(None, kick("vl2", 2), 0.6, 0.25, "kick snoff vl2 rr2")]),
-        ("snare", [(0.3, snare("center", "vl10"), 0.55, 0.25, "snare center vl10 (snare mic + mid pair)"), (1.0, snare("center", "vl20"), 0.55, 0.25, "snare center vl20")]),
-        ("rim", [(None, snare("crossstick", "vl8"), 0.5, 0.2, "snare cross-stick vl8 (snare mic + mid pair)")]),
-        ("snap", [(None, None, 0.4, 0.15, "VCSL SoloClap_vl2")]),
-        ("hat", [(0.3, mic(("mid/hh/mid_hh_closed_vl2_rr1.flac", 1.0)), 0.3, 0.1, "hi-hat closed vl2"), (1.0, mic(("mid/hh/mid_hh_closed_vl3_rr1.flac", 1.0)), 0.3, 0.1, "hi-hat closed vl3")]),
-        ("hat_open", [(None, mic(("mid/hh/mid_hh_open_vl2_rr1.flac", 1.0)), 1.6, 0.6, "hi-hat open vl2")]),
-        ("shaker", [(None, mic(("perc/mid/shaker/LShaker_Shake1D_rr1_Mid.wav", 1.0)), 0.6, 0.2, "VSCO 2 Pro shaker (down)")]),
-        ("ride", [(None, mic(("mid/ride/mid_ride_ride_vl2_rr1.flac", 1.0)), 2.0, 1.0, "ride vl2")]),
-        ("tom_lo", [(None, mic(("mid/ltom/mid_ltom_center_vl8.flac", 1.0)), 1.2, 0.5, "low tom center vl8")]),
-        ("tom_hi", [(None, mic(("mid/htom/mid_htom_center_vl8.flac", 1.0)), 1.0, 0.4, "high tom center vl8")]),
-        ("crash", [(None, mic(("mid/crash/mid_crash_crash_vl2_rr1.flac", 1.0)), 3.0, 1.4, "crash vl2")]),
-        ("tamb", [(None, mic(("perc/mid/tambourine/Tamb1_Shake_rr1_Mid.wav", 1.0)), 1.0, 0.4, "VSCO 2 Pro tambourine")]),
+    def hh(kind, vl, rr):
+        return mic((f"mid/hh/mid_hh_{kind}_{vl}_rr{rr}.flac", 1.0))
+
+    def clap(vl):
+        return aligned_mono(load(os.path.join(src, f"VCSL/Idiophones/Struck Idiophones/Claps/SoloClap_{vl}.wav")))
+
+    def perc(p):
+        return mic((f"perc/mid/{p}", 1.0))
+
+    # name → [(vel ceiling, [alternates…], keep s, fade s, source)]. The first
+    # alternate of each layer is the hit of the first v2 build (Dec 14) — what
+    # Charlie heard; the others take turns after it (Dec 15, "no machine gun").
+    hits = [
+        ("kick", [(0.75, [kick("vl2", r) for r in (1, 2, 3, 4)], 0.6, 0.25, "kick snoff vl2 rr1-4 (kick mic + mid pair)"),
+                  (1.0, [kick("vl3", r) for r in (1, 2, 3, 4)], 0.6, 0.25, "kick snoff vl3 rr1-4")]),
+        ("kick2", [(None, [kick("vl2", 2)], 0.6, 0.25, "kick snoff vl2 rr2")]),
+        ("snare", [(0.3, [snare("center", v) for v in ("vl10", "vl9", "vl11")], 0.55, 0.25, "snare center vl10/9/11 (snare mic + mid pair)"),
+                   (1.0, [snare("center", v) for v in ("vl20", "vl19", "vl21")], 0.55, 0.25, "snare center vl20/19/21")]),
+        ("rim", [(None, [snare("crossstick", v) for v in ("vl8", "vl7", "vl9")], 0.5, 0.2, "snare cross-stick vl8/7/9")]),
+        ("snap", [(None, [clap(v) for v in ("vl2", "vl3", "vl1")], 0.4, 0.15, "VCSL SoloClap vl2/3/1")]),
+        ("hat", [(0.3, [hh("closed", "vl2", r) for r in (1, 2, 3, 4)], 0.3, 0.1, "hi-hat closed vl2 rr1-4"),
+                 (1.0, [hh("closed", "vl3", r) for r in (1, 2, 3, 4)], 0.3, 0.1, "hi-hat closed vl3 rr1-4")]),
+        ("hat_open", [(None, [hh("open", "vl2", 1)], 1.6, 0.6, "hi-hat open vl2")]),
+        # A shaker's strokes alternate down / up.
+        ("shaker", [(None, [perc(f"shaker/LShaker_Shake1{d}_rr{r}_Mid.wav") for r, d in ((1, "D"), (1, "U"), (2, "D"), (2, "U"))], 0.6, 0.2, "VSCO 2 Pro shaker, down/up strokes")]),
+        ("ride", [(None, [mic(("mid/ride/mid_ride_ride_vl2_rr1.flac", 1.0))], 2.0, 1.0, "ride vl2")]),
+        ("tom_lo", [(None, [mic(("mid/ltom/mid_ltom_center_vl8.flac", 1.0))], 1.2, 0.5, "low tom center vl8")]),
+        ("tom_hi", [(None, [mic(("mid/htom/mid_htom_center_vl8.flac", 1.0))], 1.0, 0.4, "high tom center vl8")]),
+        ("crash", [(None, [mic(("mid/crash/mid_crash_crash_vl2_rr1.flac", 1.0))], 3.0, 1.4, "crash vl2")]),
+        ("tamb", [(None, [perc(f"tambourine/Tamb1_Shake_rr{r}_Mid.wav") for r in (1, 2, 3, 4)], 1.0, 0.4, "VSCO 2 Pro tambourine rr1-4")]),
+        # Harder toms, mid pair + overheads (Dec 15) — for Cinematic's tom drive on v2 (reelMusic
+        # V2_MIX hitSwap): the vl8 mid-pair toms above have 13 dB less 2–6 kHz than v1's GM toms,
+        # and the drive lost its edge. Same level as tom_lo / tom_hi.
+        ("tom_lo_hard", [(None, [mic((f"mid/ltom/mid_ltom_center_{v}.flac", 1.0), (f"oh/ltom/oh_ltom_center_{v}.flac", 1.0)) for v in ("vl13", "vl12", "vl14")], 1.2, 0.5, "low tom center vl13/12/14 (mid pair + overheads)")]),
+        ("tom_hi_hard", [(None, [mic((f"mid/htom/mid_htom_center_{v}.flac", 1.0), (f"oh/htom/oh_htom_center_{v}.flac", 1.0)) for v in ("vl13", "vl12", "vl14")], 1.0, 0.4, "high tom center vl13/12/14 (mid pair + overheads)")]),
     ]
-    gm = {"kick": 36, "kick2": 35, "snare": 38, "rim": 37, "snap": 39, "hat": 42, "hat_open": 46, "shaker": 82, "ride": 51, "tom_lo": 45, "tom_hi": 48, "crash": 49, "tamb": 54}
+    gm = {"kick": 36, "kick2": 35, "snare": 38, "rim": 37, "snap": 39, "hat": 42, "hat_open": 46, "shaker": 82, "ride": 51, "tom_lo": 45, "tom_hi": 48, "crash": 49, "tamb": 54,
+          "tom_lo_hard": 45, "tom_hi_hard": 48}
     notes = []
     for name, layers in hits:
-        for ceil, x, keep, fo, what in layers:
-            if name == "snap":
-                x = aligned_mono(load(os.path.join(src, "VCSL/Idiophones/Struck Idiophones/Claps/SoloClap_vl2.wav")))
-            x = trim_fade(x, keep, fo, fade_in=0.0005)
-            x = norm_to(x, "drums", ref["drums"][name] + HIT_TRIM_DB.get(name, 0.0))
-            n = {"name": name, "midi": gm[name], "x": x, "src": what}
-            if ceil is not None:
-                n["vel"] = ceil
-            notes.append(n)
+        for ceil, alts, keep, fo, what in layers:
+            for k, x in enumerate(alts):
+                x = trim_fade(x, keep, fo, fade_in=0.0005)
+                x = norm_to(x, "drums", ref["drums"][name.replace("_hard", "")] + HIT_TRIM_DB.get(name, 0.0))
+                n = {"name": name, "midi": gm[name], "x": x, "src": f"{what} [{k + 1}/{len(alts)}]"}
+                if ceil is not None:
+                    n["vel"] = ceil
+                if len(alts) > 1:
+                    n["rr"] = k
+                notes.append(n)
     return {"hold": 1.5, "release": 1.0, "notes": notes}
 
 
@@ -475,6 +784,11 @@ def encode(x, br):
     return r.stdout
 
 
+def SORT(n):
+    """Index order: by pitch/name, then layer, then alternate (the sampler takes the first match)."""
+    return (n["midi"], n.get("name", ""), n.get("vel", 0), n.get("rr", 0))
+
+
 def write_pack(out, inst, pack):
     # Real recordings have sharper attacks than the v1 renders: at v1's
     # loudness some notes would clip. The whole pack is stored lower, by the
@@ -485,13 +799,15 @@ def write_pack(out, inst, pack):
         for n in pack["notes"]:
             n["x"] = n["x"] * 10 ** (-head / 20)
     blob, notes = bytearray(), []
-    for n in sorted(pack["notes"], key=lambda n: (n["midi"], n.get("name", ""), n.get("vel", 0))):
+    for n in sorted(pack["notes"], key=SORT):
         data = encode(n["x"], BITRATE[inst])
         e = {"midi": n["midi"], "offset": len(blob), "length": len(data), "seconds": round(len(n["x"]) / SR, 2)}
         if "name" in n:
             e = {"name": n["name"], **e}
         if "vel" in n:
             e["vel"] = n["vel"]
+        if "rr" in n:
+            e["rr"] = n["rr"]
         notes.append(e)
         blob += data
     open(os.path.join(out, f"{inst}.bin"), "wb").write(blob)
@@ -500,7 +816,7 @@ def write_pack(out, inst, pack):
     if abs(gain) > 1e-6:
         e["gainDb"] = round(gain, 2)
     return {**e,
-            "sources": [n["src"] for n in sorted(pack["notes"], key=lambda n: (n["midi"], n.get("name", ""), n.get("vel", 0)))]}
+            "sources": [n["src"] for n in sorted(pack["notes"], key=SORT)]}
 
 
 def build(src, out):
@@ -513,16 +829,24 @@ def build(src, out):
         "sampleRate": SR,
         "license": {
             "summary": "Built for YachtPics by scripts/build_music_packs_v2.py from openly licensed recordings. "
-                       "piano, strings, nylon, bass, drums: CC0 1.0 (public domain dedication). "
-                       "epiano, pad: rendered from FluidR3_GM.sf2 by Frank Wen (MIT), unchanged from v1.",
+                       "Every pack is CC0 1.0 (public domain dedication) except: epiano — jRhodes3d samples, CC BY 4.0 "
+                       "when the samples are distributed (credit below required; music made with them is CC0); "
+                       "pad — rendered from FluidR3_GM.sf2 by Frank Wen (MIT), unchanged from v1.",
             "sources": [dict(instrument=k, **{a: b for a, b in v.items() if a != "paths"}) for k, v in SOURCES.items()]
-            + [{"instrument": "epiano, pad", "name": "FluidR3_GM.sf2 (Electric Piano 1, Pad 2 warm), copied from public/music/", "author": "Frank Wen", "license": "MIT"}],
-            "credit": "Instrument samples: Versilian Studios (VCSL, VS Chamber Orchestra 2 CE), Karoryfer Samples (Meatbass, Virtuosity Drums), FreePats (Spanish Classical Guitar), Frank Wen (FluidR3).",
+            + [{"instrument": "pad", "name": "FluidR3_GM.sf2 (Pad 2 warm), copied from public/music/", "author": "Frank Wen", "license": "MIT"}],
+            "credit": "Instrument samples: Versilian Studios (VCSL, VS Chamber Orchestra 2 CE), Karoryfer Samples (Meatbass, Growlybass, "
+                      "Emilyguitar, Virtuosity Drums), FreePats (Spanish Classical Guitar, Upright Piano KW), Frank Wen (FluidR3). "
+                      "Electric piano samples from jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d",
+            "credit_required": ["jRhodes3d (CC BY 4.0): the epiano pack — the credit line above, wherever the Portal shows credits"],
         },
         "instruments": {},
     }
     log = []
-    builders = {"piano": build_piano, "strings": build_strings, "nylon": build_nylon, "bass": build_bass, "drums": build_drums}
+    builders = {"piano": build_piano, "strings": build_strings, "nylon": build_nylon, "bass": build_bass, "ebass": build_ebass,
+                "epiano": build_epiano, "spic": build_spic, "drums": build_drums,
+                # New colors — no current mood loads these.
+                "violin": build_violin, "cello": build_cello, "horn": build_horn, "harp": build_harp,
+                "upright": build_upright, "eguitar": build_eguitar, "timpani": build_timpani, "hand": build_hand}
     sources_detail = {}
     for inst, fn in builders.items():
         pack = fn(src, ref, log)
@@ -530,7 +854,7 @@ def build(src, out):
         sources_detail[inst] = e.pop("sources")
         index["instruments"][inst] = e
         print(f"{inst}: {len(e['notes'])} notes, {os.path.getsize(os.path.join(out, inst + '.bin')) / 1024:.0f} KB, gainDb {e.get('gainDb', 0):+.1f} (headroom + mix trim)")
-    for inst in ["epiano", "pad"]:
+    for inst in ["pad"]:
         shutil.copyfile(os.path.join(V1, v1["instruments"][inst]["file"]), os.path.join(out, v1["instruments"][inst]["file"]))
         index["instruments"][inst] = v1["instruments"][inst]
     json.dump(index, open(os.path.join(out, "index.json"), "w"), separators=(",", ":"))
@@ -562,11 +886,20 @@ def click_score(x, i, w=64):
     return float(np.abs(x[i] - x[i - 1]) / (np.median(d) + 1e-9)) if i > 0 else 0.0
 
 
+# How each pack is checked: hit kits (no pitch), looped sustains (loop checks), the rest by pitch.
+HIT_PACKS = {"drums", "timpani", "hand"}
+LOOP_PACKS = {"strings", "violin", "cello", "horn"}
+# Which measuring window each pack's level is checked with.
+CHECK_MEASURE = {"violin": "strings", "cello": "strings", "horn": "strings", "harp": "piano", "upright": "piano", "eguitar": "piano", "timpani": "drums", "hand": "drums"}
+# Pitch window (s after onset) for the tuning check.
+PITCH_WIN = {"strings": (0.5, 2.5), "violin": (0.5, 2.5), "cello": (0.5, 2.5), "horn": (0.5, 2.0), "piano": (0.15, 1.0), "spic": (0.05, 0.3), "harp": (0.05, 0.5)}
+
+
 def check(out):
     ix = json.load(open(os.path.join(out, "index.json")))
     bad, report = [], {}
     for inst, e in ix["instruments"].items():
-        if inst in ("epiano", "pad"):
+        if inst == "pad":
             continue
         _, notes = pack_notes(out, inst)
         rows = []
@@ -574,19 +907,19 @@ def check(out):
             o = sampler_onset(x)
             body = x[o:]
             r = {"midi": n["midi"], "name": n.get("name"), "vel": n.get("vel"), "seconds": round(len(x) / SR, 2),
-                 "level": round(level(x, "drums" if inst == "drums" else inst), 2),
+                 "level": round(level(x, CHECK_MEASURE.get(inst, inst)), 2),
                  "peak_db": round(20 * np.log10(np.max(np.abs(x)) + 1e-12), 1),
                  "start_jump": round(float(np.max(np.abs(body[:3]))) if len(body) > 3 else 0.0, 4),
                  "end_level_db": round(20 * np.log10(np.max(np.abs(x[-int(0.01 * SR):])) + 1e-12), 1)}
-            if inst != "drums":
-                a, b = (0.5, 2.5) if inst == "strings" else (0.15, 1.0) if inst == "piano" else (0.1, 0.8)
+            if inst not in HIT_PACKS:
+                a, b = PITCH_WIN.get(inst, (0.1, 0.8))
                 f = f0_near(x, n["midi"], a, b)
                 r["cents"] = round(float(cents(f, n["midi"])), 1) if np.isfinite(f) else None
                 if r["cents"] is None or abs(r["cents"]) > 10:
                     bad.append(f"{inst} {n['midi']} vel {n.get('vel')}: tuning {r['cents']} cents")
             if r["end_level_db"] > -50:
                 bad.append(f"{inst} {n.get('name') or n['midi']}: ends at {r['end_level_db']} dBFS (cut off?)")
-            if inst == "strings":
+            if inst in LOOP_PACKS:
                 hold = e["hold"]
                 bsec = min(o / SR + hold - LOOP_BEFORE_OFF, len(x) / SR - 0.1)
                 a_ = int((o / SR + LOOP_FROM) * SR)
@@ -601,12 +934,12 @@ def check(out):
                 rms_b = np.sqrt(np.mean(x[b_ - xf: b_] ** 2)); rms_a = np.sqrt(np.mean(x[a_ - xf: a_] ** 2))
                 r["loop_level_step_db"] = round(float(20 * np.log10((rms_a + 1e-12) / (rms_b + 1e-12))), 2)
                 if abs(r["loop_level_step_db"]) > 2:
-                    bad.append(f"strings {n['midi']} vel {n.get('vel')}: level steps {r['loop_level_step_db']} dB at the loop")
+                    bad.append(f"{inst} {n['midi']} vel {n.get('vel')}: level steps {r['loop_level_step_db']} dB at the loop")
                 if r["loop_click"] > 8:
-                    bad.append(f"strings {n['midi']} vel {n.get('vel')}: loop click score {r['loop_click']}")
+                    bad.append(f"{inst} {n['midi']} vel {n.get('vel')}: loop click score {r['loop_click']}")
             rows.append(r)
         # Level vs neighbors (same layer, same instrument).
-        if inst != "drums":
+        if inst not in HIT_PACKS:
             for layer in sorted(set(r["vel"] for r in rows), key=lambda v: (v is None, v)):
                 rs = [r for r in rows if r["vel"] == layer]
                 for k, r in enumerate(rs):
@@ -622,7 +955,7 @@ def check(out):
         lv = [r["level"] for r in rows]
         cs = [abs(r["cents"]) for r in rows if r.get("cents") is not None]
         print(f"{inst}: {len(rows)} notes, level {min(lv):.1f}…{max(lv):.1f} dB" + (f", worst tuning {max(cs):.1f} cents" if cs else "")
-              + (f", worst loop click score {max(r['loop_click'] for r in rows):.1f}" if inst == "strings" else ""))
+              + (f", worst loop click score {max(r['loop_click'] for r in rows):.1f}" if inst in LOOP_PACKS else ""))
     print("PROBLEMS:" if bad else "All notes pass.", *bad, sep="\n  ")
     return not bad
 

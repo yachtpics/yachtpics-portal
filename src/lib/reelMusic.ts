@@ -52,7 +52,7 @@
  * voices; the studio voicing of each mood is listed at STUDIO_INSTRUMENTS.
  */
 import type { StyleKey } from "@/lib/reelStyles";
-import { discardNotes, flushNotes, loadInstruments, playHit, playNote, type DrumHit, type InstrumentName, type SampledInstrument } from "@/lib/reelSampler";
+import { discardNotes, flushNotes, loadInstruments, playHit, playNote, type DrumHit, type ExtraHit, type ExtraInstrument, type FlushOptions, type InstrumentName, type PackName, type PackSet, type SampledInstrument } from "@/lib/reelSampler";
 
 export type MusicMood = "calm" | "cinematic" | "elegant" | "upbeat" | "groove" | "lift" | "coastal" | "coastal_drive" | "sail";
 export type MusicChoice = "off" | "auto" | MusicMood;
@@ -407,6 +407,100 @@ const STUDIO_INSTRUMENTS: Record<MusicMood, InstrumentName[]> = {
 };
 
 /**
+ * Which set of instrument packs each mood plays in the studio engine
+ * (Dec 2026 experiment — see src/lib/reelSampler.ts and docs/where-we-are.md).
+ * "v1": the FluidR3 packs in public/music/ (live). "v2": the real recordings
+ * in public/music-v2/. THE one place to move a mood onto v2. Every mood is on
+ * "v1" until Charlie approves it by ear AND the v2 packs are in the
+ * `portal-assets` bucket.
+ */
+export const MUSIC_PACKS_BY_MOOD: Record<MusicMood, PackSet> = {
+  calm: "v1",
+  cinematic: "v1",
+  elegant: "v1",
+  upbeat: "v1",
+  groove: "v1",
+  lift: "v1",
+  coastal: "v1",
+  coastal_drive: "v1",
+  sail: "v1",
+};
+
+/**
+ * v2 only: a pack a mood plays in place of one of the composer's
+ * instruments. The v2 "bass" is an upright (pizzicato); moods whose bass line
+ * is an electric part — sustained, offbeat or 808-doubling — play the
+ * electric bass instead, and so does Cinematic (the upright's lack of
+ * midrange left its low end undefined; Dec 15).
+ */
+const V2_SWAP: Partial<Record<MusicMood, Partial<Record<SampledInstrument, PackName>>>> = {
+  cinematic: { bass: "ebass" },
+  groove: { bass: "ebass" },
+  lift: { bass: "ebass" },
+  coastal_drive: { bass: "ebass" },
+  sail: { bass: "ebass" },
+};
+
+/**
+ * v2 only: a mood's mix changes for the real recordings (Dec 15). Cinematic
+ * on v2 was "washed out, too many instruments playing over each other": full
+ * string sections and a real Steinway through sends set for thin FluidR3
+ * samples. Measured fix — see docs/where-we-are.md.
+ */
+type V2Mix = {
+  /** Keys bus (Cinematic's string chords and ostinato): high-pass, low-mid cut, sends. */
+  keysHp?: number; keysCut?: number; keysHall?: number; keysDelay?: number;
+  /** Strings bus (pad, counter-lines): high-pass, low-mid cut, hall send. */
+  stringsHp?: number; stringsCut?: number; stringsHall?: number;
+  /** Pluck bus (the hook — strings and piano in Cinematic's big sections): delay and hall sends. */
+  pluckDelay?: number; pluckHall?: number;
+  /** Kit bus: a high shelf from 1.2 kHz, dB (the recorded toms and kick have far less attack than GM's). */
+  kitPresence?: number;
+  /** Bass bus low-pass, Hz (default 2500): the electric bass is recorded direct and bright. */
+  bassLp?: number;
+  /** Keys bus: a low shelf at 150 Hz, dB (real cello-section chords from G2 carry far more fundamental). */
+  keysLowShelf?: number;
+  /** The pad's level in the full sections, as a velocity factor (the string chords hold the harmony there). */
+  padInDrops?: number;
+  /** Drop the pad's octave-up strings doubling in the final section. */
+  noPadOctave?: boolean;
+  /** Hits of the v2 kit played in place of the composer's (Cinematic: harder toms). */
+  hitSwap?: Partial<Record<DrumHit, ExtraHit>>;
+  /** Who plays Cinematic's 8th-note string ostinato (default the sustained strings). */
+  ostinatoVoice?: ExtraInstrument;
+};
+const V2_MIX: Partial<Record<MusicMood, V2Mix>> = {
+  // The electric bass (recorded direct) measured 28–36 dB more 2–6 kHz than the FluidR3 finger bass
+  // in these moods: a lower bass-bus low-pass keeps its definition without the string clank.
+  groove: { bassLp: 1500 },
+  lift: { bassLp: 1500 },
+  sail: { bassLp: 1500 },
+  coastal_drive: { bassLp: 1500 },
+  cinematic: {
+    keysHp: 110, keysCut: -3, keysHall: 0.12, keysDelay: 0.15,
+    stringsCut: -3, stringsHall: 0.28,
+    pluckDelay: 0.25,
+    keysLowShelf: -4,
+    kitPresence: 10,
+    bassLp: 1000,
+    hitSwap: { tom_lo: "tom_lo_hard", tom_hi: "tom_hi_hard" },
+    padInDrops: 0, noPadOctave: true,
+    ostinatoVoice: "spic",
+  },
+};
+
+/** The packs, swap and mix changes the studio engine uses for a mood. */
+function studioPacks(mood: MusicMood): { set: PackSet; names: PackName[]; flush: FlushOptions; mix: V2Mix | undefined } {
+  const set = MUSIC_PACKS_BY_MOOD[mood];
+  if (set !== "v2") return { set, names: STUDIO_INSTRUMENTS[mood], flush: {}, mix: undefined };
+  const swap = V2_SWAP[mood] ?? {};
+  const mix = V2_MIX[mood];
+  const names = STUDIO_INSTRUMENTS[mood].map((n): PackName => (n === "drums" ? n : swap[n] ?? n));
+  if (mix?.ostinatoVoice) names.push(mix.ostinatoVoice);
+  return { set, names, flush: { set, swap, hitSwap: mix?.hitSwap }, mix };
+}
+
+/**
  * Studio level into the master's saturation and compressor, in dB per mood:
  * set by measurement (Oct 23) so the mix's peaks reach about -0.5 dBFS at the
  * saturation — under 1 dB taken off the very loudest moments — and the
@@ -518,7 +612,7 @@ type StudioMix = {
   plan: DevPlan;
 };
 
-function makeStudio(c: BaseAudioContext, master: AudioNode, delayIn: AudioNode, rand: () => number, hallSec: number, duckBed: boolean, mood: MusicMood, plan: DevPlan): StudioMix {
+function makeStudio(c: BaseAudioContext, master: AudioNode, delayIn: AudioNode, rand: () => number, hallSec: number, duckBed: boolean, mood: MusicMood, plan: DevPlan, v2?: V2Mix): StudioMix {
   const trim = (b: StudioBus) => STUDIO_TRIM[b] * Math.pow(10, (STUDIO_MIX[mood][b] ?? 0) / 20);
   const filt = (type: BiquadFilterType, f: number, q = 0.7, gainDb = 0) => {
     const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = gainDb; return b;
@@ -574,21 +668,27 @@ function makeStudio(c: BaseAudioContext, master: AudioNode, delayIn: AudioNode, 
 
   const mix: StudioMix = {
     bedIn, bedOut, bedDuck, hall, rand, plan,
-    strings: bus({ hp: 110, dip: true, trim: trim("strings"), hall: 0.4, room: 0.06 }),
-    keys: bus({ hp: 90, trim: trim("keys"), room: 0.22, hall: 0.2, delay: 0.5, duck: true }),
+    strings: v2
+      ? bus({ hp: v2.stringsHp ?? 110, dip: true, shelves: v2.stringsCut ? [["peaking", 280, v2.stringsCut]] : undefined, trim: trim("strings"), hall: v2.stringsHall ?? 0.4, room: 0.06 })
+      : bus({ hp: 110, dip: true, trim: trim("strings"), hall: 0.4, room: 0.06 }),
+    keys: v2
+      ? bus({ hp: v2.keysHp ?? 90, shelves: ([["lowshelf", 150, v2.keysLowShelf ?? 0], ["peaking", 280, v2.keysCut ?? 0]] as [BiquadFilterType, number, number][]).filter((x) => x[2] !== 0), trim: trim("keys"), room: 0.22, hall: v2.keysHall ?? 0.2, delay: v2.keysDelay ?? 0.5, duck: true })
+      : bus({ hp: 90, trim: trim("keys"), room: 0.22, hall: 0.2, delay: 0.5, duck: true }),
     // Coastal moods (owner's ear, Oct 23: "a little tinny"): the nylon gets a
     // 120 Hz high-pass, +1.5 dB of low-mid warmth at 250 Hz and -2 dB above 6 kHz.
     guitar: mood === "coastal" || mood === "coastal_drive"
       ? bus({ hp: 120, shelves: [["lowshelf", 250, 1.5], ["highshelf", 6000, -2]], trim: trim("guitar"), room: 0.3, hall: 0.12, delay: 0.3, duck: true })
       : bus({ hp: 110, trim: trim("guitar"), room: 0.3, hall: 0.12, delay: 0.3, duck: true }),
     bells: bus({ hp: 250, trim: trim("bells"), hall: 0.5, delay: 0.25 }),
-    bass: bus({ lp: 2500, trim: trim("bass") }),
+    bass: bus({ lp: v2?.bassLp ?? 2500, trim: trim("bass") }),
     // The sampled kicks carry ~9 dB more energy around 50 Hz than the classic
     // ones (measured): phones can't play it and it costs the limiter headroom,
     // so it's shelved down, keeping the punch above 80 Hz.
-    kit: bus({ hp: 40, subShelf: -4, trim: trim("kit"), room: 0.12 }),
+    kit: v2?.kitPresence
+      ? bus({ hp: 40, subShelf: -4, shelves: [["highshelf", 1200, v2.kitPresence]], trim: trim("kit"), room: 0.12 })
+      : bus({ hp: 40, subShelf: -4, trim: trim("kit"), room: 0.12 }),
     perc: bus({ hp: 300, trim: trim("perc"), room: 0.2, hall: 0.06 }),
-    pluck: bus({ hp: 200, shelves: [["highshelf", 8000, -1.5]], trim: trim("pluck"), room: 0.15, hall: 0.18, delay: 0.5, duck: true }),
+    pluck: bus({ hp: 200, shelves: [["highshelf", 8000, -1.5]], trim: trim("pluck"), room: 0.15, hall: v2?.pluckHall ?? 0.18, delay: v2?.pluckDelay ?? 0.5, duck: true }),
     duck: (t: number) => {
       if (!(t >= 0) || !isFinite(t)) return;
       ducked.forEach((d) => {
@@ -758,7 +858,8 @@ export async function composeReelMusic(opts: ComposeOptions): Promise<AudioBuffe
   if ((opts.engine ?? "studio") === "studio") {
     let ready = false;
     try {
-      await loadInstruments(STUDIO_INSTRUMENTS[opts.mood], opts.onLoadProgress);
+      const sp = studioPacks(opts.mood);
+      await loadInstruments(sp.names, opts.onLoadProgress, sp.set);
       ready = true;
     } catch (err) {
       console.warn("Reel music: instruments unavailable; using the classic sound.", err);
@@ -795,6 +896,8 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
     : MOOD[opts.mood];
   /** The lively arrangement's style (studio Upbeat, Groove, Coastal Drive, Sail — Oct 30); null otherwise. */
   const live: LiveStyle | null = studio ? LIVE_STYLES[opts.mood] ?? null : null;
+  /** The studio's set of packs for this mood (v1 = the live sound) and, on v2, its swaps and mix changes. */
+  const packs = studioPacks(opts.mood);
   const groove = opts.mood === "groove";
   const lift = opts.mood === "lift";
   const coastalDrive = opts.mood === "coastal_drive";
@@ -1005,7 +1108,7 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
 
     // The studio's buses and rooms (null in the classic engine). Lift and
     // Coastal already pump the bed under their kicks, so only the keys dip there.
-    const mixer = studio ? makeStudio(c, master, delayIn, srand, p.reverbSec * 1.35, !lift && !coastal && !sail, opts.mood, plan as DevPlan) : null;
+    const mixer = studio ? makeStudio(c, master, delayIn, srand, p.reverbSec * 1.35, !lift && !coastal && !sail, opts.mood, plan as DevPlan, packs.mix) : null;
     /** Where reverb sends go: the studio's hall, or the classic room. */
     const verb: AudioNode = mixer ? mixer.hall : reverb;
     delayRet.connect(verb);
@@ -1473,7 +1576,7 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
 
     if (live && livePlan && mixer) {
       composeLivelyLayers({
-        c, master, noise, mixer, style: live, plan: livePlan, dur, beat, bar, phase: grid.phase, E, segs, tonicPc, cuts, minor,
+        c, master, noise, mixer, style: live, plan: livePlan, dur, beat, bar, phase: grid.phase, E, segs, tonicPc, cuts, minor, v2mix: packs.mix,
       });
     }
 
@@ -1541,7 +1644,7 @@ async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<Audi
     }
 
     // Studio: decode what the queued notes need and build them (before rendering).
-    if (mixer) await flushNotes(c);
+    if (mixer) await (packs.set === "v2" ? flushNotes(c, packs.flush) : flushNotes(c));
 
     const rendered = await new Promise<AudioBuffer>((resolve, reject) => {
       c.oncomplete = (e) => resolve(e.renderedBuffer);
@@ -3399,8 +3502,11 @@ function composeLivelyLayers(g: {
   dur: number; beat: number; bar: number; phase: number; E: number; segs: Seg[]; tonicPc: number;
   /** The reel's cuts (Cinematic hits them) and whether the key is minor. */
   cuts: number[]; minor: boolean;
+  /** v2 packs: the mood's mix changes (undefined on v1 — the live sound). */
+  v2mix?: V2Mix;
 }) {
   const { c, master, noise, mixer, style: S, plan: P, dur, beat, bar, phase, E, segs, tonicPc } = g;
+  const v2 = g.v2mix;
   const rnd = mixer.rand;
   const s8 = beat / 2, s16 = beat / 4;
   const chordAt = (t: number): Chord => {
@@ -3709,7 +3815,7 @@ function composeLivelyLayers(g: {
     for (let e8 = 0; e8 < 8; e8++) {
       const t = b0 + e8 * s8;
       if (t < 0 || t >= E - 0.05 || preDropBeat(t) || (lastBar && e8 >= 4)) continue;
-      playNote(c, chordIn, { lowpassHz: 20000, instrument: "strings", midi: r + pat[e8], at: t, duration: s8 * 0.85, velocity: vv((e8 % 2 === 0 ? 0.62 : 0.48) * (isDrop(s) ? 1 : 0.8)), attack: 0.01, release: 0.15, pan: (e8 % 2 ? 0.25 : -0.25) });
+      playNote(c, chordIn, { lowpassHz: 20000, instrument: v2?.ostinatoVoice ?? "strings", midi: r + pat[e8], at: t, duration: s8 * 0.85, velocity: vv((e8 % 2 === 0 ? 0.62 : 0.48) * (isDrop(s) ? 1 : 0.8)), attack: 0.01, release: 0.15, pan: (e8 % 2 ? 0.25 : -0.25) });
     }
   };
 
@@ -3895,8 +4001,9 @@ function composeLivelyLayers(g: {
       const at = Math.max(0, b0);
       if (padEnd - at > 0.05) vt.forEach((m, i) => {
         const pan = (i / Math.max(1, vt.length - 1) - 0.5) * 1.1;
-        playNote(c, padIn, { instrument: S.padInstr ?? "pad", midi: m, at, duration: padEnd - at, velocity: padVel, attack: k === 0 ? 0.3 : 0.08, release: 0.6, pan, detuneCents: i % 2 ? 6 : -6 });
-        if ((s === "breakdown" && !S.soloBreak) || s === "drop2") playNote(c, counterIn, { instrument: "strings", midi: m + 12, at: at + 0.02, duration: padEnd - at, velocity: s === "breakdown" ? 0.42 : 0.3, attack: 0.25, release: 0.8, pan: -pan });
+        const pv = v2?.padInDrops !== undefined && isDrop(s) ? padVel * v2.padInDrops : padVel;
+        if (pv > 0) playNote(c, padIn, { instrument: S.padInstr ?? "pad", midi: m, at, duration: padEnd - at, velocity: pv, attack: k === 0 ? 0.3 : 0.08, release: 0.6, pan, detuneCents: i % 2 ? 6 : -6 });
+        if (((s === "breakdown" && !S.soloBreak) || s === "drop2") && !(v2?.noPadOctave && s === "drop2")) playNote(c, counterIn, { instrument: "strings", midi: m + 12, at: at + 0.02, duration: padEnd - at, velocity: s === "breakdown" ? 0.42 : 0.3, attack: 0.25, release: 0.8, pan: -pan });
       });
     }
     if (S.chords !== "pad" && s !== "end" && !(S.soloBreak && s === "breakdown")) {

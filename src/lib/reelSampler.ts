@@ -19,8 +19,9 @@
  *     rate — decodeAudioData on the 48 kHz OfflineAudioContext resamples the
  *     44.1 kHz files for us) and builds the nodes, in queue order.
  *
- * Dec 14, 2026: a second set of packs from real recordings (public/music-v2/,
- * with velocity layers) can be switched on with MUSIC_PACKS below — off.
+ * Dec 2026: a second set of packs from real recordings (public/music-v2/,
+ * with velocity layers and alternate hits) can be switched on per mood —
+ * MUSIC_PACKS_BY_MOOD in reelMusic.ts; every mood is on v1.
  *
  * Always queuing (even when every buffer is already decoded) keeps the node
  * graph — and so the rendered audio — identical whether or not this is the
@@ -33,9 +34,25 @@ import { assetUrl } from "./assetBase";
 export type SampledInstrument = "piano" | "epiano" | "strings" | "pad" | "nylon" | "bass" | "vibes" | "glock";
 export type InstrumentName = SampledInstrument | "drums";
 export type DrumHit = "kick" | "kick2" | "snare" | "rim" | "snap" | "hat" | "hat_open" | "shaker" | "ride" | "tom_lo" | "tom_hi" | "crash" | "tamb";
+/**
+ * Packs that only the v2 set has (Dec 2026): stand-ins a mood can swap in
+ * for one of the composer's instruments (see flushNotes' `swap`), and new
+ * colors no current mood plays yet.
+ */
+export type ExtraInstrument = "ebass" | "spic" | "cello" | "violin" | "harp" | "horn" | "upright" | "eguitar";
+/** Extra kits of hits (v2 only), played with playHit's `kit`. */
+export type ExtraKit = "timpani" | "hand";
+/** Hits only the v2 packs have: harder toms in the drum kit, and the extra kits' hits. */
+export type ExtraHit = "tom_lo_hard" | "tom_hi_hard" | "timp_lo" | "timp_mid" | "timp_hi" | "timp_roll"
+  | "conga_hi" | "conga" | "conga_lo" | "bongo_hi" | "bongo_lo" | "cajon_bass" | "cajon_slap" | "tamb2" | "bass_drum" | "cymbal_swell" | "cymbal_swell_long";
+/** Any pack name an index can hold. */
+export type PackName = InstrumentName | ExtraInstrument | ExtraKit;
+/** The two sets of instrument packs (see PACK_FOLDER). */
+export type PackSet = "v1" | "v2";
 
 export type NoteOptions = {
-  instrument: SampledInstrument;
+  /** One of the composer's instruments — or, on the v2 packs only, an extra one (ExtraInstrument). */
+  instrument: SampledInstrument | ExtraInstrument;
   midi: number;
   /** Start, seconds on the context's clock (clamped to ≥ 0). */
   at: number;
@@ -55,7 +72,10 @@ export type NoteOptions = {
 };
 
 export type HitOptions = {
-  name: DrumHit;
+  /** A hit of the kit (v2 only: ExtraHit names, from `kit`). */
+  name: DrumHit | ExtraHit;
+  /** v2 only: which kit — "drums" (default), "timpani" or "hand". */
+  kit?: "drums" | ExtraKit;
   at: number;
   velocity: number;
   pan?: number;
@@ -76,31 +96,29 @@ export type HitOptions = {
  * velocities up to `vel` (0–1); the loudest layer also takes anything above.
  * Notes without it are the only recording of their pitch (v1 packs).
  */
-type NoteEntry = { midi: number; name?: string; offset: number; length: number; seconds: number; vel?: number };
+type NoteEntry = { midi: number; name?: string; offset: number; length: number; seconds: number; vel?: number; rr?: number };
 /** `gainDb` (v2 packs only): a level trim for the whole instrument, set when the pack is built. */
 type InstrumentEntry = { file: string; hold: number; release: number; notes: NoteEntry[]; gainDb?: number };
-type SampleIndex = { sampleRate: number; instruments: Partial<Record<InstrumentName, InstrumentEntry>> };
+type SampleIndex = { sampleRate: number; instruments: Partial<Record<PackName, InstrumentEntry>> };
 
 /**
- * Which instrument packs the studio engine plays (Dec 14, 2026 experiment).
+ * The two sets of instrument packs (Dec 2026 experiment). Which set a mood
+ * plays is chosen per mood in reelMusic.ts (MUSIC_PACKS_BY_MOOD) and passed
+ * to loadInstruments / flushNotes; everything defaults to "v1".
  *   "v1" — public/music/: rendered from the FluidR3 GM soundfont. LIVE.
  *   "v2" — public/music-v2/: real instrument recordings (Steinway B piano,
  *          VSCO 2 string sections, a FreePats nylon guitar, Karoryfer's
- *          upright bass and drum kit), denser sampling, velocity layers.
- *          Built by scripts/build_music_packs_v2.py. NOT LIVE: it waits on
- *          Charlie's ear, and on the packs being uploaded to `portal-assets`.
- * With "v1" the output is bit-identical to before this switch existed: the
- * layer and trim code below only acts on fields that only v2 packs have.
+ *          upright bass and drum kit, …), denser sampling, velocity layers,
+ *          alternate hits. Built by scripts/build_music_packs_v2.py.
+ * With "v1" the output is bit-identical to before the v2 set existed: the
+ * layer, alternate and trim code below only acts on fields only v2 packs have.
+ *
+ * Each set's index and packs come from the same place — the Supabase
+ * `portal-assets` bucket when NEXT_PUBLIC_ASSETS_BASE is set, otherwise
+ * same-origin /music/ or /music-v2/ — so they can't drift apart (and
+ * checkPack below still verifies every pack).
  */
-export const MUSIC_PACKS = "v1" as "v1" | "v2";
-
-/**
- * The instrument index and its .bin packs: the Supabase `portal-assets`
- * bucket when NEXT_PUBLIC_ASSETS_BASE is set, otherwise same-origin /music/
- * (or /music-v2/). The index and the packs always come from the same place,
- * so they can't drift apart (and checkPack below still verifies every pack).
- */
-const MUSIC_BASE = assetUrl(MUSIC_PACKS === "v2" ? "music-v2/" : "music/");
+const PACK_FOLDER: Record<PackSet, string> = { v1: "music/", v2: "music-v2/" };
 
 /**
  * Default release per instrument, seconds. Not the index's `release` (that is
@@ -109,11 +127,13 @@ const MUSIC_BASE = assetUrl(MUSIC_PACKS === "v2" ? "music-v2/" : "music/");
  * after the key comes up, by ear for each kind of instrument. Callers that
  * want a pedal pass `release` themselves.
  */
-const DEFAULT_RELEASE: Record<SampledInstrument, number> = {
+const DEFAULT_RELEASE: Record<SampledInstrument | ExtraInstrument, number> = {
   piano: 0.45, epiano: 0.4, strings: 0.9, pad: 1.4, nylon: 0.35, bass: 0.1, vibes: 0.9, glock: 0.7,
+  // v2 extras (Dec 15).
+  ebass: 0.1, spic: 0.15, cello: 0.9, violin: 0.9, harp: 0.8, horn: 0.6, upright: 0.45, eguitar: 0.35,
 };
 /** Sustained instruments that loop, so a chord can be held for any length. */
-const LOOPED: Record<string, true> = { strings: true, pad: true };
+const LOOPED: Record<string, true> = { strings: true, pad: true, cello: true, violin: true, horn: true };
 /** The loop region starts this far in (past the attack) and ends this far before the note-off. */
 const LOOP_FROM = 1.5;
 const LOOP_BEFORE_OFF = 0.5;
@@ -149,6 +169,24 @@ export function pickLayer(notes: { midi: number; name?: string; vel?: number }[]
     if (velocity <= n.vel && (fit < 0 || n.vel < (notes[fit].vel as number))) fit = k;
   }
   return fit >= 0 ? fit : top;
+}
+
+/**
+ * Alternate recordings (v2 drums): notes that share `i`'s pitch/name and
+ * layer and carry `rr` take turns — the `count`-th use plays alternate
+ * `count % n`. The count runs in queue order, so a render is still the same
+ * every time. A note without `rr` is returned unchanged.
+ */
+export function pickAlternate(notes: { midi: number; name?: string; vel?: number; rr?: number }[], i: number, count: number): number {
+  const base = notes[i];
+  if (!base || base.rr === undefined) return i;
+  const alts: number[] = [];
+  for (let k = 0; k < notes.length; k++) {
+    const n = notes[k];
+    if (n.midi === base.midi && n.name === base.name && n.vel === base.vel && n.rr !== undefined) alts.push(k);
+  }
+  alts.sort((a, b) => (notes[a].rr as number) - (notes[b].rr as number));
+  return alts.length ? alts[count % alts.length] : i;
 }
 
 /** playbackRate that turns the sampled note into `midi` (plus a detune in cents). */
@@ -194,30 +232,45 @@ export function loopRegion(onset: number, hold: number, bufferSec: number): [num
 
 // ── Loading ────────────────────────────────────────────────────────────────
 
-let indexPromise: Promise<SampleIndex> | null = null;
-let indexLoaded: SampleIndex | null = null;
-const binPromises = new Map<InstrumentName, Promise<ArrayBuffer>>();
-const bins = new Map<InstrumentName, ArrayBuffer>();
+/** What has been fetched, per set of packs. */
+type SetState = {
+  base: string;
+  indexPromise: Promise<SampleIndex> | null;
+  indexLoaded: SampleIndex | null;
+  binPromises: Map<PackName, Promise<ArrayBuffer>>;
+  bins: Map<PackName, ArrayBuffer>;
+};
+const setStates: Partial<Record<PackSet, SetState>> = {};
 
-function loadIndex(): Promise<SampleIndex> {
-  if (!indexPromise) {
-    indexPromise = fetch(MUSIC_BASE + "index.json")
+function stateOf(set: PackSet): SetState {
+  let st = setStates[set];
+  if (!st) {
+    st = { base: assetUrl(PACK_FOLDER[set]), indexPromise: null, indexLoaded: null, binPromises: new Map(), bins: new Map() };
+    setStates[set] = st;
+  }
+  return st;
+}
+
+function loadIndex(st: SetState): Promise<SampleIndex> {
+  if (!st.indexPromise) {
+    const p = fetch(st.base + "index.json")
       .then((r) => {
         if (!r.ok) throw new Error(`Instrument index: HTTP ${r.status}`);
         return r.json() as Promise<SampleIndex>;
       })
       .then((ix) => {
         if (!ix || typeof ix !== "object" || !ix.instruments) throw new Error("Instrument index is malformed.");
-        indexLoaded = ix;
+        st.indexLoaded = ix;
         return ix;
       });
+    st.indexPromise = p;
     // A failed fetch (offline, blocked) is retried next time rather than cached.
-    indexPromise.catch(() => { indexPromise = null; });
+    p.catch(() => { st.indexPromise = null; });
   }
-  return indexPromise;
+  return st.indexPromise;
 }
 
-function entryOf(ix: SampleIndex, name: InstrumentName): InstrumentEntry {
+function entryOf(ix: SampleIndex, name: PackName): InstrumentEntry {
   const e = ix.instruments[name];
   if (!e || !Array.isArray(e.notes) || e.notes.length === 0) throw new Error(`No samples for “${name}”.`);
   return e;
@@ -236,7 +289,7 @@ function packBytes(e: InstrumentEntry): number {
  * from its .bin would otherwise decode the tail of one note into the head of
  * the next (that happened: Oct 23, index.json was off by one file's tag).
  */
-function checkPack(name: InstrumentName, e: InstrumentEntry, buf: ArrayBuffer) {
+function checkPack(name: PackName, e: InstrumentEntry, buf: ArrayBuffer) {
   const u8 = new Uint8Array(buf);
   if (u8.length < packBytes(e)) throw new Error(`The “${name}” samples are incomplete.`);
   e.notes.forEach((n) => {
@@ -247,12 +300,12 @@ function checkPack(name: InstrumentName, e: InstrumentEntry, buf: ArrayBuffer) {
   });
 }
 
-function loadBin(ix: SampleIndex, name: InstrumentName, onBytes?: (n: number) => void): Promise<ArrayBuffer> {
-  const have = binPromises.get(name);
+function loadBin(st: SetState, ix: SampleIndex, name: PackName, onBytes?: (n: number) => void): Promise<ArrayBuffer> {
+  const have = st.binPromises.get(name);
   if (have) return have;
   const e = entryOf(ix, name);
   const p = (async () => {
-    const res = await fetch(MUSIC_BASE + e.file);
+    const res = await fetch(st.base + e.file);
     if (!res.ok) throw new Error(`“${name}” samples: HTTP ${res.status}`);
     let buf: ArrayBuffer;
     const reader = onBytes && res.body ? res.body.getReader() : null;
@@ -273,11 +326,11 @@ function loadBin(ix: SampleIndex, name: InstrumentName, onBytes?: (n: number) =>
       buf = await res.arrayBuffer();
     }
     checkPack(name, e, buf);
-    bins.set(name, buf);
+    st.bins.set(name, buf);
     return buf;
   })();
-  binPromises.set(name, p);
-  p.catch(() => { binPromises.delete(name); });
+  st.binPromises.set(name, p);
+  p.catch(() => { st.binPromises.delete(name); });
   return p;
 }
 
@@ -287,20 +340,22 @@ function loadBin(ix: SampleIndex, name: InstrumentName, onBytes?: (n: number) =>
  * Rejects if anything can't be fetched — the composer then falls back to
  * its classic (oscillator) sound.
  */
-export async function loadInstruments(names: InstrumentName[], onProgress?: (fraction: number) => void): Promise<void> {
+export async function loadInstruments(names: PackName[], onProgress?: (fraction: number) => void, set: PackSet = "v1"): Promise<void> {
+  const st = stateOf(set);
   const wanted = names.filter((n, i) => names.indexOf(n) === i);
-  const ix = await loadIndex();
+  const ix = await loadIndex(st);
   const sizes = wanted.map((n) => packBytes(entryOf(ix, n)));
   const total = Math.max(1, sizes.reduce((a, b) => a + b, 0));
-  const got = wanted.map((n, i) => (bins.has(n) ? sizes[i] : 0));
+  const got = wanted.map((n, i) => (st.bins.has(n) ? sizes[i] : 0));
   const report = () => { if (onProgress) onProgress(Math.min(1, got.reduce((a, b) => a + b, 0) / total)); };
   report();
-  await Promise.all(wanted.map((n, i) => loadBin(ix, n, (b) => { got[i] = Math.min(sizes[i], b); report(); }).then(() => { got[i] = sizes[i]; report(); })));
+  await Promise.all(wanted.map((n, i) => loadBin(st, ix, n, (b) => { got[i] = Math.min(sizes[i], b); report(); }).then(() => { got[i] = sizes[i]; report(); })));
 }
 
 /** Whether every one of `names` is already in memory (no fetch needed). */
-export function instrumentsLoaded(names: InstrumentName[]): boolean {
-  return !!indexLoaded && names.every((n) => bins.has(n));
+export function instrumentsLoaded(names: PackName[], set: PackSet = "v1"): boolean {
+  const st = stateOf(set);
+  return !!st.indexLoaded && names.every((n) => st.bins.has(n));
 }
 
 // ── Decoding ───────────────────────────────────────────────────────────────
@@ -313,7 +368,7 @@ type Voice = {
   loop: [number, number] | null;
 };
 
-/** Decoded voices, by `${sampleRate}|${instrument}|${note index}` (+ "|rev" for a reversed hit). */
+/** Decoded voices, by `${set base}|${sampleRate}|${pack}|${note index}` (+ "|rev" for a reversed hit). */
 const voices = new Map<string, Promise<Voice>>();
 
 function decode(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
@@ -370,17 +425,17 @@ function reversed(ctx: BaseAudioContext, buf: AudioBuffer, onset: number): Audio
   return out;
 }
 
-function voiceFor(ctx: BaseAudioContext, ix: SampleIndex, inst: InstrumentName, i: number, reverse: boolean): Promise<Voice> {
-  const key = `${ctx.sampleRate}|${inst}|${i}${reverse ? "|rev" : ""}`;
+function voiceFor(ctx: BaseAudioContext, st: SetState, ix: SampleIndex, inst: PackName, i: number, reverse: boolean): Promise<Voice> {
+  const key = `${st.base}|${ctx.sampleRate}|${inst}|${i}${reverse ? "|rev" : ""}`;
   const have = voices.get(key);
   if (have) return have;
   const p = (async (): Promise<Voice> => {
     if (reverse) {
-      const fwd = await voiceFor(ctx, ix, inst, i, false);
+      const fwd = await voiceFor(ctx, st, ix, inst, i, false);
       return { buffer: reversed(ctx, fwd.buffer, fwd.onset), onset: 0, midi: fwd.midi, loop: null };
     }
     const e = entryOf(ix, inst);
-    const bin = bins.get(inst);
+    const bin = st.bins.get(inst);
     if (!bin) throw new Error(`“${inst}” samples aren't loaded.`);
     const n = e.notes[i];
     // slice() copies, which decodeAudioData needs: it detaches what it is given.
@@ -455,40 +510,62 @@ function chain(ctx: BaseAudioContext, src: AudioBufferSourceNode, dest: AudioNod
 }
 
 /** A level with the pack's own trim for `inst` (v2 packs); untouched when the pack has none (v1). */
-function trimmed(ix: SampleIndex, inst: InstrumentName, level: number): number {
+function trimmed(ix: SampleIndex, inst: PackName, level: number): number {
   const db = ix.instruments[inst]?.gainDb;
   return typeof db === "number" && Number.isFinite(db) && db !== 0 ? level * Math.pow(10, db / 20) : level;
 }
+
+/** How flushNotes plays the queue (all optional; the defaults are the live sound). */
+export type FlushOptions = {
+  /** Which set of packs (default "v1"). */
+  set?: PackSet;
+  /** Play another pack in place of one of the composer's instruments (e.g. bass → ebass). */
+  swap?: Partial<Record<SampledInstrument, PackName>>;
+  /** Play another hit of the kit in place of one of the composer's (e.g. tom_lo → tom_lo_hard). */
+  hitSwap?: Partial<Record<DrumHit, ExtraHit>>;
+};
 
 /**
  * Decode what the queued notes need, then build them, in the order they were
  * queued. Call once, after all scheduling and before startRendering().
  * Rejects if a needed note can't be decoded.
  */
-export async function flushNotes(ctx: BaseAudioContext): Promise<number> {
+export async function flushNotes(ctx: BaseAudioContext, opts: FlushOptions = {}): Promise<number> {
   const jobs = queues.get(ctx) ?? [];
   queues.delete(ctx);
   if (jobs.length === 0) return 0;
-  const ix = indexLoaded ?? (await loadIndex());
+  const st = stateOf(opts.set ?? "v1");
+  const ix = st.indexLoaded ?? (await loadIndex(st));
 
   // Which sampled note each job plays.
+  const uses = new Map<string, number>();
+  const alternate = (inst: PackName, notes: NoteEntry[], i: number) => {
+    if (notes[i].rr === undefined) return i;
+    const k = `${inst}|${i}`;
+    const c = uses.get(k) ?? 0;
+    uses.set(k, c + 1);
+    return pickAlternate(notes, i, c);
+  };
   const picks = jobs.map((j) => {
     if (j.kind === "note") {
-      const e = entryOf(ix, j.o.instrument);
+      const inst: PackName = opts.swap?.[j.o.instrument as SampledInstrument] ?? j.o.instrument;
+      const e = entryOf(ix, inst);
       const midis = e.notes.map((n) => n.midi);
       const midi = foldIntoRange(j.o.midi, midis[0], midis[midis.length - 1]);
-      return { inst: j.o.instrument as InstrumentName, i: pickLayer(e.notes, nearestSample(midis, midi), j.o.velocity), midi, reverse: false };
+      return { inst, i: alternate(inst, e.notes, pickLayer(e.notes, nearestSample(midis, midi), j.o.velocity)), midi, reverse: false };
     }
-    const e = entryOf(ix, "drums");
-    const first = e.notes.findIndex((n) => n.name === j.o.name);
-    if (first < 0) throw new Error(`No “${j.o.name}” in the drum kit.`);
-    const i = pickLayer(e.notes, first, j.o.velocity);
-    return { inst: "drums" as InstrumentName, i, midi: e.notes[i].midi, reverse: !!j.o.reverse };
+    const kit: PackName = j.o.kit ?? "drums";
+    const e = entryOf(ix, kit);
+    const hitName: string = opts.hitSwap?.[j.o.name as DrumHit] ?? j.o.name;
+    const first = e.notes.findIndex((n) => n.name === hitName);
+    if (first < 0) throw new Error(`No “${hitName}” in the ${kit === "drums" ? "drum kit" : kit}.`);
+    const i = alternate(kit, e.notes, pickLayer(e.notes, first, j.o.velocity));
+    return { inst: kit, i, midi: e.notes[i].midi, reverse: !!j.o.reverse };
   });
   const need = new Map<string, Promise<Voice>>();
   picks.forEach((p) => {
     const k = `${p.inst}|${p.i}|${p.reverse ? 1 : 0}`;
-    if (!need.has(k)) need.set(k, voiceFor(ctx, ix, p.inst, p.i, p.reverse));
+    if (!need.has(k)) need.set(k, voiceFor(ctx, st, ix, p.inst, p.i, p.reverse));
   });
   const keys = Array.from(need.keys());
   const done = await Promise.all(keys.map((k) => need.get(k)!));
@@ -533,7 +610,7 @@ export async function flushNotes(ctx: BaseAudioContext): Promise<number> {
     const o = j.o;
     const rate = Math.pow(2, (o.pitch ?? 0) / 12);
     const len = Math.max(0.005, (v.buffer.duration - v.onset) / rate);
-    const peak = trimmed(ix, "drums", velocityGain(o.velocity));
+    const peak = trimmed(ix, p.inst, velocityGain(o.velocity));
     if (!(peak > 1e-5)) return;
     const src = ctx.createBufferSource();
     src.buffer = v.buffer;
