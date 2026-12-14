@@ -1,5 +1,14 @@
 # Where we are — October 6, 2026
 
+## Optional note on the ready email (Dec 14, 2026) — **PUSHED Dec 14** · admin only, Help unchanged · no migration
+
+- **Why**: Charlie delivered a drone video and had nowhere to say "this is just the drone video; the full video follows when it's finished."
+- **Where**: admin listing page header (`AdminListingDetail.tsx`). Next to "Send ready email" there is a quiet **Add a note** button. It opens a small box under that row of controls, with a counter and **Remove note**. With a note typed, the button reads "Send ready email with note". The note goes to all three ready emails (broker, assistant, brokerage admin) and is cleared after a send that reached someone.
+- **Limit**: 600 characters (`READY_NOTE_MAX` in `src/lib/readyEmailNote.ts`, shared by the page and the routes). The routes trim it, keep at most one blank line in a row, and cut it at 600.
+- **In the email**: a tan panel with a gold left rule and the label "A NOTE FROM YACHTPICS", placed after the opening lines and just above the main button. All text is escaped; line breaks are kept. Not in the subject, not in push notifications. Without a note the email HTML is byte-for-byte what it was. The email log records `note: true` and `noteLength` (not the text).
+- **Other callers**: `src/app/admin/listings/new/page.tsx` (auto ready email after the broker-invite flow) posts to notify-broker without a note and is unchanged.
+- **Help: no change**: the control is admin-only; brokers only see the note inside the email.
+
 ## Decision (Charlie, Dec 12, 2026): brokerage plans have no free trial — PUSHED
 
 - Team and Office bill from the day they start. `BROKERAGE_TRIAL_DAYS` in `src/lib/plans.ts` is now 0 (it was 30 days on a brokerage's first plan; no brokerage had ever started one). `/api/brokerage/checkout` sends no `trial_period_days` when it is 0. Admin → Rates says "Team and Office plans: no free trial."

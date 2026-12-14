@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logEmail } from "@/lib/logEmail";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { reelNudgeHtml } from "@/lib/reelNudgeEmail";
+import { cleanReadyNote, readyNoteHtml } from "@/lib/readyEmailNote";
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,6 +20,10 @@ export async function POST(req: NextRequest) {
     // When the broker route also runs it pushes the assistants itself; on an
     // assistant-only send the admin page asks this route to do it instead.
     const push: boolean = body?.push === true;
+    // Optional note from the admin page. Email only: never in the subject or
+    // the push. Empty gives "", so the HTML is unchanged.
+    const note = cleanReadyNote(body?.note);
+    const noteHtml = readyNoteHtml(note);
 
     // Get listing + broker info
     const { data: listing, error } = await supabase
@@ -90,7 +95,7 @@ export async function POST(req: NextRequest) {
           ? `${assistant.first_name} ${assistant.last_name ?? ""}`.trim()
           : "there";
 
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f7f8f9;margin:0;padding:40px 20px;"><div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.1);"><div style="background:#050b14;padding:32px 40px;"><p style="margin:0;font-size:20px;font-weight:600;color:#ffffff;letter-spacing:0.5px;">YachtPics <span style="color:#c39e4e;">Portal</span></p></div><div style="padding:40px;"><h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#111827;">${copy.headingPrefix} ${brokerName}, ${assistantName}</h1><p style="margin:0 0 24px;font-size:15px;color:#6b7280;line-height:1.6;">${copy.blurb}</p><p style="margin:0 0 32px;font-size:15px;color:#6b7280;line-height:1.6;">You can view, organize, and send the slideshow directly from the listing.</p><a href="${portalUrl}" style="display:inline-block;background:#c39e4e;color:#050b14;text-decoration:none;font-weight:600;font-size:15px;padding:14px 28px;border-radius:8px;">View Listing &rarr;</a>${reelNudge}</div><div style="padding:24px 40px;border-top:1px solid #f3f4f6;"><p style="margin:0 0 8px;font-size:13px;color:#9ca3af;">YachtPics &middot; Professional Yacht Photography<br>Questions? Reply to this email or visit <a href="https://yachtpics.com" style="color:#84662a;">yachtpics.com</a></p><p style="margin:0;font-size:11px;color:#d1d5db;line-height:1.5;">&copy; ${year} YachtPics. All photos and videos remain the intellectual property of YachtPics. Your payment grants a non-exclusive, non-transferable license to advertise the specific vessel shown. Sharing or transferring these files to any third party without a separate written license from YachtPics is prohibited.</p></div></div></body></html>`;
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f7f8f9;margin:0;padding:40px 20px;"><div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.1);"><div style="background:#050b14;padding:32px 40px;"><p style="margin:0;font-size:20px;font-weight:600;color:#ffffff;letter-spacing:0.5px;">YachtPics <span style="color:#c39e4e;">Portal</span></p></div><div style="padding:40px;"><h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#111827;">${copy.headingPrefix} ${brokerName}, ${assistantName}</h1><p style="margin:0 0 24px;font-size:15px;color:#6b7280;line-height:1.6;">${copy.blurb}</p><p style="margin:0 0 32px;font-size:15px;color:#6b7280;line-height:1.6;">You can view, organize, and send the slideshow directly from the listing.</p>${noteHtml}<a href="${portalUrl}" style="display:inline-block;background:#c39e4e;color:#050b14;text-decoration:none;font-weight:600;font-size:15px;padding:14px 28px;border-radius:8px;">View Listing &rarr;</a>${reelNudge}</div><div style="padding:24px 40px;border-top:1px solid #f3f4f6;"><p style="margin:0 0 8px;font-size:13px;color:#9ca3af;">YachtPics &middot; Professional Yacht Photography<br>Questions? Reply to this email or visit <a href="https://yachtpics.com" style="color:#84662a;">yachtpics.com</a></p><p style="margin:0;font-size:11px;color:#d1d5db;line-height:1.5;">&copy; ${year} YachtPics. All photos and videos remain the intellectual property of YachtPics. Your payment grants a non-exclusive, non-transferable license to advertise the specific vessel shown. Sharing or transferring these files to any third party without a separate written license from YachtPics is prohibited.</p></div></div></body></html>`;
 
         const resendRes = await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -123,7 +128,7 @@ export async function POST(req: NextRequest) {
           subject: `${copy.subjectLabel} ready for ${vesselName} — ${brokerName}'s listing`,
           status: ok ? "sent" : "failed",
           error: errMsg,
-          metadata: { mediaType, broker: brokerName },
+          metadata: { mediaType, broker: brokerName, ...(note ? { note: true, noteLength: note.length } : {}) },
         });
 
         if (!ok) throw new Error(errMsg ?? "Failed to send");

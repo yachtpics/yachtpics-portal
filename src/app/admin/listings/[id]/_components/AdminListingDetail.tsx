@@ -25,6 +25,7 @@ import { YouTubeVideoControl, useYouTubeListing } from "@/components/admin/YouTu
 import PublishDialog, { PublishSummary } from "@/components/PublishDialog";
 import { fetchVideoFile } from "@/components/ShareFromPhone";
 import { arrayMove } from "@dnd-kit/sortable";
+import { READY_NOTE_MAX } from "@/lib/readyEmailNote";
 // Photo management (grid, upload, replace, delete, order, categories, cover,
 // lightbox, saving originals) is shared with the broker listing page.
 import {
@@ -165,6 +166,12 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
   // Who gets the "ready" email. "assistant" keeps the broker's inbox quiet when
   // only their assistant needs to know the files have landed.
   const [notifyTo, setNotifyTo] = useState<"both" | "broker" | "assistant">("both");
+  // Optional note shown inside the ready email ("This is the drone video..."),
+  // to everyone it goes to. Hidden behind "Add a note" so the header stays tidy;
+  // cleared after a send that reached someone.
+  const [notifyNoteOpen, setNotifyNoteOpen] = useState(false);
+  const [notifyNote, setNotifyNote] = useState("");
+  const hasNotifyNote = notifyNoteOpen && notifyNote.trim().length > 0;
   // The banner under the header. `kind` picks the color: a failure must never
   // show up in the green success style.
   const [message, setMessageText] = useState("");
@@ -320,11 +327,13 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
       const wantBroker = notifyTo !== "assistant";
       const wantAssistant = notifyTo !== "broker";
 
+      // Only sent when there is one, so a send without a note posts what it always did.
+      const noteField: Record<string, unknown> = hasNotifyNote ? { note: notifyNote } : {};
       const post = (url: string, extra: Record<string, unknown>) =>
         fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ listingId: listing.id, mediaType: notifyMediaType, ...extra }),
+          body: JSON.stringify({ listingId: listing.id, mediaType: notifyMediaType, ...noteField, ...extra }),
         });
 
       const [brokerRes, assistantRes, brokerageRes] = await Promise.all([
@@ -384,6 +393,8 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
       }
 
       setLastReadySentAt(new Date().toISOString());
+      setNotifyNote("");
+      setNotifyNoteOpen(false);
       setMessage(`Notification sent to ${sentTo.join(" + ")}.${notes.length ? ` (${notes.join("; ")})` : ""}`, notes.some((n) => n.includes("failed")) ? "error" : "success");
     } catch (err) {
       setMessage(`Error: ${err instanceof Error ? err.message : String(err)}`, "error");
@@ -963,6 +974,7 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
           </div>
         </div>
 
+        <div>
         <div className="flex items-center gap-3">
           <select
             value={status}
@@ -1000,8 +1012,18 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
             disabled={notifying}
             className="bg-white hover:border-ink-400 hover:text-ink-900 disabled:opacity-50 text-ink-700 text-sm font-medium px-4 py-2 rounded-ctl border border-hairline-strong transition-colors duration-fast ease-quiet"
           >
-            {notifying ? "Sending..." : "📧 Send ready email"}
+            {notifying ? "Sending..." : hasNotifyNote ? "📧 Send ready email with note" : "📧 Send ready email"}
           </button>
+          {!notifyNoteOpen && (
+            <button
+              type="button"
+              onClick={() => setNotifyNoteOpen(true)}
+              disabled={notifying}
+              className="text-sm text-ink-500 hover:text-ink-900 disabled:opacity-50 transition-colors duration-fast"
+            >
+              Add a note
+            </button>
+          )}
           {lastReadySentAt && (
             <span className="text-xs text-ink-400 self-center" title={new Date(lastReadySentAt).toLocaleString()}>
               Last sent {new Date(lastReadySentAt).toLocaleDateString()}
@@ -1014,6 +1036,34 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
           >
             {saving ? "Saving..." : "Save"}
           </button>
+        </div>
+        {notifyNoteOpen && (
+          <div className="mt-2">
+            <textarea
+              value={notifyNote}
+              onChange={(e) => setNotifyNote(e.target.value)}
+              disabled={notifying}
+              rows={2}
+              maxLength={READY_NOTE_MAX}
+              aria-label="Note for the ready email"
+              placeholder={'Optional. Shown in the email, e.g. "This is the drone video. The full listing video follows when it\'s finished."'}
+              className="w-full resize-y text-sm text-ink-700 bg-white border border-hairline-strong rounded-ctl px-3 py-2 focus:outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+            />
+            <div className="mt-1 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => { setNotifyNote(""); setNotifyNoteOpen(false); }}
+                disabled={notifying}
+                className="text-xs text-ink-500 hover:text-ink-900 underline underline-offset-2 disabled:opacity-50 transition-colors duration-fast"
+              >
+                Remove note
+              </button>
+              <span className="text-xs text-ink-400 tabular-nums">
+                {notifyNote.length} / {READY_NOTE_MAX}
+              </span>
+            </div>
+          </div>
+        )}
         </div>
       </div>
 
