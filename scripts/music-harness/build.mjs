@@ -27,8 +27,11 @@ function aliasPlugin(reelMusicPath, debug) {
         s = must(s, "drive.connect(shaper); shaper.connect(comp); comp.connect(fade);",
           `if (${G}.__probe) { drive.connect(fade); } else { drive.connect(shaper); shaper.connect(comp); comp.connect(fade); }`);
         s = must(s, "  /** The studio's arrangement plan (null in the classic engine). */",
-          `  ${G}.__musicDebug?.(JSON.stringify({ bpm: grid.bpm, tonicPc, phase: grid.phase, firstBar, introEnd, buildStart, E, sunlitSec, segs: segs.map((sg) => ({ t: +sg.start.toFixed(3), root: sg.chord.root, pad: sg.chord.pad.join("-") })) }));\n  /** The studio's arrangement plan (null in the classic engine). */`);
-        s = must(s, "    else if (sunlit) levelLoud(", `    else if (sunlit && ${G}.__probe) { /* probe: no level pass */ }\n    else if (sunlit) levelLoud(`);
+          `  ${G}.__musicDebug?.(JSON.stringify({ bpm: grid.bpm, tonicPc, phase: grid.phase, firstBar, introEnd, buildStart, E, livePlan, segs: segs.map((sg) => ({ t: +sg.start.toFixed(3), root: sg.chord.root, pad: sg.chord.pad.join("-") })) }));\n  /** The studio's arrangement plan (null in the classic engine). */`);
+        s = must(s, "    if (live) levelLoud(", `    if (${G}.__probe) { /* probe: no level pass */ }\n    else if (live) levelLoud(`);
+        // Log the generated hook voices too (Sail's synth lead, Sunlit's pluck).
+        s = must(s, "    const mix = c.createGain(); mix.gain.value = 0.33;", "    ((globalThis as any).__notes ||= []).push({ i: \"synthlead\", at: s0, m: midi, d: len, v: vel });\n    const mix = c.createGain(); mix.gain.value = 0.33;");
+        s = must(s, "    const decay = clamp(len + 0.12, 0.16, 0.3);", "    ((globalThis as any).__notes ||= []).push({ i: \"pluck\", at: s0, m: midi, d: len, v: vel });\n    const decay = clamp(len + 0.12, 0.16, 0.3);");
         return { contents: s, loader: "ts" };
       });
       b.onLoad({ filter: /reelSampler\.ts$/ }, (a) => {

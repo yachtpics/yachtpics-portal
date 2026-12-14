@@ -1,3 +1,4 @@
+// @ts-nocheck — a Node-only harness bundled by build.mjs (its imports resolve there, not in the app's tsconfig).
 /**
  * Offline render harness for the Portal's reel composer (studio engine).
  *
