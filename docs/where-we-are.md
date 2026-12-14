@@ -1,5 +1,10 @@
 # Where we are — October 6, 2026
 
+## Admin Metrics: Slideshows column names the boats (Dec 14, 2026) — PUSHED · admin only, Help unchanged · no migration
+
+- `src/app/admin/metrics/page.tsx`: under each broker's Slideshows count, the published slideshows are listed by boat with each one's own view count (most viewed first, six shown, then "+N more" to the broker page), each linking to the admin listing.
+- **Known, not fixed**: this page reads whole tables with plain selects, which Supabase caps at 1,000 rows. `slideshow_views` had 735 rows on Dec 14, so Views will start under-counting soon; `photos` with `uploaded_by` set already had 18,218, so the Broker Upload column is probably incomplete today. The fix is to count in the database (an RPC or grouped query) instead of loading rows.
+
 ## Music: "Sunlit" parked; decision to keep making our own music (Charlie, Dec 14, 2026)
 
 - **Sunlit is NOT in the Portal.** Three versions were built from a phone recording of a track Charlie likes ("Sunlit glade", from Uppbeat) and he didn't like any: v1 fingerpicked nylon in a major key ("sounds like a child's song"), v2 a minor-key tropical-house sibling of Sail ("needs more bass and less high staccato beats"), v3 in two mixes ("not a big fan of it"). All of it is on branch `sunlit-mood` (last commit f288d39), with the offline render harness in `scripts/music-harness/` on that branch only. Main's music is unchanged: nine moods.

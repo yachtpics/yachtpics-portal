@@ -5,6 +5,9 @@ import { demoUserIds } from "@/lib/demoServer";
 
 export const dynamic = "force-dynamic";
 
+// How many published slideshows to name per broker before "+N more".
+const SLIDESHOWS_SHOWN = 6;
+
 export default async function MetricsPage() {
   // Role check lives in the page, not only the layout — see requireAdminPage.
   await requireAdminPage();
@@ -87,6 +90,15 @@ export default async function MetricsPage() {
     const selfUploadListings = myListings.filter((l) => selfUploadListingIds.has(l.id));
     const selfUploadCount = selfUploadListings.length;
 
+    // Published slideshows by boat, with each one's own view count, most
+    // viewed first — so the Slideshows number says which listings it means.
+    const viewsByListing: Record<string, number> = {};
+    myViews.forEach((v) => { viewsByListing[v.listing_id] = (viewsByListing[v.listing_id] ?? 0) + 1; });
+    const slideshowListings = myListings
+      .filter((l) => l.slideshow_published)
+      .map((l) => ({ id: l.id, name: l.vessel_name ?? "Untitled", views: viewsByListing[l.id] ?? 0 }))
+      .sort((x, y) => y.views - x.views || x.name.localeCompare(y.name));
+
     return {
       id: p.id,
       name: p.first_name ? `${p.first_name} ${p.last_name ?? ""}`.trim() : p.display_email ?? "—",
@@ -95,7 +107,8 @@ export default async function MetricsPage() {
       lastSignIn,
       daysSinceLogin,
       listingCount: myListings.length,
-      publishedSlideshows: myListings.filter((l) => l.slideshow_published).length,
+      publishedSlideshows: slideshowListings.length,
+      slideshowListings,
       emailsSent: mySends.length,
       brokerSentCount,
       assistantSentCount,
@@ -198,7 +211,7 @@ export default async function MetricsPage() {
       <div className="bg-white border border-hairline rounded-card shadow-elev-1 overflow-hidden mb-8">
         <div className="px-6 py-4 border-b border-hairline">
           <h2 className="text-h2 text-ink-900">Broker Activity</h2>
-          <p className="text-xs text-ink-500 mt-0.5">Sorted by most recently active. Sends column split by who sent — broker vs assistant.</p>
+          <p className="text-xs text-ink-500 mt-0.5">Sorted by most recently active. Slideshows lists each published boat with its own views, most viewed first. Sends column split by who sent — broker vs assistant.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -250,9 +263,25 @@ export default async function MetricsPage() {
                     )}
                   </td>
                   <td className="px-4 py-4 text-center">
-                    <span className={`font-medium tabular-nums ${b.publishedSlideshows > 0 ? "text-success-600" : "text-ink-300"}`}>
-                      {b.publishedSlideshows}
-                    </span>
+                    {b.publishedSlideshows === 0 ? (
+                      <span className="font-medium tabular-nums text-ink-300">0</span>
+                    ) : (
+                      <div className="flex flex-col items-center gap-1">
+                        <span className="font-medium tabular-nums text-success-600">{b.publishedSlideshows}</span>
+                        <div className="flex flex-col gap-0.5">
+                          {b.slideshowListings.slice(0, SLIDESHOWS_SHOWN).map((l) => (
+                            <a key={l.id} href={`/admin/listings/${l.id}`} title={`${l.name}: ${l.views} ${l.views === 1 ? "view" : "views"}`} className="text-xs text-ink-600 hover:text-accent-700 hover:underline transition-colors duration-fast ease-quiet leading-tight whitespace-nowrap">
+                              {l.name} <span className={`tabular-nums ${l.views > 0 ? "text-accent-700" : "text-ink-300"}`}>· {l.views}</span>
+                            </a>
+                          ))}
+                          {b.slideshowListings.length > SLIDESHOWS_SHOWN && (
+                            <a href={`/admin/brokers/${b.id}`} className="text-xs text-ink-400 hover:text-accent-700 hover:underline transition-colors duration-fast ease-quiet leading-tight">
+                              +{b.slideshowListings.length - SLIDESHOWS_SHOWN} more
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-4 text-center">
                     <span className={`font-medium tabular-nums ${b.slideshowViews > 0 ? "text-accent-700" : "text-ink-300"}`}>
