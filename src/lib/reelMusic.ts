@@ -415,15 +415,15 @@ const STUDIO_INSTRUMENTS: Record<MusicMood, InstrumentName[]> = {
  * `portal-assets` bucket.
  */
 export const MUSIC_PACKS_BY_MOOD: Record<MusicMood, PackSet> = {
-  calm: "v1",
-  cinematic: "v1",
-  elegant: "v1",
-  upbeat: "v1",
-  groove: "v1",
-  lift: "v1",
-  coastal: "v1",
-  coastal_drive: "v1",
-  sail: "v1",
+  calm: "v2",
+  cinematic: "v2",
+  elegant: "v2",
+  upbeat: "v2",
+  groove: "v2",
+  lift: "v2",
+  coastal: "v2",
+  coastal_drive: "v2",
+  sail: "v2",
 };
 
 /**

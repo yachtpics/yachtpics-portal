@@ -1,5 +1,16 @@
 # Where we are — October 6, 2026
 
+## Music: all nine moods now play on the v2 instruments — LIVE Dec 14, 2026 (Charlie approved every mood by ear)
+
+- **Switched on**: `MUSIC_PACKS_BY_MOOD` in `src/lib/reelMusic.ts` is `"v2"` for all nine moods. To put one mood back on the old instruments, set it to `"v1"` there and push (the v1 packs are still in the bucket and the repo).
+- **Packs are in the bucket**: `portal-assets/music-v2/` (17 .bin + index.json), uploaded Dec 14 and verified byte-for-byte against `public/music-v2/` through the public URLs (cache: a year on .bin, 5 minutes on index.json). `scripts/upload-public-assets.mjs` now uploads `music-v2/` too. If a pack is ever rebuilt, publish it under a NEW folder name (browsers keep .bin files for a year).
+- **Transfer trap (cost an hour)**: copying the .bin packs to Charlie's computer one by one through the desktop bridge CHANGED them: the bridge treats files that start like audio as media and writes a content-credentials (C2PA) block into the first ID3 tag, which shifts every byte offset in the pack. Ship packs as a .zip (stored) and unzip on the far side, then compare checksums. The first, damaged upload was replaced before any mood used it.
+- **Credit**: the Rhodes samples (jRhodes3d, Jeff Learman) are CC BY 4.0 as samples; the credit line is the "Music Credits" card at the bottom of Help (`src/app/dashboard/help/page.tsx`, outside `sections`, so not in the PDF). Everything else is CC0 or MIT. Keep that card as long as `epiano` v2 is in use.
+- **Cost**: the first reel of a session downloads about 5.5–8.7 MB of instruments (was 2.7–4.4 MB).
+- **Checked**: all nine moods render from the switched-on code (studio engine, Node harness) at −11.5 to −13.0 LUFS, true peak under −1.4 dBTP, loading only `music-v2/`. **Not yet checked in a real browser** by this session: Charlie to play a reel on a computer and an iPhone.
+- **On the shelf, unused by any mood**: violin, cello, horn, harp, upright (soft piano), eguitar, timpani, hand percussion. Still missing under an acceptable license: steel-string guitar, solo cello, a better pad.
+- Tools: `scripts/music-harness/` (offline renderer; needs `node-web-audio-api`, `tsx`, `esbuild` installed beside a copy of it) and `scripts/music-tools/` (measurements), `scripts/build_music_packs_v2.py` (rebuilds the packs from the CC0 sources).
+
 ## Music: better instrument packs (v2), round two — MERGED TO MAIN Dec 14 with every mood still on v1; going live in steps (see end of this thread) (Dec 15, 2026) · nothing pushed or uploaded · no migration · Help unchanged (nothing a broker sees changes until a mood is switched, and then only the sound)
 
 **Where it stands.** Charlie heard round one (Dec 14): "the new instruments sound much better" for Calm, Elegant, Upbeat and Coastal; Cinematic got worse ("washed out, or too many instruments playing over each other"). Round two fixes Cinematic on v2, renders the other four moods, adds instruments, and makes the switch **per mood**. Every mood is still on v1. Nothing is uploaded.
