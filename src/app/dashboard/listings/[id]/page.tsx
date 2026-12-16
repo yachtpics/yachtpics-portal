@@ -25,6 +25,7 @@ import BoatShowCard from "@/components/BoatShowCard";
 import DockCardButton from "@/components/DockCardButton";
 import ReelServiceListingCard from "@/components/ReelServiceListingCard";
 import SortableVideoList from "@/components/SortableVideoList";
+import VideoYouTubeLink from "@/components/VideoYouTubeLink";
 import ShareFromPhone, { fetchVideoFile } from "@/components/ShareFromPhone";
 import CoverSlotNotice from "@/components/CoverSlotNotice";
 import { useCoverSlot } from "@/lib/useCoverSlot";
@@ -226,6 +227,18 @@ export default function BrokerListingPage() {
   const [videoUploadProgress, setVideoUploadProgress] = useState(0);
   const [deletingVideoIds, setDeletingVideoIds] = useState<Set<string>>(new Set());
   const videoInputRef = useRef<HTMLInputElement>(null);
+  // YouTube link of each video that has been uploaded to YouTube, so any one of
+  // them can be copied from under the video.
+  const [youtubeLinks, setYoutubeLinks] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!id || videos.length === 0) return;
+    let alive = true;
+    fetch(`/api/videos/youtube-links?listingId=${encodeURIComponent(String(id))}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && d?.links) setYoutubeLinks(d.links as Record<string, string>); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [id, videos.length]);
 
   // Send to client
   const [sendModal, setSendModal] = useState(false);
@@ -1621,6 +1634,7 @@ export default function BrokerListingPage() {
                         }
                       />
                     </div>
+                    <VideoYouTubeLink url={youtubeLinks[video.id]} />
                   </div>
                   <button
                     onClick={() => toggleVideoSlideshow(video.id, video.in_slideshow)}
