@@ -23,6 +23,7 @@ import ListingReadiness from "@/components/ListingReadiness";
 import ListingReadyStrip, { ReelAfterDownloadCard, reelNudgeApplies, useReelAllowance } from "@/components/ListingReadyStrip";
 import BoatShowCard from "@/components/BoatShowCard";
 import DockCardButton from "@/components/DockCardButton";
+import { carouselOpenFor } from "@/lib/carousel/config";
 import ReelServiceListingCard from "@/components/ReelServiceListingCard";
 import SortableVideoList from "@/components/SortableVideoList";
 import VideoYouTubeLink from "@/components/VideoYouTubeLink";
@@ -60,6 +61,8 @@ export default function BrokerListingPage() {
   // The viewer is an assistant working in this broker's listings (Nov 11):
   // plan gates then name the broker instead of sending them to Billing.
   const [isAssistant, setIsAssistant] = useState(false);
+  // Carousel: admins only for now (src/lib/carousel/config.ts). Its page checks again.
+  const [carouselOpen, setCarouselOpen] = useState(false);
   const [brokerName, setBrokerName] = useState<{ first: string | null; last: string | null } | null>(null);
   const [showRightsModal, setShowRightsModal] = useState(false);
   const [rightsAccepted, setRightsAccepted] = useState(false);
@@ -370,6 +373,7 @@ export default function BrokerListingPage() {
 
     setIsBrokerageAdmin(profileData?.is_brokerage_admin === true);
     setIsAssistant(profileData?.role === "assistant");
+    setCarouselOpen(carouselOpenFor({ isAdmin: profileData?.role === "admin" }));
     // Admins (YachtPics) own the photos: never ask them to accept the broker download license.
     if (profileData?.role === "admin") setDownloadLicenseAccepted(true);
     setListing(l);
@@ -956,6 +960,11 @@ export default function BrokerListingPage() {
               Reel
               {reelPromoActive() && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wide text-accent-700">Free</span>}
             </Link>
+            {carouselOpen && (
+              <Link href={`/dashboard/listings/${id}/carousel`} className="text-xs font-medium text-ink-500 hover:text-ink-900 border border-hairline-strong hover:border-ink-400 px-2.5 py-1 rounded-ctl transition-colors duration-fast">
+                Carousel
+              </Link>
+            )}
           </div>
           <p className="text-ink-500 text-sm mt-1">{[listing.year, listing.make, listing.vessel_type, listing.length_ft ? `${listing.length_ft}′` : null, listing.location].filter(Boolean).join(" · ")}</p>
           {isBrokerageAdmin && (
