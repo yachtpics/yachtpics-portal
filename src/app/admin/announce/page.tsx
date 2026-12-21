@@ -19,7 +19,8 @@ const fmtET = (ms: number) => new Date(ms).toLocaleString("en-US", ET_FORMAT) + 
 /**
  * The next daily cron run that can send this campaign.
  *
- * The Vercel dispatcher fires at 13:00 UTC every day — 9am Eastern — and calls
+ * The Vercel dispatcher fires at 13:00 UTC every day — 9am Eastern in summer,
+ * 8am in winter (the label is computed in ET, so it shows the right one) — and calls
  * the announce job daily. So the label names the NEXT run, computed fresh on
  * each page load (a fixed date went stale the moment that day passed, on a
  * control that mails ~150 people). The cron also refuses to send before the
@@ -49,6 +50,13 @@ function sendNowWarningFor(c: AnnouncementCampaign): string | null {
   if (Date.now() >= opensAt) return null;
   const who = c.audience === "subscribers" ? "Subscribers" : "Brokers";
   return `${who} can't see Walkthrough and Underway until ${fmtET(opensAt)}. Sending now would announce looks they can't open yet.`;
+}
+
+/** Who the counts are, in the "N opted-in recipients (…)" line. */
+function audienceLabelFor(c: AnnouncementCampaign): string {
+  if (c.audience === "subscribers") return "subscribers & their assistants";
+  if (c.audience === "lapsed_trials") return "brokers whose trial ended without a plan";
+  return "brokers & assistants";
 }
 
 export default async function AdminAnnouncePage() {
@@ -110,7 +118,7 @@ export default async function AdminAnnouncePage() {
               {/* Controls */}
               <AnnounceControls
                 campaignType={c.type}
-                audienceLabel={c.audience === "subscribers" ? "subscribers & their assistants" : "brokers & assistants"}
+                audienceLabel={audienceLabelFor(c)}
                 eligible={plan.recipients.length}
                 alreadySent={plan.skippedAlreadySent}
                 excluded={plan.skippedExcluded}

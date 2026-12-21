@@ -2,6 +2,9 @@
 // Marketing-class email: it carries the unsubscribe footer and is sent only to
 // recipients who haven't opted out. Styling mirrors the welcome/trial emails.
 //
+// Newest: "New year, new listings" (Jan 2027), the one campaign that goes
+// ONLY to brokers whose trial ended without a plan (audience "lapsed_trials").
+//
 // This file holds the CURRENT campaigns — the FLIBS 2026 "mark your show
 // boats" note (Oct 19), plus the general Walkthrough launch and the
 // subscriber-only early-access note (ANNOUNCEMENT_CAMPAIGNS at the bottom
@@ -14,6 +17,7 @@
 
 import { unsubscribeFooterHtml } from "@/lib/unsubscribe";
 import { DEPTH_LOOKS_OPEN_AT, DEPTH_LOOKS_SUBSCRIBER_OPEN_AT } from "@/lib/depthLooksRelease";
+import { PLAN_BENEFITS, PLAN_FROM_LINE } from "@/lib/planValue";
 
 /**
  * Stable type used for email_log dedup. Bump the suffix for the next campaign —
@@ -55,16 +59,21 @@ export const ANNOUNCEMENT_EARLY_SEND_AFTER = DEPTH_LOOKS_SUBSCRIBER_OPEN_AT;
 export const ANNOUNCEMENT_EARLY_SEND_BEFORE = DEPTH_LOOKS_OPEN_AT;
 
 /** Shared shell for every announcement: dark header, gold eyebrow, h1, the
- * campaign's body, signature, footer, unsubscribe footer. */
-function announcementShell(opts: { eyebrow: string; headline: string; body: string; unsubToken?: string; signature?: string }): string {
+ * campaign's body, signature, footer, unsubscribe footer. `preheader` is the
+ * hidden preview line inbox lists show after the subject; campaigns without
+ * one render exactly as before. */
+function announcementShell(opts: { eyebrow: string; headline: string; body: string; unsubToken?: string; signature?: string; preheader?: string }): string {
   const { eyebrow, headline, body, unsubToken } = opts;
   // The sign-off under the body. Default: Charlie alone (every product note).
   const signature = opts.signature ?? `Charlie Clark<br><span style="color:#9ca3af;">YachtPics</span>`;
   const unsubFooter = unsubToken ? unsubscribeFooterHtml(unsubToken) : "";
+  const preheader = opts.preheader
+    ? `\n  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f7f8f9;opacity:0;">${opts.preheader}${"&nbsp;&zwnj;".repeat(40)}</div>`
+    : "";
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f7f8f9;margin:0;padding:40px 20px;">
+<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f7f8f9;margin:0;padding:40px 20px;">${preheader}
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
     <div style="background:#050b14;padding:32px 40px;">
       <p style="margin:0;font-size:20px;font-weight:600;color:#ffffff;letter-spacing:0.5px;">YachtPics</p>
@@ -145,8 +154,12 @@ export type AnnouncementCampaign = {
   subject: string;
   sendAfter: string;
   sendBefore: string;
-  /** "subscribers" = brokers whose effective access is active, plus their assistants. */
-  audience: "all" | "subscribers";
+  /**
+   * "subscribers" = brokers whose effective access is active, plus their assistants.
+   * "lapsed_trials" = brokers only (no assistants) whose effective access is
+   * trial_expired and whose address hasn't bounced, demo accounts left out.
+   */
+  audience: "all" | "subscribers" | "lapsed_trials";
   /** Recipients who already got one of these types (status sent) are skipped. */
   excludeSentTypes: string[];
   /** Short line for /admin/announce. */
@@ -346,9 +359,68 @@ export const THANKSGIVING_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = {
   html: announcementThanksgivingHtml,
 };
 
-/** In send order. The dock-card note is the newest; FLIBS closed Oct 27 and
- * the two Walkthrough campaigns Oct 16 — they stay listed for their counts. */
-export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
+/* ------------------------------------------------------------------ *
+ * New year, new listings (Jan 2027) — ALL ITS COPY IS HERE. Edit freely.
+ * Goes ONLY to brokers whose free trial ended without a plan (audience
+ * "lapsed_trials": role broker, no assistants, effective access
+ * trial_expired, not bounced, not a demo account). The benefit list and the
+ * price line come from planValue.ts, so they never drift from Billing.
+ * Window opens Tue Jan 5 2027; the first daily run that can send it is that
+ * morning (~13:00 UTC, 8am ET in winter), once approved on /admin/announce.
+ * Not approved by then: it goes on the first morning after approval, up to
+ * Tue Jan 12. The button lands on Billing (signed-out readers sign in first).
+ * ------------------------------------------------------------------ */
+export const ANNOUNCEMENT_NEW_YEAR_LAPSED_TYPE = "announcement_new_year_lapsed_2027_01";
+export const ANNOUNCEMENT_NEW_YEAR_LAPSED_SUBJECT = "New year. New listings. Show them properly.";
+export const ANNOUNCEMENT_NEW_YEAR_LAPSED_SEND_AFTER = "2027-01-05T00:00:00Z";
+export const ANNOUNCEMENT_NEW_YEAR_LAPSED_SEND_BEFORE = "2027-01-12T13:00:00Z";
+const NEW_YEAR_LAPSED_BUTTON_URL = "https://portal.yachtpics.com/dashboard/billing";
+const NEW_YEAR_LAPSED_PREHEADER = "Your photos are still here. So is everything that puts them to work.";
+
+/** A short list with gold dash markers (same look as the trial emails' list). */
+const bullets = (items: string[]) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 18px;border-collapse:collapse;">${items
+  .map(
+    (t) => `<tr>
+          <td style="padding:0 10px 10px 0;vertical-align:top;color:#c39e4e;font-size:15px;line-height:1.6;">&mdash;</td>
+          <td style="padding:0 0 10px;font-size:15px;color:#374151;line-height:1.6;">${t}</td>
+        </tr>`
+  )
+  .join("")}</table>`;
+
+export function announcementNewYearLapsedHtml(opts: { firstName: string; unsubToken?: string }): string {
+  const { firstName, unsubToken } = opts;
+  return announcementShell({
+    eyebrow: "A new season",
+    headline: "New year. New listings.",
+    preheader: NEW_YEAR_LAPSED_PREHEADER,
+    unsubToken,
+    body: [
+      p(`Hi ${firstName},`),
+      p(`A new season of listings starts now, and buyers will see most of them on a phone before they ever step aboard.`),
+      p(`Your YachtPics photos are still in the Portal, free to download as always. A plan puts them to work:`),
+      bullets(PLAN_BENEFITS.map((b) => `<strong style="color:#111827;">${b.label}.</strong> ${b.detail}`)),
+      p(PLAN_FROM_LINE),
+      button(NEW_YEAR_LAPSED_BUTTON_URL, "See plans"),
+    ].join("\n\n      "),
+  });
+}
+
+export const NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = {
+  type: ANNOUNCEMENT_NEW_YEAR_LAPSED_TYPE,
+  subject: ANNOUNCEMENT_NEW_YEAR_LAPSED_SUBJECT,
+  sendAfter: ANNOUNCEMENT_NEW_YEAR_LAPSED_SEND_AFTER,
+  sendBefore: ANNOUNCEMENT_NEW_YEAR_LAPSED_SEND_BEFORE,
+  audience: "lapsed_trials",
+  excludeSentTypes: [],
+  label: "New year, new listings (lapsed trials)",
+  description: `Only brokers whose free trial ended without a plan (no assistants, no bounced addresses, no demo accounts). Their photos are still free; a plan puts them to work. ${PLAN_FROM_LINE} The See plans button opens Billing in the Portal.`,
+  html: announcementNewYearLapsedHtml,
+};
+
+/** In send order. The new-year lapsed-trial note is the newest; Thanksgiving
+ * closed Nov 27, the dock card Dec 1, FLIBS Oct 27 and the two Walkthrough
+ * campaigns Oct 16 — they stay listed for their counts. */
+export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN, THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
 
 export function getAnnouncementCampaign(type: string | null | undefined): AnnouncementCampaign | null {
   if (!type) return null;

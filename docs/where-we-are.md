@@ -1,5 +1,16 @@
 # Where we are — October 6, 2026
 
+## "New year, new listings" email to lapsed trials (Dec 20, 2026) — PUSHED · NOT YET APPROVED, nothing sent · admin only, Help unchanged · no migration · typecheck clean · lint clean · not browser-tested
+
+- **What it is**: a win-back email to brokers whose free trial ran out without a plan. Charlie picked the copy (version A) Dec 20. Subject "New year. New listings. Show them properly." Five plan benefits (built from `PLAN_BENEFITS` in `planValue.ts`, price from `PLAN_FROM_LINE`), a "See plans" button to `/dashboard/billing`. No discount, by decision.
+- **Where**: Admin → Announcements, first on the page: "New year, new listings (lapsed trials)". Type `announcement_new_year_lapsed_2027_01`, all copy in `src/lib/announcementEmail.ts`.
+- **Who gets it**: new audience `"lapsed_trials"` in `planAnnouncement` (`src/lib/sendAnnouncement.ts`): brokers only (no assistants), not opted out, has an email, `email_bounced_at` null, not a demo account (`demoUserIds`), and effective access `trial_expired` (so nobody covered by a plan, an Office plan, a comp or the Reel Service). About 110 brokers on Dec 20 (127 lapsed, less 13 opted out and 4 bounced; fewer if an office plan covers some). "all" and "subscribers" audiences behave as before.
+- **When**: window Jan 5 → Jan 12, 2027. Once Charlie clicks Approve it sends on the first daily run inside the window: Tue Jan 5, 8am ET. Not approved = nothing goes. Approval key `announcement_new_year_lapsed_2027_01_approved`.
+- **Also**: `announcementShell` takes an optional `preheader` (inbox preview line); other campaigns render unchanged.
+- **Help**: admin-only, so Help and the PDF are unchanged.
+- **To check (Charlie)**: Admin → Announcements → top section. Preview should read as approved; the count should be near 110; the schedule line should say Tuesday, January 5, 8:00 AM ET. Click Approve when happy.
+- **Open thread**: a Christmas / New Year greeting to everyone plus social posts, copy drafted in chat Dec 20, not built yet (needs Charlie's pick and a banner image, as Thanksgiving had).
+
 ## Music: all nine moods now play on the v2 instruments — LIVE Dec 14, 2026 (Charlie approved every mood by ear)
 
 - **Switched on**: `MUSIC_PACKS_BY_MOOD` in `src/lib/reelMusic.ts` is `"v2"` for all nine moods. To put one mood back on the old instruments, set it to `"v1"` there and push (the v1 packs are still in the bucket and the repo).

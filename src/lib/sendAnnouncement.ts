@@ -6,6 +6,8 @@ import { GENERAL_ANNOUNCEMENT_CAMPAIGN, type AnnouncementCampaign } from "@/lib/
 import { sendResendBatch, type BatchEmail } from "@/lib/sendEmailBatch";
 import { getEffectiveAccessStatus } from "@/lib/brokerAccess";
 import { isDepthLooksSubscriber } from "@/lib/depthLooksRelease";
+import type { AccessStatus } from "@/lib/subscriptionAccess";
+import { demoUserIds } from "@/lib/demoServer";
 
 const FROM = "Charlie & Samantha at YachtPics <hello@yachtpics.com>";
 
@@ -15,6 +17,8 @@ type Recipient = {
   display_email: string | null;
   role: string | null;
   unsubscribe_token: string | null;
+  /** profiles.email_bounced_at is set (only the lapsed_trials audience skips these). */
+  bounced: boolean;
 };
 
 export type AnnouncementResult = { eligible: number; sent: number; skipped: number; failed: number };
@@ -38,6 +42,18 @@ export type AnnouncementPlan = {
 export async function getSubscriberBrokerIds(admin: SupabaseClient): Promise<string[]> {
   const { data: brokers } = await admin.from("profiles").select("id").eq("role", "broker");
   const ids = (brokers ?? []).map((b) => b.id as string);
+  return filterBrokerIdsByAccess(admin, ids, isDepthLooksSubscriber);
+}
+
+/**
+ * The ids (of those given) whose effective access status passes `keep`,
+ * looked up per broker a few at a time. A lookup that fails counts as null.
+ */
+async function filterBrokerIdsByAccess(
+  admin: SupabaseClient,
+  ids: string[],
+  keep: (status: AccessStatus | null) => boolean
+): Promise<string[]> {
   const out: string[] = [];
   const CHUNK = 10;
   for (let i = 0; i < ids.length; i += CHUNK) {
@@ -46,10 +62,21 @@ export async function getSubscriberBrokerIds(admin: SupabaseClient): Promise<str
       slice.map((id) => getEffectiveAccessStatus(admin, id).then((r) => r.status).catch(() => null))
     );
     slice.forEach((id, j) => {
-      if (isDepthLooksSubscriber(statuses[j])) out.push(id);
+      if (keep(statuses[j])) out.push(id);
     });
   }
   return out;
+}
+
+/**
+ * Of these broker ids, the ones whose free trial ran out with no plan:
+ * effective access 'trial_expired' — so not covered by their own plan, an
+ * Office plan, a comp, a paid Reel Service boat or a paying office admin
+ * (getEffectiveAccessStatus returns 'active' for all of those). 'no_access'
+ * (a trial never started) is left out.
+ */
+export async function getLapsedTrialBrokerIds(admin: SupabaseClient, brokerIds: string[]): Promise<string[]> {
+  return filterBrokerIdsByAccess(admin, brokerIds, (s) => s === "trial_expired");
 }
 
 /**
@@ -59,16 +86,37 @@ export async function getSubscriberBrokerIds(admin: SupabaseClient): Promise<str
  *   • audience "subscribers": subscriber brokers (getSubscriberBrokerIds) plus
  *     every assistant linked to one of them in broker_assistants (an assistant
  *     for several brokers qualifies if any one of them is a subscriber).
- * Both: role broker/assistant, email_opt_out = false, has display_email.
+ *   • audience "lapsed_trials": brokers only (no assistants) whose effective
+ *     access is trial_expired (getLapsedTrialBrokerIds), whose address hasn't
+ *     hard-bounced (email_bounced_at null), and who aren't a demo account
+ *     (demo_accounts, via demoUserIds).
+ * All: role broker/assistant, email_opt_out = false, has display_email.
+ * ("all" and "subscribers" don't look at email_bounced_at.)
  */
 export async function planAnnouncement(admin: SupabaseClient, campaign: AnnouncementCampaign): Promise<AnnouncementPlan> {
   const { data: profiles } = await admin
     .from("profiles")
-    .select("id, first_name, display_email, role, unsubscribe_token, email_opt_out")
+    .select("id, first_name, display_email, role, unsubscribe_token, email_opt_out, email_bounced_at")
     .in("role", ["broker", "assistant"])
     .eq("email_opt_out", false);
 
-  let recipients = (profiles ?? []).filter((p) => !!p.display_email) as Recipient[];
+  let recipients = ((profiles ?? []) as (Omit<Recipient, "bounced"> & { email_bounced_at: string | null })[])
+    .filter((p) => !!p.display_email)
+    .map((p) => ({
+      id: p.id,
+      first_name: p.first_name,
+      display_email: p.display_email,
+      role: p.role,
+      unsubscribe_token: p.unsubscribe_token,
+      bounced: !!p.email_bounced_at,
+    }));
+
+  if (campaign.audience === "lapsed_trials") {
+    const demoIds = await demoUserIds(admin);
+    const candidates = recipients.filter((r) => r.role === "broker" && !r.bounced && demoIds.indexOf(r.id) < 0);
+    const lapsed = new Set<string>(await getLapsedTrialBrokerIds(admin, candidates.map((r) => r.id)));
+    recipients = candidates.filter((r) => lapsed.has(r.id));
+  }
 
   if (campaign.audience === "subscribers") {
     const brokerIds = await getSubscriberBrokerIds(admin);
