@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { DEMO_REQUEST_ACCESS_PATH, isDemoUser } from "@/lib/demo";
+import { DEMO_REQUEST_ACCESS_PATH, isDemoUser, isMetaReviewUser } from "@/lib/demo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +14,9 @@ export const dynamic = "force-dynamic";
  * only — the capture browser's other sessions are untouched), then go to
  * the signup page /see links to. Anyone else is just sent on; a real
  * session is never signed out by this route.
+ *
+ * The Meta review account (Dec 21) is signed out the same way but sent to
+ * the sign-in page instead: the next reviewer signs in with its password.
  */
 export async function GET(req: NextRequest) {
   const res = NextResponse.redirect(new URL(DEMO_REQUEST_ACCESS_PATH, req.url), 303);
@@ -36,6 +39,7 @@ export async function GET(req: NextRequest) {
     });
     const { data } = await ssr.auth.getUser();
     if (data?.user && isDemoUser(data.user)) {
+      if (isMetaReviewUser(data.user)) res.headers.set("Location", new URL("/auth/login", req.url).toString());
       await ssr.auth.signOut({ scope: "local" });
       pending.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
     }

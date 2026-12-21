@@ -35,7 +35,7 @@ import { ensureDerivatives, removeDerivatives } from "@/lib/photoDerivatives";
 import { allDerivativePaths, downloadSizePath, downloadSizesErrorRecord, DOWNLOAD_SIZE_EDGES, type DownloadSizeName } from "@/lib/photoDerivativePaths";
 import { newSlideshowSlug } from "@/lib/slideshowPublish";
 import { DEMO_COMPANY, DEMO_EMAIL, DEMO_FIRST_NAME, DEMO_LAST_NAME, isDemoUser, isWritableDemoUser } from "@/lib/demo";
-import { forgetDemoAccounts, readDemoAccountRows } from "@/lib/demoServer";
+import { forgetDemoAccounts, isMetaReviewRow, readDemoAccountRows } from "@/lib/demoServer";
 import { JobFatalError, type JobHandler, type StepResult } from "./types";
 
 /** "Short Story" — the listing the demo copies. */
@@ -63,12 +63,13 @@ function sourceListingId(params: Record<string, unknown>): string {
 
 /**
  * The READ-ONLY demo's row: the oldest demo_accounts row that isn't the
- * writable filming account (Nov 12 — that one belongs to demoRwSeed.ts).
+ * writable filming account (Nov 12 — that one belongs to demoRwSeed.ts) nor
+ * the Meta review account (Dec 21 — scripts/meta_review_seed.ts).
  */
 async function readAccount(svc: SupabaseClient): Promise<AccountRow | null> {
   const rows = await readDemoAccountRows(svc);
   if (rows === null) throw new JobFatalError("The demo tables aren't there yet — apply migration 20261110_demo_link.sql first.");
-  const row = rows.find((r) => !r.writable);
+  const row = rows.find((r) => !r.writable && !isMetaReviewRow(r));
   return row ? { user_id: row.user_id, email: row.email, listing_id: row.listing_id, source_listing_id: row.source_listing_id } : null;
 }
 

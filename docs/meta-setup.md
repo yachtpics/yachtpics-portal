@@ -131,3 +131,95 @@ then see Profile → Social accounts and can post their own **delivered** reels
 Listing-reel posting stays admin only regardless — the publish route and the
 upload target both check for admin.
 **Update the broker Help page and rebuild the PDF in the same change** (CLAUDE.md, Help page rule).
+
+## Meta review account (Dec 21, 2026)
+
+**What it is.** The login we give Meta's App Review reviewers. They sign in to
+the Portal, connect **their own** Facebook Page (and the Instagram professional
+account linked to it), and publish a sample reel. Nothing else.
+
+- Login `meta-review@yachtpics.com` (`META_REVIEW_EMAIL`, `src/lib/demo.ts`),
+  email + password at `/auth/login`. No inbox needed: the address is never
+  emailed (out of every audience, already "welcomed"), and emailed sign-in
+  links are refused for any demo account.
+- It is a **read-only demo account** (`app_metadata { demo: true, meta_review: true }`,
+  never `demo_rw`), registered in `demo_accounts` like the demo, so every demo
+  rule applies unchanged: no emails, no billing, no uploads, no edits, left out
+  of counts, audiences, the showcase and the website. Restrictive RLS still
+  refuses every direct database write from its session.
+- One narrow exception, `META_REVIEW_ALLOW` in `src/lib/demo.ts`, enforced in the
+  middleware and opted into by each route (`socialViewer / publishViewer({ allowMetaReview: true })`,
+  `demoGuard(user, { allowMetaReview: true })`; the default refuses):
+
+  | Route | Methods | For |
+  |---|---|---|
+  | `/api/meta/connect` | GET | start Connect Facebook & Instagram |
+  | `/api/meta/callback` | GET | Facebook's OAuth callback |
+  | `/api/social/connections` | GET, POST, DELETE | list Pages, save the ticked Page(s), disconnect its own Page |
+  | `/api/publish/targets` | GET | where to publish (its own Pages only) |
+  | `/api/publish` | POST | publish its own sample reel, Post now only |
+  | `/api/publish/status` | GET | the dialog's status poll |
+
+- Where the reviewer goes: a banner on every page links to **Profile → Social
+  accounts** and **Your reels**. Your reels shows the sample reel with a
+  **Publish** button (shown only to this account), which opens the Publish
+  panel.
+- `SOCIAL_PUBLISHING_FOR_BROKERS` and `PUBLISH_FOR_BROKERS` stay `false`:
+  brokers, admins, the demo and the filming account see no change.
+
+**What it can do.** Connect / disconnect Facebook Pages it manages (rows saved
+under its own id), publish its own delivered sample reel to those Pages and
+their Instagram accounts, now. At most 20 posts in 24 hours.
+
+**What it cannot do.** Schedule a post, use YouTube, post a listing reel or a
+listing video, see or use anyone else's Page (including YachtPics' own and any
+office's), see another broker's reel, edit or upload anything, send any email,
+reach billing, or open the account through a `/demo/…` link.
+
+**Seed it** (writes live data; run by hand from the portal root, with Node 20.6+):
+
+1. Put a finished **vertical 9:16 MP4, 3–90 seconds** in the private R2 **video**
+   bucket, e.g. `reel-service/samples/sample-yacht.mp4`.
+2. Make sure the read-only demo exists (its sample boat's first photos are copied).
+3. With `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, the R2 keys
+   (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_VIDEO_BUCKET`)
+   and `META_REVIEW_PASSWORD` (12+ characters; the password the reviewers get)
+   in `.env.local` or the shell, run:
+
+   ```
+   npx tsx --env-file=.env.local scripts/meta_review_seed.ts --reel-key=reel-service/samples/sample-yacht.mp4
+   ```
+
+   `--check-inputs` checks the inputs without touching anything. Running it
+   again is safe: it resets the password, the claims, the profile and the reel.
+   The password is only sent to Supabase Auth; it is never printed or stored.
+4. Sign in as the account once and check: the banner, Your reels → Publish,
+   Profile → Social accounts → Connect.
+
+The reel is filed under Reel Service month 2025-01, so it never shows on a
+current month of Admin → Reel Service; it does show in an admin's own
+Your reels list, as "Sample Yacht".
+
+**Remove it after approval.**
+
+1. Sign in as the account and disconnect any Page still listed (this also
+   revokes the app's permission on that Facebook account), or delete its
+   `social_connections` rows.
+2. In the Supabase SQL editor (replace the id; the seed prints it):
+   ```sql
+   select public.demo_revoke_sessions_for('<user id>');
+   delete from public.social_posts       where broker_id = '<user id>';
+   delete from public.social_connections where broker_id = '<user id>';
+   delete from public.reel_service_jobs  where broker_id = '<user id>';
+   delete from public.photos   where listing_id in (select id from public.listings where broker_id = '<user id>');
+   delete from public.listings where broker_id = '<user id>';
+   delete from public.demo_accounts where user_id = '<user id>';
+   ```
+3. Supabase → Authentication → Users → delete `meta-review@yachtpics.com`
+   (profile, subscription and broker details go with it).
+4. Its copied photos sit in `listing-photos` under `<user id>/` (a few files):
+   delete that folder in Supabase Storage (or R2, if the demo's photos are there).
+   The sample reel file in the video bucket can stay or go.
+
+Note: `select public.demo_revoke_sessions();` (the "revoke a demo link" step)
+signs this account out too; the reviewer just signs in again.

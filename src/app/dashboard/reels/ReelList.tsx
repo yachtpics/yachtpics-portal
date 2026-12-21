@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import ShareFromPhone, { fetchVideoFile, useCanShareFromPhone } from "@/components/ShareFromPhone";
+import PublishDialog, { PublishSummary } from "@/components/PublishDialog";
 
 /** "Change it": the most the writer accepts (the server enforces it too). */
 const CHANGE_MAX = 300;
@@ -18,8 +19,14 @@ async function freshLinks(id: string): Promise<{ url: string; downloadUrl: strin
   return d;
 }
 
-function ReelCard({ reel }: { reel: DeliveredReel }) {
+/**
+ * `publish` — only for the Meta review account (Meta's App Review; set by the
+ * page from the verified user): a Publish button that opens the Publish panel
+ * for this reel, and no caption Rewrite / Change (that account can't save).
+ */
+function ReelCard({ reel, publish = false }: { reel: DeliveredReel; publish?: boolean }) {
   const [err, setErr] = useState("");
+  const [publishing, setPublishing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [caption, setCaption] = useState(reel.caption);
   const [rewriting, setRewriting] = useState(false);
@@ -120,6 +127,12 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
           {reel.deliveredAt ? ` · ${new Date(reel.deliveredAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}` : ""}
         </p>
         <div className="flex gap-2 flex-wrap items-start mt-3">
+          {publish && (
+            <button onClick={() => setPublishing(true)}
+              className="bg-accent-500 hover:bg-accent-400 text-ink-950 text-sm font-semibold px-4 py-2 rounded-ctl">
+              Publish
+            </button>
+          )}
           {/* The current caption, so a rewritten one is what gets copied. */}
           <ShareFromPhone getFile={getFile} caption={caption} />
           <button onClick={() => void download()}
@@ -127,21 +140,30 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
             Download
           </button>
         </div>
+        {publish && <PublishSummary kind="reel_service_job" id={reel.id} className="mt-3" />}
+        {publishing && (
+          <PublishDialog
+            source={{ kind: "reel_service_job", id: reel.id }}
+            title={`${reel.boat} · ${reel.angle}`}
+            defaultCaption={caption}
+            onClose={() => setPublishing(false)}
+          />
+        )}
         {caption && (
           <div className="mt-4">
             <div className="flex items-center justify-between">
               <p className="label-caps text-ink-500">Caption</p>
               <div className="flex items-center gap-3">
-                <button onClick={() => void rewrite()} disabled={rewriting || revising}
+                {!publish && <button onClick={() => void rewrite()} disabled={rewriting || revising}
                   title="Write a fresh caption for this reel"
                   className="text-xs font-semibold text-accent-700 hover:underline disabled:opacity-50 disabled:no-underline">
                   {rewriting ? "Writing…" : "Rewrite"}
-                </button>
+                </button>}
                 <button onClick={() => void copy()} className="text-xs font-semibold text-accent-700 hover:underline">{copied ? "Copied" : "Copy"}</button>
               </div>
             </div>
             <p className="mt-1 text-sm text-ink-700 whitespace-pre-line bg-ink-50 rounded-ctl p-3 select-all">{caption}</p>
-            <div className="mt-3">
+            {!publish && <div className="mt-3">
               <label htmlFor={`reel-change-${reel.id}`} className="label-caps text-ink-500 block mb-1.5">Change it</label>
               <div className="flex gap-2">
                 <input
@@ -159,7 +181,7 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
                   {revising ? "Changing…" : "Change"}
                 </button>
               </div>
-            </div>
+            </div>}
           </div>
         )}
         {err && <p className="mt-3 text-xs text-danger-700">{err}</p>}
@@ -168,13 +190,13 @@ function ReelCard({ reel }: { reel: DeliveredReel }) {
   );
 }
 
-export default function ReelList({ reels }: { reels: DeliveredReel[] }) {
+export default function ReelList({ reels, publish = false }: { reels: DeliveredReel[]; publish?: boolean }) {
   if (reels.length === 0) {
     return <p className="mt-8 text-sm text-ink-500">No reels delivered yet. They&rsquo;ll appear here, newest first, as soon as they&rsquo;re ready.</p>;
   }
   return (
     <ul className="mt-6 space-y-4">
-      {reels.map((r) => <ReelCard key={r.id} reel={r} />)}
+      {reels.map((r) => <ReelCard key={r.id} reel={r} publish={publish} />)}
     </ul>
   );
 }

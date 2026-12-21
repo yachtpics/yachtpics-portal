@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeNextPath } from '@/lib/safeNext'
-import { accessTokenDemoClaims, accessTokenHasDemoClaim, demoPostAllowed, demoRwAllowed, DEMO_BLOCK_HEADER, DEMO_READ_ONLY_MESSAGE } from '@/lib/demo'
+import { accessTokenDemoClaims, accessTokenHasDemoClaim, demoApiRequestAllowed, demoPostAllowed, DEMO_BLOCK_HEADER, DEMO_READ_ONLY_MESSAGE } from '@/lib/demo'
 import { CONTINUE_NONCE_COOKIE, CONTINUE_NONCE_MAX_AGE, newContinueNonce, parseContinueNonce } from '@/lib/authLinks'
 
 /**
@@ -73,6 +73,12 @@ function demoBlocked(): NextResponse {
  * demoGuard(user, { allowWritableDemo: true }) (layer 3), and direct
  * Supabase writes still meet layer 2. Everything else is refused as before.
  *
+ * Meta review account (Dec 21): a token carrying app_metadata.meta_review
+ * (and not demo_rw) passes for the method + path pairs on META_REVIEW_ALLOW
+ * (src/lib/demo.ts) — connect its own Facebook Page, publish its own sample
+ * reel. Not a grant either: those routes verify the user and opt in with
+ * { allowMetaReview: true } themselves.
+ *
  * Returns a response to send, or null to carry on.
  */
 async function demoReadOnlyGate(
@@ -89,7 +95,7 @@ async function demoReadOnlyGate(
   const auth = request.headers.get("authorization") ?? "";
   if (/^bearer\s+/i.test(auth)) {
     const claims = accessTokenDemoClaims(auth.replace(/^bearer\s+/i, "").trim());
-    if (claims.demo && !(claims.demoRw && path.startsWith("/api/") && demoRwAllowed(path, method))) {
+    if (!demoApiRequestAllowed(claims, path, method)) {
       return { block: demoBlocked(), refreshed: null };
     }
   }
@@ -132,12 +138,11 @@ async function demoReadOnlyGate(
       session = r.data.session;
     }
   }
-  const claims = session ? accessTokenDemoClaims(session.access_token) : { demo: false, demoRw: false };
-  if (claims.demo && claims.demoRw && path.startsWith("/api/") && demoRwAllowed(path, method)) {
-    // The filming account on its listing-workflow allowlist: carry on.
-    return { block: null, refreshed: wrote ? response : null };
-  }
-  if (claims.demo) {
+  const claims = session ? accessTokenDemoClaims(session.access_token) : { demo: false, demoRw: false, metaReview: false };
+  // The filming account on its listing-workflow allowlist, or the Meta review
+  // account on its connect-and-publish allowlist (demoApiRequestAllowed):
+  // carry on. Any other demo write is refused.
+  if (claims.demo && !demoApiRequestAllowed(claims, path, method)) {
     const block = demoBlocked();
     // Keep a refreshed session (rotated refresh token) even on a refusal.
     if (wrote) response.cookies.getAll().forEach((c) => block.cookies.set(c));

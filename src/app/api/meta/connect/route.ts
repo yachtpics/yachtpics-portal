@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: NextRequest) {
   const origin = requestOrigin(req);
-  const viewer = await socialViewer();
+  // Meta review account: opted in (META_REVIEW_ALLOW, src/lib/demo.ts).
+  const viewer = await socialViewer({ allowMetaReview: true });
   if (!viewer) return NextResponse.redirect(new URL("/auth/login", origin));
   const back = new URL("/dashboard/profile", origin);
   if (!viewer.allowed) {

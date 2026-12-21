@@ -42,9 +42,10 @@ import {
 import { r2VideoConfigured, r2VideoSize } from "@/lib/r2";
 import { SOCIAL_UPLOAD_PREFIX } from "@/lib/videoUploadTarget";
 import {
-  CHANNEL_LABEL, PUBLISH_FOR_BROKERS, PUBLISH_NOT_SET_UP,
+  CHANNEL_LABEL, PUBLISH_NOT_SET_UP,
   type ChannelScope, type ChannelType, type PublishSourceKind, type PublishState, type PublishStatus, type PublishTarget,
 } from "./config";
+import { publishAccess } from "./access";
 
 // ─── who is asking ──────────────────────────────────────────────────────────
 
@@ -55,7 +56,13 @@ export type PublishViewer = {
   demo: boolean;
   brokerageId: string | null;
   isOfficeAdmin: boolean;
-  /** The panel is shown to this viewer at all. Never true for a demo account. */
+  /**
+   * The Meta review account on a route that opted in (src/lib/demo.ts,
+   * META_REVIEW_ALLOW): its own delivered Reel Service reel, its own Pages,
+   * Facebook / Instagram only, Post now only.
+   */
+  metaReview: boolean;
+  /** The panel is shown to this viewer at all. Never true for a demo account, except `metaReview`. */
   panel: boolean;
   /** Which channel types are open to this viewer (connections and config aside). */
   types: Record<ChannelType, boolean>;
@@ -69,9 +76,14 @@ export type PublishViewer = {
  *   panel   — admin; or a broker once PUBLISH_FOR_BROKERS; never a demo account
  *             (the read-only demo AND the filming account).
  *   youtube — admin now; brokers when PUBLISH_FOR_BROKERS.
+ *
+ * `allowMetaReview: true` (ONLY on routes in META_REVIEW_ALLOW): the Meta
+ * review account gets panel = true with Facebook / Instagram as
+ * socialViewer's `allowed`, and never YouTube. Decided here from the
+ * verified user (socialViewer → getUser()), never from a client flag.
  */
-export async function publishViewer(): Promise<PublishViewer | null> {
-  const social = await socialViewer();
+export async function publishViewer(opts: { allowMetaReview?: boolean } = {}): Promise<PublishViewer | null> {
+  const social = await socialViewer({ allowMetaReview: opts.allowMetaReview });
   if (!social) return null;
   const svc = social.svc;
   const { data: me } = await svc
@@ -83,10 +95,9 @@ export async function publishViewer(): Promise<PublishViewer | null> {
   const isAdmin = social.isAdmin;
   const isBroker = role === "broker" || !role;
   const demo = social.demo;
-  const panel = !demo && (isAdmin || (PUBLISH_FOR_BROKERS && isBroker));
+  const metaReview = social.metaReview;
+  const { panel, types } = publishAccess({ isAdmin, isBroker, demo, metaReview, socialAllowed: social.allowed });
   const brokerageId = (me?.brokerage_id as string | null) ?? null;
-  const youtube = panel && (isAdmin || PUBLISH_FOR_BROKERS);
-  const meta = panel && social.allowed;
   return {
     userId: social.userId,
     isAdmin,
@@ -94,8 +105,9 @@ export async function publishViewer(): Promise<PublishViewer | null> {
     demo,
     brokerageId,
     isOfficeAdmin: me?.is_brokerage_admin === true && !!brokerageId,
+    metaReview,
     panel,
-    types: { youtube, facebook: meta, instagram: meta },
+    types,
     svc,
     social,
   };
@@ -137,6 +149,26 @@ function refuse(status: number, error: string): Refusal {
 export async function resolveSource(v: PublishViewer, ref: SourceRef): Promise<ResolvedSource | Refusal> {
   if (!UUID.test(ref.id)) return refuse(400, "Unknown video.");
   const svc = v.svc;
+
+  // The Meta review account: its OWN delivered Reel Service reel, nothing else
+  // (no listing videos, no listing reels, no assistant links).
+  if (v.metaReview) {
+    if (ref.kind !== "reel_service_job") return refuse(404, "Reel not found.");
+    const { data: own } = await svc
+      .from("reel_service_jobs")
+      .select("id, broker_id, listing_id, status, video_path, storage_host")
+      .eq("id", ref.id)
+      .maybeSingle();
+    if (!own || own.broker_id !== v.userId || own.status !== "delivered") return refuse(404, "Reel not found.");
+    return {
+      ...ref,
+      brokerId: own.broker_id as string,
+      listingId: (own.listing_id as string | null) ?? null,
+      videoPath: (own.video_path as string | null) ?? null,
+      storageHost: (own.storage_host as string | null) ?? null,
+      jobStatus: (own.status as string | null) ?? null,
+    };
+  }
 
   if (ref.kind === "listing_video") {
     const { data: video } = await svc.from("videos").select("id, listing_id").eq("id", ref.id).maybeSingle();
@@ -188,7 +220,7 @@ function socialSourceProblem(v: PublishViewer, src: ResolvedSource): string | nu
   if (src.kind === "listing_video") return "Facebook and Instagram take reels. Make a reel of this boat to post it there.";
   if (v.isAdmin) return null;
   if (src.kind === "listing_reel") return "Only YachtPics can post this reel to Facebook or Instagram for now.";
-  if (!SOCIAL_PUBLISHING_FOR_BROKERS || src.brokerId !== v.userId || src.jobStatus !== "delivered") {
+  if (!(SOCIAL_PUBLISHING_FOR_BROKERS || v.metaReview) || src.brokerId !== v.userId || src.jobStatus !== "delivered") {
     return "Only your own delivered reels can be posted.";
   }
   return null;
@@ -288,8 +320,9 @@ async function socialConnectionsFor(v: PublishViewer, src: ResolvedSource): Prom
   } else {
     const { data: own } = await svc.from("social_connections").select(cols).eq("broker_id", v.userId).order("connected_at", { ascending: true });
     rows = (own ?? []) as unknown as ConnectionLite[];
-    // An office Page, for a source of a broker in the same office.
-    if (office && v.brokerageId) {
+    // An office Page, for a source of a broker in the same office. Never for
+    // the Meta review account: its own Pages only.
+    if (office && v.brokerageId && !v.metaReview) {
       const { data: owner } = await svc.from("profiles").select("brokerage_id").eq("id", src.brokerId).maybeSingle();
       if (owner?.brokerage_id && owner.brokerage_id === v.brokerageId) {
         const { data: off } = await svc.from("social_connections").select(cols).eq("brokerage_id", v.brokerageId).order("connected_at", { ascending: true });
@@ -416,7 +449,8 @@ export async function listTargets(v: PublishViewer, src: ResolvedSource): Promis
             reason: "No Facebook Page is connected yet.", connectHref: SOCIAL_CONNECT_HREF,
           });
         } else {
-          canSchedule = true;
+          // The Meta review account posts now only (publishSocial refuses a time).
+          canSchedule = !v.metaReview;
           const stale = await metaReconnectIds(v.svc, conns);
           conns.forEach((c) => {
             const page = c.page_name ?? "Facebook Page";
@@ -596,6 +630,9 @@ export type PublishBody = {
 
 export type TargetResult = { type: ChannelType; connectionId: string; ok: boolean; error?: string };
 
+/** Most Facebook / Instagram posts the Meta review account may start in 24 hours. */
+export const META_REVIEW_DAILY_POSTS = 20;
+
 const ALREADY_SOCIAL = "This is already on its way there. Wait for it to finish, or cancel the scheduled post first.";
 const ALREADY_YOUTUBE = "This video is already on its way to that YouTube channel. Wait for that upload to finish.";
 
@@ -623,6 +660,19 @@ export function publishBodyProblem(body: PublishBody): string | null {
 export type RequestLike = { nextUrl?: { origin: string }; url?: string };
 
 export async function publish(req: RequestLike, v: PublishViewer, src: ResolvedSource, body: PublishBody): Promise<TargetResult[]> {
+  if (v.metaReview && body.scheduledFor) {
+    return body.targets.map((t) => ({ type: t.type, connectionId: t.connectionId, ok: false, error: "Scheduling is switched off on this account. Choose Post now." }));
+  }
+  // The Meta review account: a daily cap, so a leaked password can't turn it
+  // into a posting machine (a review needs a handful of posts).
+  if (v.metaReview) {
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const { count } = await v.svc.from("social_posts").select("id", { count: "exact", head: true })
+      .eq("broker_id", v.userId).gte("created_at", since);
+    if ((count ?? 0) >= META_REVIEW_DAILY_POSTS) {
+      return body.targets.map((t) => ({ type: t.type, connectionId: t.connectionId, ok: false, error: "This account has posted enough for today. Try again tomorrow." }));
+    }
+  }
   const avail = await listTargets(v, src);
   const usable = (t: PublishTargetInput) =>
     avail.targets.some((a) => a.type === t.type && a.connectionId === t.connectionId && !!a.connectionId && !a.reason);

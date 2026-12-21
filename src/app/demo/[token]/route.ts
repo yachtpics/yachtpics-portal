@@ -2,8 +2,8 @@ import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
-import { FILMING_LINK_MAX_HOURS, isDemoUser, isWritableDemoUser } from "@/lib/demo";
-import { readDemoAccountRows } from "@/lib/demoServer";
+import { FILMING_LINK_MAX_HOURS, isDemoUser, isMetaReviewUser, isWritableDemoUser } from "@/lib/demo";
+import { isMetaReviewRow, readDemoAccountRows } from "@/lib/demoServer";
 import { rateLimited } from "@/lib/simpleRateLimit";
 
 export const runtime = "nodejs";
@@ -145,8 +145,11 @@ export async function GET(req: NextRequest, { params }: { params: { token: strin
     const linkAccount = (link as { account_user_id?: string | null }).account_user_id ?? null;
     const account = linkAccount
       ? rows.find((r) => r.user_id === linkAccount) ?? null
-      : rows.find((r) => !r.writable) ?? null;
+      : rows.find((r) => !r.writable && !isMetaReviewRow(r)) ?? null;
     if (!account?.user_id || !account.email) return inactive();
+    // The Meta review account signs in with its own password only: a demo
+    // link must never open it (opening one would also replace its password).
+    if (isMetaReviewRow(account)) return inactive();
     const filming = account.writable;
     // The read-only demo needs its sample boat; the filming account starts empty.
     if (!filming && !account.listing_id) return inactive();
@@ -157,7 +160,7 @@ export async function GET(req: NextRequest, { params }: { params: { token: strin
     }
     const { data: got, error: userErr } = await svc.auth.admin.getUserById(account.user_id);
     const demoUser = got?.user ?? null;
-    if (userErr || !demoUser || !isDemoUser(demoUser)) return inactive();
+    if (userErr || !demoUser || !isDemoUser(demoUser) || isMetaReviewUser(demoUser)) return inactive();
     // The claim must match the row: writable row ⇔ demo_rw claim.
     if (filming !== isWritableDemoUser(demoUser)) return inactive();
     // The login email must still be the one demo_seed set: if it was changed

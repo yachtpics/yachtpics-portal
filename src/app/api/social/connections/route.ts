@@ -37,7 +37,8 @@ function clearPending(res: NextResponse) {
  * sign-in, waiting for the user to pick.
  */
 export async function GET(req: NextRequest) {
-  const viewer = await socialViewer();
+  // Meta review account: opted in (META_REVIEW_ALLOW, src/lib/demo.ts) — its own Pages only.
+  const viewer = await socialViewer({ allowMetaReview: true });
   if (!viewer) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   const base = { configured: metaConfigured(), allowed: viewer.allowed, isAdmin: viewer.isAdmin };
   if (!viewer.allowed) return NextResponse.json({ ...base, connections: [], pending: null });
@@ -94,7 +95,8 @@ export async function GET(req: NextRequest) {
  *   { action: "discard" }                   — forget the pending sign-in.
  */
 export async function POST(req: NextRequest) {
-  const viewer = await socialViewer();
+  // Meta review account: opted in (META_REVIEW_ALLOW, src/lib/demo.ts) — its own Pages only.
+  const viewer = await socialViewer({ allowMetaReview: true });
   if (!viewer) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   if (!viewer.allowed || !metaConfigured()) return NextResponse.json({ error: "Social publishing isn't available." }, { status: 403 });
   const body = await req.json().catch(() => ({}));
@@ -138,11 +140,13 @@ export async function POST(req: NextRequest) {
  * asks Meta to remove the app's permissions too (best effort).
  */
 export async function DELETE(req: NextRequest) {
-  const viewer = await socialViewer();
+  // Meta review account: opted in (META_REVIEW_ALLOW, src/lib/demo.ts) — its own Pages only.
+  const viewer = await socialViewer({ allowMetaReview: true });
   if (!viewer) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   // Read-only demo (layer 3). DELETE doesn't check `allowed` (a broker may
-  // disconnect after the flag goes off), so the demo is refused explicitly.
-  if (viewer.demo) return demoForbidden();
+  // disconnect after the flag goes off), so the demo is refused explicitly —
+  // all but the Meta review account, which may disconnect its own Page.
+  if (viewer.demo && !viewer.metaReview) return demoForbidden();
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Missing id." }, { status: 400 });
   const conn = await loadConnection(viewer.svc, id);

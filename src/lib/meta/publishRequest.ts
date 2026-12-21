@@ -68,6 +68,8 @@ export async function publishSocial(viewer: SocialViewer, body: any, opts: { inl
   }
 
   let scheduledFor: Date | null = null;
+  // The Meta review account posts now or not at all (src/lib/demo.ts).
+  if (body?.scheduledFor && viewer.metaReview) return out(403, { error: "Scheduling is switched off on this account. Choose Post now." });
   if (body?.scheduledFor) {
     const d = new Date(String(body.scheduledFor));
     if (isNaN(d.getTime())) return out(400, { error: "That date and time isn't valid." });
@@ -112,8 +114,9 @@ export async function publishSocial(viewer: SocialViewer, body: any, opts: { inl
     const job = await loadReelSource(viewer.svc, jobId);
     if ("error" in job) return out(400, { error: job.error });
     if (!viewer.isAdmin) {
-      // Broker path (when SOCIAL_PUBLISHING_FOR_BROKERS opens it): own delivered reel.
-      if (!SOCIAL_PUBLISHING_FOR_BROKERS || job.broker_id !== viewer.userId || job.status !== "delivered") {
+      // Broker path (when SOCIAL_PUBLISHING_FOR_BROKERS opens it — or the Meta
+      // review account on an opted-in route): own delivered reel.
+      if (!(SOCIAL_PUBLISHING_FOR_BROKERS || viewer.metaReview) || job.broker_id !== viewer.userId || job.status !== "delivered") {
         return out(403, { error: "Forbidden" });
       }
     }

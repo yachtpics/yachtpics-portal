@@ -1,4 +1,4 @@
-import { DEMO_BLOCK_HEADER, DEMO_EXIT_PATH, DEMO_READ_ONLY_MESSAGE, FILMING_BANNER_TEXT, FILMING_BLOCKED_MESSAGE } from "@/lib/demo";
+import { DEMO_BLOCK_HEADER, DEMO_EXIT_PATH, DEMO_READ_ONLY_MESSAGE, FILMING_BANNER_TEXT, FILMING_BLOCKED_MESSAGE, META_REVIEW_BANNER_TEXT, META_REVIEW_BLOCKED_MESSAGE } from "@/lib/demo";
 
 /**
  * The read-only demo's banner (Nov 10, 2026) — rendered by the dashboard
@@ -21,6 +21,9 @@ import { DEMO_BLOCK_HEADER, DEMO_EXIT_PATH, DEMO_READ_ONLY_MESSAGE, FILMING_BANN
  * `filming` (Nov 12): the writable demo — the private filming account. Its
  * banner says uploads are on and nothing is public; the toast for the
  * actions still switched off says so instead of "read-only".
+ *
+ * `metaReview` (Dec 21): the Meta review account (Meta's App Review). Its
+ * banner says what to do and links to the two places to do it.
  */
 const HEADER = JSON.stringify(DEMO_BLOCK_HEADER);
 const script = (message: string) => `(function(){try{if(window.__ypDemoFetch)return;var of=window.fetch;if(!of)return;window.__ypDemoFetch=1;var last=0;
@@ -28,15 +31,23 @@ function toast(){var n=Date.now();if(n-last<2500||!document.body)return;last=n;v
 window.fetch=function(input,init){var m='GET',u='';try{m=String((init&&init.method)||(input&&typeof input==='object'&&input.method)||'GET').toUpperCase();u=typeof input==='string'?input:(input&&input.url)?input.url:String(input)}catch(e){}
 return of.apply(window,arguments).then(function(r){try{if(r.status===403&&r.headers.get(${HEADER})==='1')toast();else if(m!=='GET'&&m!=='HEAD'&&(r.status===401||r.status===403)&&/\\/(rest|storage)\\/v1\\//.test(u))toast()}catch(e){}return r})}}catch(e){}})();`;
 
-export default function DemoBanner({ filming = false }: { filming?: boolean }) {
+export default function DemoBanner({ filming = false, metaReview = false }: { filming?: boolean; metaReview?: boolean }) {
+  const blocked = metaReview ? META_REVIEW_BLOCKED_MESSAGE : filming ? FILMING_BLOCKED_MESSAGE : DEMO_READ_ONLY_MESSAGE;
   return (
     <>
-      <script dangerouslySetInnerHTML={{ __html: script(filming ? FILMING_BLOCKED_MESSAGE : DEMO_READ_ONLY_MESSAGE) }} />
+      <script dangerouslySetInnerHTML={{ __html: script(blocked) }} />
       <div
         data-demo-banner=""
         className="bg-ink-900 text-ink-100 border-b border-ink-800 px-5 py-2 flex items-center justify-between gap-4 flex-wrap text-sm"
       >
-        {filming ? (
+        {metaReview ? (
+          <span>
+            {META_REVIEW_BANNER_TEXT}{" "}
+            <a href="/dashboard/profile#social-accounts" className="text-accent-400 hover:text-accent-300 font-semibold underline">Social accounts</a>
+            {" · "}
+            <a href="/dashboard/reels" className="text-accent-400 hover:text-accent-300 font-semibold underline">Your reels</a>
+          </span>
+        ) : filming ? (
           <span>{FILMING_BANNER_TEXT}</span>
         ) : (
           <span>
@@ -49,7 +60,7 @@ export default function DemoBanner({ filming = false }: { filming?: boolean }) {
           href={DEMO_EXIT_PATH}
           className="shrink-0 text-accent-400 hover:text-accent-300 font-semibold text-xs transition-colors duration-fast ease-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-ctl"
         >
-          {filming ? "Sign out →" : "Request access →"}
+          {filming || metaReview ? "Sign out →" : "Request access →"}
         </a>
       </div>
     </>

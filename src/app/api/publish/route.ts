@@ -32,16 +32,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * while one is on its way is refused with a plain sentence.
  *
  * Phase 1: admins only (PUBLISH_FOR_BROKERS). Never the read-only demo or the
- * filming account (demoGuard, and publishViewer's `panel`).
+ * filming account (demoGuard, and publishViewer's `panel`). The one exception
+ * is the Meta review account (Dec 21): its own delivered sample reel to its
+ * own Page / Instagram, Post now only.
  */
 export async function POST(req: NextRequest) {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  const blocked = demoGuard(user);
+  // Every demo account is refused except the Meta review account, which is on
+  // META_REVIEW_ALLOW (src/lib/demo.ts) and is scoped by publishViewer below.
+  const blocked = demoGuard(user, { allowMetaReview: true });
   if (blocked) return blocked;
 
-  const v = await publishViewer();
+  const v = await publishViewer({ allowMetaReview: true });
   if (!v) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   if (!v.panel) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 

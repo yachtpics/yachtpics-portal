@@ -60,6 +60,23 @@ export const FILMING_LINK_MAX_HOURS = 72;
 export const FILMING_MAX_PHOTOS = 300;
 export const FILMING_MAX_BYTES = 5 * 1024 * 1024 * 1024;
 
+/**
+ * The META REVIEW account (Dec 21, 2026) — the login Meta's App Review
+ * reviewers use. A read-only demo account (`{ demo: true, meta_review: true }`,
+ * never demo_rw) seeded by scripts/meta_review_seed.ts, with one narrow
+ * exception: META_REVIEW_ALLOW below. See docs/meta-setup.md, "Meta review
+ * account".
+ */
+export const META_REVIEW_EMAIL = "meta-review@yachtpics.com";
+export const META_REVIEW_FIRST_NAME = "Meta";
+export const META_REVIEW_LAST_NAME = "Reviewer";
+export const META_REVIEW_COMPANY = "Sample Brokerage";
+export const META_REVIEW_LISTING_NAME = "Sample Yacht";
+/** The Meta review account's banner line. */
+export const META_REVIEW_BANNER_TEXT = "Meta review account. Connect a Facebook Page and publish the sample reel.";
+/** Toast for a refused action on the Meta review account (same 403 body as the demo's). */
+export const META_REVIEW_BLOCKED_MESSAGE = "That's switched off on the Meta review account.";
+
 /** Where "Request access →" goes — the same place /see's button links. */
 export const DEMO_REQUEST_ACCESS_PATH = "/auth/signup";
 /** Signs the demo out of this browser, then goes to DEMO_REQUEST_ACCESS_PATH. */
@@ -80,11 +97,22 @@ export function isWritableDemoUser(user: { app_metadata?: Record<string, unknown
 }
 
 /**
- * The demo claims from an access token's PAYLOAD, without verifying the
- * signature. Malformed → both false. Edge-safe (atob + TextDecoder only).
+ * True for the META REVIEW account: the demo claim AND `meta_review === true`,
+ * and NOT the writable demo (a user carrying both is treated as neither
+ * exception: still a demo, refused by both allowlists' guards). Server code
+ * must only trust this on a user from getUser() (verified).
  */
-export function accessTokenDemoClaims(token: string | null | undefined): { demo: boolean; demoRw: boolean } {
-  const none = { demo: false, demoRw: false };
+export function isMetaReviewUser(user: { app_metadata?: Record<string, unknown> | null } | null | undefined): boolean {
+  return isDemoUser(user) && !isWritableDemoUser(user) && !!user && !!user.app_metadata && user.app_metadata.meta_review === true;
+}
+
+/**
+ * The demo claims from an access token's PAYLOAD, without verifying the
+ * signature. Malformed → all false. Edge-safe (atob + TextDecoder only).
+ * `metaReview` follows isMetaReviewUser (never together with demoRw).
+ */
+export function accessTokenDemoClaims(token: string | null | undefined): { demo: boolean; demoRw: boolean; metaReview: boolean } {
+  const none = { demo: false, demoRw: false, metaReview: false };
   if (!token || typeof token !== "string") return none;
   const parts = token.split(".");
   if (parts.length !== 3) return none;
@@ -94,9 +122,10 @@ export function accessTokenDemoClaims(token: string | null | undefined): { demo:
     const bin = atob(padded);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const payload = JSON.parse(new TextDecoder().decode(bytes)) as { app_metadata?: { demo?: unknown; demo_rw?: unknown } };
+    const payload = JSON.parse(new TextDecoder().decode(bytes)) as { app_metadata?: { demo?: unknown; demo_rw?: unknown; meta_review?: unknown } };
     const demo = !!payload && !!payload.app_metadata && payload.app_metadata.demo === true;
-    return { demo, demoRw: demo && payload.app_metadata!.demo_rw === true };
+    const demoRw = demo && payload.app_metadata!.demo_rw === true;
+    return { demo, demoRw, metaReview: demo && !demoRw && payload.app_metadata!.meta_review === true };
   } catch {
     return none;
   }
@@ -190,4 +219,62 @@ export const DEMO_RW_ALLOW: { pattern: RegExp; methods: string[]; why: string }[
 export function demoRwAllowed(pathname: string, method: string): boolean {
   const m = method.toUpperCase();
   return DEMO_RW_ALLOW.some((a) => a.methods.indexOf(m) >= 0 && a.pattern.test(pathname));
+}
+
+/**
+ * The ONLY /api endpoints the META REVIEW account may use beyond what every
+ * read-only demo may (Dec 21, 2026): connect its own Facebook Page (+ linked
+ * Instagram) and publish its own sample reel, "Post now" only. Mirrored in
+ * all three layers:
+ *   1. the middleware lets the non-GET pairs below through for a token with
+ *      the meta_review claim (not a grant: the route verifies the user);
+ *   2. RLS is untouched — every write here goes through the service role
+ *      inside the route, after layer 3;
+ *   3. each route opts in explicitly: socialViewer({ allowMetaReview: true }) /
+ *      publishViewer({ allowMetaReview: true }) / demoGuard(user,
+ *      { allowMetaReview: true }). Every other route keeps the default and
+ *      refuses the account like any read-only demo.
+ * GET entries are listed too: the middleware never blocks a GET, but these
+ * are the only GET routes that open anything to the account (every other
+ * social / publish GET answers it as "not open"). scripts/meta_review_check.ts
+ * asserts this list matches the routes that opt in, method for method.
+ * Keep this list short and justify every line.
+ *
+ * Deliberately NOT here: /api/social/publish and /api/social/posts (the old
+ * dialog's routes; the Publish panel doesn't need them), scheduling (refused
+ * in publishSocial), YouTube, listing reels, everything else.
+ */
+export const META_REVIEW_ALLOW: { pattern: RegExp; methods: string[]; why: string }[] = [
+  { pattern: /^\/api\/meta\/connect$/, methods: ["GET"], why: "start Connect Facebook & Instagram (state cookie, then Facebook's dialog)" },
+  { pattern: /^\/api\/meta\/callback$/, methods: ["GET"], why: "Facebook's OAuth callback (keeps the user token sealed for 15 minutes)" },
+  { pattern: /^\/api\/social\/connections$/, methods: ["GET", "POST", "DELETE"], why: "list own Pages + the just-connected ones; save the ticked Page(s); disconnect own Page" },
+  { pattern: /^\/api\/publish\/targets$/, methods: ["GET"], why: "where to publish: own Pages only, own delivered sample reel only" },
+  { pattern: /^\/api\/publish$/, methods: ["POST"], why: "publish own sample reel to own Page / Instagram, Post now only" },
+  { pattern: /^\/api\/publish\/status$/, methods: ["GET"], why: "the dialog's status poll (moves an Instagram reel on while it processes)" },
+];
+
+export function metaReviewAllowed(pathname: string, method: string): boolean {
+  const m = method.toUpperCase();
+  return META_REVIEW_ALLOW.some((a) => a.methods.indexOf(m) >= 0 && a.pattern.test(pathname));
+}
+
+/**
+ * Layer 1's whole decision for one request, pure (the middleware uses it;
+ * scripts/meta_review_check.ts tests it): may a session with these token
+ * claims make this request? Non-demo sessions and GET / HEAD / OPTIONS always
+ * may; a demo session's write may only reach /api paths on its allowlists.
+ */
+export function demoApiRequestAllowed(
+  claims: { demo: boolean; demoRw: boolean; metaReview: boolean },
+  pathname: string,
+  method: string
+): boolean {
+  if (!claims.demo) return true;
+  const m = method.toUpperCase();
+  if (m === "GET" || m === "HEAD" || m === "OPTIONS") return true;
+  if (!pathname.startsWith("/api/")) return false;
+  if (demoPostAllowed(pathname)) return true;
+  if (claims.demoRw && demoRwAllowed(pathname, m)) return true;
+  if (claims.metaReview && !claims.demoRw && metaReviewAllowed(pathname, m)) return true;
+  return false;
 }

@@ -1,14 +1,15 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { r2SignedGetUrl, r2VideoConfigured, r2VideoGetBytes } from "@/lib/r2";
-import { SOCIAL_PUBLISHING_FOR_BROKERS, metaAppIdConfigured, type SocialPlatform, type SocialPostStatus } from "./config";
+import { metaAppIdConfigured, type SocialPlatform, type SocialPostStatus } from "./config";
 import { decryptToken } from "./crypto";
 import { graphErrorMessage } from "./graph";
 import {
   createInstagramReelContainer, facebookPermalink, facebookVideoStatus, publishFacebookReel,
   publishInstagramContainer, setFacebookVideoThumbnail, waitForInstagramContainer,
 } from "./publish";
-import { isDemoUser } from "@/lib/demo";
+import { isDemoUser, isMetaReviewUser } from "@/lib/demo";
+import { socialAccess } from "./access";
 
 /**
  * Server-only glue for social publishing: who may use it, reading a
@@ -21,21 +22,35 @@ export function serviceClient(): SupabaseClient {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 }
 
-export type SocialViewer = { userId: string; isAdmin: boolean; allowed: boolean; demo: boolean; svc: SupabaseClient };
+/**
+ * `metaReview` — the Meta review account (src/lib/demo.ts) on a route that
+ * opted in with { allowMetaReview: true }. It is never an admin. Routes that
+ * see it scope everything to the account's own rows (they already do for any
+ * non-admin) and must not offer scheduling.
+ */
+export type SocialViewer = { userId: string; isAdmin: boolean; allowed: boolean; demo: boolean; metaReview: boolean; svc: SupabaseClient };
 
-/** The signed-in viewer and whether Social accounts is open to them. null = not signed in. */
-export async function socialViewer(): Promise<SocialViewer | null> {
+/**
+ * The signed-in viewer and whether Social accounts is open to them. null = not signed in.
+ *
+ * `allowMetaReview: true` — pass it ONLY on the routes in META_REVIEW_ALLOW
+ * (src/lib/demo.ts). Then, and only then, the Meta review account (verified
+ * here from getUser(), never from anything the browser sends) is `allowed`
+ * when Meta is configured, as a plain broker of its own rows. Without it the
+ * account is refused like any read-only demo.
+ */
+export async function socialViewer(opts: { allowMetaReview?: boolean } = {}): Promise<SocialViewer | null> {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
   const svc = serviceClient();
   const { data: me } = await svc.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  const isAdmin = me?.role === "admin";
-  const isBroker = me?.role === "broker" || !me?.role;
-  // The read-only demo never gets social posting (layer 3 — src/lib/demo.ts).
   const demo = isDemoUser(user);
-  const allowed = metaAppIdConfigured() && !demo && (isAdmin || (SOCIAL_PUBLISHING_FOR_BROKERS && isBroker));
-  return { userId: user.id, isAdmin, allowed, demo, svc };
+  const a = socialAccess({
+    metaConfigured: metaAppIdConfigured(), demo, metaReviewUser: isMetaReviewUser(user),
+    role: (me?.role as string | null | undefined) ?? null, allowMetaReview: !!opts.allowMetaReview,
+  });
+  return { userId: user.id, isAdmin: a.isAdmin, allowed: a.allowed, demo, metaReview: a.metaReview, svc };
 }
 
 /** Columns safe to send to a browser — never page_token_enc. */

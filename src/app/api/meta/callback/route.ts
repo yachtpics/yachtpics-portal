@@ -31,7 +31,8 @@ export async function GET(req: NextRequest) {
     return res;
   };
 
-  const viewer = await socialViewer();
+  // Meta review account: opted in (META_REVIEW_ALLOW, src/lib/demo.ts).
+  const viewer = await socialViewer({ allowMetaReview: true });
   if (!viewer) return NextResponse.redirect(new URL("/auth/login", origin));
   if (!viewer.allowed || !metaConfigured()) return fail("Social publishing isn't available.");
 

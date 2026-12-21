@@ -10,10 +10,15 @@
  */
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEMO_BLOCK_HEADER, DEMO_READ_ONLY_MESSAGE, isDemoUser, isWritableDemoUser } from "@/lib/demo";
+import { DEMO_BLOCK_HEADER, DEMO_READ_ONLY_MESSAGE, META_REVIEW_EMAIL, isDemoUser, isMetaReviewUser, isWritableDemoUser } from "@/lib/demo";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 
-export { isDemoUser, isWritableDemoUser };
+export { isDemoUser, isMetaReviewUser, isWritableDemoUser };
+
+/** The Meta review account's demo_accounts row (its email is written only by scripts/meta_review_seed.ts). */
+export function isMetaReviewRow(row: { email: string | null } | null | undefined): boolean {
+  return !!row && (row.email ?? "").toLowerCase() === META_REVIEW_EMAIL;
+}
 
 /** The 403 every demo guard answers with (same body as the middleware's). */
 export function demoForbidden(): NextResponse {
@@ -30,13 +35,18 @@ export function demoForbidden(): NextResponse {
  * app_metadata.demo_rw) through — pass it ONLY on the routes listed in
  * DEMO_RW_ALLOW (src/lib/demo.ts), and pair it with demoRwOwnListing() where
  * the route acts on a listing. The default keeps refusing both kinds.
+ *
+ * `allowMetaReview: true` lets the META REVIEW account (app_metadata.meta_review)
+ * through — pass it ONLY on the routes listed in META_REVIEW_ALLOW
+ * (src/lib/demo.ts), which then scope everything to the account's own rows.
  */
 export function demoGuard(
   user: { app_metadata?: Record<string, unknown> | null } | null | undefined,
-  opts: { allowWritableDemo?: boolean } = {}
+  opts: { allowWritableDemo?: boolean; allowMetaReview?: boolean } = {}
 ): NextResponse | null {
   if (!isDemoUser(user)) return null;
   if (opts.allowWritableDemo && isWritableDemoUser(user)) return null;
+  if (opts.allowMetaReview && isMetaReviewUser(user)) return null;
   return demoForbidden();
 }
 
