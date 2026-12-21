@@ -1,5 +1,16 @@
 # Where we are — October 6, 2026
 
+## Meta App Review packet written; three blockers found (Dec 21, 2026) — docs only, nothing built · Charlie away Dec 21 → Jan 2 (can remote in to his computer)
+
+- **Packet**: Docs artifact "Meta App Review: submission packet" https://claude.ai/artifact/5GioSvWs1YezfjYmhcC3Fv (portfolio check, app settings, business verification, a separate description per permission, screen-video shot list + captions, reviewer access text, submit steps, what is not confirmed, sources).
+- **Blocker 1, portfolio**: still unconfirmed that app 2089232371709558 sits under "Charles Clark" (240338414048874), not the restricted 517609030333169. Five-minute check, Charlie only.
+- **Blocker 2, reviewer login (BUILD, needs Charlie's go-ahead)**: Meta's reviewers sign in and test with their own Facebook test user. Social accounts + Publish are admin only, so there is nothing to give them. Needed: one non-admin broker account with a sign-in that needs no inbox, the panel on for that account only, one sample boat with a finished 9:16 reel, and no email / billing / other boats. Not designed or built.
+- **Blocker 3, fresh API calls**: Meta wants each permission used within 30 days of submitting (logging takes up to 2 days; "Request advanced access" stays gray until then). `social_posts`: last posts Oct 18–31 (2 Facebook posted, 1 Instagram posted, 1 Instagram failed), one connection from Oct 18. Recording the screen video makes new ones.
+- **Open**: `business_management` is in `META_SCOPES` but no code calls a business endpoint; test connecting without it and drop it if Pages still list. Business verification steps not checked against Meta's current page.
+- **Google sign-in verification**: packet from Dec 1 still not submitted (about 40 minutes, Charlie). He may do it remotely over the holidays.
+- **Also Dec 16–21, not Portal work**: Tom George likes the music in the 2016 "M/Y Ulysses 107m" film; Charlie will send an audio clip from his computer. Plan agreed in chat: one new track with a real arc on the unused v2 instruments, sample first, nothing live until he and Tom approve. Jack Robertson (Fraser) market-report idea: advice only, no build.
+- **Help**: nothing changed.
+
 ## "New year, new listings" email to lapsed trials (Dec 20, 2026) — PUSHED · NOT YET APPROVED, nothing sent · admin only, Help unchanged · no migration · typecheck clean · lint clean · not browser-tested
 
 - **What it is**: a win-back email to brokers whose free trial ran out without a plan. Charlie picked the copy (version A) Dec 20. Subject "New year. New listings. Show them properly." Five plan benefits (built from `PLAN_BENEFITS` in `planValue.ts`, price from `PLAN_FROM_LINE`), a "See plans" button to `/dashboard/billing`. No discount, by decision.
