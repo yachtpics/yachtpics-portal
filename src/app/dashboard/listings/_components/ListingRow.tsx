@@ -461,7 +461,9 @@ export default function ListingRow({ listing, showBroker, isCoBroker, locked, he
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500";
 
   return (
-    <div className="bg-white border border-hairline rounded-card shadow-elev-1 hover:shadow-elev-2 pr-3 sm:pr-4 flex items-stretch justify-between overflow-hidden transition-shadow duration-base ease-quiet">
+    <div className="bg-white border border-hairline rounded-card shadow-elev-1 hover:shadow-elev-2 pr-3 sm:pr-4 flex items-stretch justify-between transition-shadow duration-base ease-quiet">
+      {/* No overflow-hidden on the card: it clipped the Send and status menus,
+          which open below the row. The photo clips itself (rounded-l-card). */}
       {/* Left — the photograph first, then the vessel */}
       <Link
         href={href}
@@ -475,7 +477,7 @@ export default function ListingRow({ listing, showBroker, isCoBroker, locked, he
         {isOpening && <span aria-hidden className="absolute left-0 top-0 bottom-0 w-0.5 bg-accent-500" />}
         {/* "fit" floats the whole print on the paper with its shadow; "fill" stays a
             flush edge-to-edge crop. Same hero_fit convention as the flyer. */}
-        <div className="relative w-24 sm:w-32 shrink-0 self-stretch min-h-[4.5rem] bg-ink-50 border-r border-hairline overflow-hidden flex items-center justify-center p-1">
+        <div className="relative w-24 sm:w-32 shrink-0 self-stretch min-h-[4.5rem] bg-ink-50 border-r border-hairline overflow-hidden rounded-l-card flex items-center justify-center p-1">
           {/* Nothing to show at all — no photos, and no video still (an older
               video, or one the browser couldn't decode). A film icon reads
               better than an empty grey box. */}

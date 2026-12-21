@@ -1,5 +1,13 @@
 # Where we are — October 6, 2026
 
+## Broker/assistant layout: audit done, redesign NOT started (Dec 21, 2026) · one bug fixed and PUSHED
+
+- **Why**: Charlie wants the broker and assistant side organized so it flows, polished and professional. Plan agreed in chat: (1) audit, (2) mockups of the dashboard and listing page for him to react to, (3) build one screen at a time. Waiting on his answers: what brokers do most, where they get stuck, a look he likes.
+- **Audit**: `docs/ui-audit-2026-12-21.md` (Opus subagent; read the components and rendered the listing page and list rows in headless Chrome with mock data). Headlines: listing page = 23 blocks, about 70 actions, 5.5 screens on desktop / 9.5 on a phone, first photo two screens down on a phone, no jump menu; Send to Client offered 3 times, dock card 2–3, Seller Report 2; 10 flat nav items; dashboard shows other brokers' boats before the broker's own; 13 of 98 broker files use the shared UI kit (22 kit buttons vs 309 raw, 38 button recipes); 5–6 gold buttons on the listing page against a one-per-screen rule.
+- **FIXED + PUSHED**: My Listings rows had `overflow-hidden` on the card, which clipped the Send and status menus that open below the row (`ListingRow.tsx`); removed, the photo keeps its own clipping. Not browser-tested by Fable. How long it was broken is unknown.
+- **Bugs found, NOT fixed yet**: dashboard "Active Listings" counts inside a query limited to 5 (`dashboard/page.tsx`, broker and assistant views); "Videos appear first in the client slideshow" is false (listing page, ReelMaker); Sent History says the Email link is "below" when it is above; Help promises "bulk-hide" (doesn't exist) and says the dock card works without a plan (the page hides it); without a plan the dashed strip under the photo grid still opens upload while "+ Add Photos" is locked (server refusal untested); `listings.updated_at` may not change on edits (no trigger found in repo SQL; check the live database).
+- **Help**: unchanged so far; the Help fixes above need the PDF rebuilt in the same change.
+
 ## Carousel: an Instagram photo post from a listing's photos — PUSHED Dec 21, 2026 · ADMIN ONLY (`CAROUSEL_FOR_BROKERS = false`) · no migration · no new routes · Help unchanged (admin only) · typecheck clean · `next build` passes · `npx tsx scripts/carousel_check.ts` 336 pass · NOT tested with real photos, the live Portal or a real phone
 
 - **Why**: Charlie saw Steve Momot (@steve360fishing, AH360 Photography; also sells done-for-you carousels as "Marine Presence") and asked for carousels in the Portal.
