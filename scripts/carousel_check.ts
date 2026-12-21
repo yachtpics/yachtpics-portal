@@ -2,12 +2,15 @@
  * Assertions for the carousel's non-visual logic (src/lib/carousel/logic.ts)
  * and its crop maths. Run: npx tsx scripts/carousel_check.ts
  */
-import { CAROUSEL_FOR_BROKERS, CAROUSEL_MAX_SLIDES, carouselOpenFor, parseChoices } from "../src/lib/carousel/config";
-import { coverCrop, coverSlack } from "../src/lib/carousel/draw";
+import { CAROUSEL_FOR_BROKERS, CAROUSEL_MAX_SLIDES, carouselOpenFor, parseChoices, yachtpicsBranded } from "../src/lib/carousel/config";
+import { coverCrop, coverSlack, markGround } from "../src/lib/carousel/draw";
 import {
-  carouselZipName, coverName, draftCaption, emailParts, hasContact, logoPlateColor, pickDefaultPhotos, slideFileName, slideLabel, specSegments,
+  carouselZipName, coverName, creditBlock, creditChoices, draftCaption, emailParts, meanHex, yachtpicsContact, yachtpicsMark, hasContact, logoPlateColor, pickDefaultPhotos, slideFileName, slideLabel, specSegments,
   type CarouselListing, type PickablePhoto,
 } from "../src/lib/carousel/logic";
+
+import React from "react";
+import type { resolveReelCredit as Resolve } from "../src/lib/reelCredit";
 
 let passed = 0, failed = 0;
 function ok(name: string, cond: boolean, got?: unknown) {
@@ -136,5 +139,71 @@ eq("navy logo on Light: no plate", logoPlateColor(navy, 40, 40, "#f6f4ef"), null
 eq("admins may open it", carouselOpenFor({ isAdmin: true }), true);
 eq("brokers follow the switch", carouselOpenFor({ isAdmin: false }), CAROUSEL_FOR_BROKERS);
 
+// ── YachtPics branding: admins only, whatever the broker switch says ──
+eq("admin, switched on", yachtpicsBranded({ isAdmin: true }, true), true);
+eq("admin, off by default", yachtpicsBranded({ isAdmin: true }, false), false);
+[true, false].forEach((w) => eq(`a broker never gets it (${w})`, yachtpicsBranded({ isAdmin: false }, w), false));
+
+const pat = { name: "Pat Kelly", brokerage: "HMY Yachts", phone: "561-555-0142", email: "pat@hmy.example" };
+eq("credit block", creditBlock(pat), { name: "Pat Kelly", brokerage: "HMY Yachts", contact: ["561-555-0142", "pat@hmy.example"] });
+eq("credit: no phone", creditBlock({ ...pat, phone: null })?.contact, ["pat@hmy.example"]);
+eq("credit: blank email", creditBlock({ ...pat, email: "  " })?.contact, ["561-555-0142"]);
+eq("credit: neither", creditBlock({ ...pat, phone: null, email: null })?.contact, []);
+eq("credit: no brokerage", creditBlock({ ...pat, brokerage: null })?.brokerage, "");
+eq("nobody to name: no block over a bare number", creditBlock({ ...pat, name: "", brokerage: null }), null);
+eq("no card: no block", creditBlock(null), null);
+eq("our contact line", [yachtpicsContact("charlie"), yachtpicsContact("samantha")], [["561-602-9710", "yachtpics.com"], ["561-252-1488", "yachtpics.com"]]);
+eq("branded caption credits the broker, then the Portal", draftCaption(full, pat, true),
+  "Family Tradition\n2019 Viking 72 Convertible \u00b7 72\u2032\nPalm Beach, Florida\n\nPresented by Pat Kelly, HMY Yachts.\nDelivered through the YachtPics Portal.");
+ok("a broker's own caption has no Portal line", draftCaption(full, pat).indexOf("Portal") < 0);
+
+const two = [{ id: "o", name: "Pat Kelly", isOwner: true }, { id: "c", name: "John Varga", isOwner: false }];
+eq("admin chooses between owner and co-broker", creditChoices({ isAdmin: true }, two), two);
+eq("nothing to choose with one", creditChoices({ isAdmin: true }, two.slice(0, 1)), []);
+eq("nothing when the lookup failed", creditChoices({ isAdmin: true }, null), []);
+eq("a broker never gets the picker", creditChoices({ isAdmin: false }, two), []);
+
+eq("logo by background", ["#050b14", "#4f8fc4", "#f6f4ef", "#ffffff"].map(yachtpicsMark), ["white", "white", "dark", "dark"]);
+eq("mean color", meanHex([0, 0, 0, 255, 255, 255, 255, 255]), "#808080");
+const mg = markGround(wide, { x: 0, y: 0.5 });
+ok("logo background is read from inside the shown crop", mg.sx > c0.sx && mg.sx + mg.sw < c0.sx + c0.sw && mg.sy > 0 && mg.sy + mg.sh < 1333, mg);
+
+// Who the server credits (src/lib/reelCredit.ts), against a stand-in database.
+const db: Record<string, Record<string, unknown>[]> = {
+  listings: [{ id: "L", broker_id: "owner" }],
+  listing_co_brokers: [{ listing_id: "L", broker_id: "co", created_at: "1" }],
+  profiles: ["owner", "co", "stranger", "boss"].map((id) => ({ id, role: id === "boss" ? "admin" : "broker", first_name: id, last_name: "" })),
+  broker_details: [], broker_assistants: [], brokerages: [],
+};
+const fake = { from(t: string) {
+  let rows = (db[t] ?? []).slice();
+  const q: Record<string, unknown> = {
+    select: () => q, order: () => q, limit: () => q,
+    eq: (k: string, v: unknown) => { rows = rows.filter((r) => r[k] === v); return q; },
+    in: (k: string, v: unknown[]) => { rows = rows.filter((r) => v.indexOf(r[k]) >= 0); return q; },
+    maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
+    single: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
+    then: (f: (v: unknown) => unknown, r: (e: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(f, r),
+  };
+  return q;
+} } as unknown as Parameters<typeof Resolve>[0];
+
+async function credits() {
+// React's per-request cache() exists only inside Next's server; plain here.
+const r = React as unknown as { cache?: unknown };
+if (!r.cache) r.cache = (f: unknown) => f;
+const { resolveReelCredit } = await import("../src/lib/reelCredit");
+const who = async (user: string, asked?: string) => (await resolveReelCredit(fake, "L", user, asked))?.creditBrokerId ?? null;
+eq("admin: owner unless they pick", await who("boss"), "owner");
+eq("admin picks the co-broker", await who("boss", "co"), "co");
+eq("admin can't credit someone not on the boat", await who("boss", "stranger"), "owner");
+eq("owner asking for the co-broker still gets themselves", await who("owner", "co"), "owner");
+eq("co-broker credits themselves", await who("co", "owner"), "co");
+eq("a stranger gets nothing", await who("stranger", "owner"), null);
+eq("only admins are sent the choices", [(await resolveReelCredit(fake, "L", "boss"))?.options?.length, (await resolveReelCredit(fake, "L", "owner"))?.options], [2, null]);
+}
+
+credits().then(() => {
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
+}, (e) => { console.error(e); process.exit(1); });

@@ -10,6 +10,8 @@
  * page rule).
  */
 
+import { YACHTPICS_COLORS } from "@/lib/yachtpicsBrand";
+
 /** Carousel for brokers. false = admins only. */
 export const CAROUSEL_FOR_BROKERS = false;
 
@@ -20,6 +22,14 @@ export const CAROUSEL_FOR_BROKERS = false;
  */
 export function carouselOpenFor(viewer: { isAdmin: boolean }): boolean {
   return viewer.isAdmin || CAROUSEL_FOR_BROKERS;
+}
+
+/**
+ * Is this carousel branded as YachtPics? Our own advertising, so admins only,
+ * whatever CAROUSEL_FOR_BROKERS says; `isAdmin` comes from the server page.
+ */
+export function yachtpicsBranded(viewer: { isAdmin: boolean }, wanted: boolean): boolean {
+  return viewer.isAdmin && wanted;
 }
 
 /** Instagram portrait, 4:5. */
@@ -68,6 +78,8 @@ export type CarouselPalette = {
   quiet: string;
   /** Hairlines. */
   rule: string;
+  /** YachtPics' brass, on the YachtPics card only: YACHTPICS_COLORS on Dark, its readable step (accent-700) on Light. */
+  accent: string;
 };
 
 // A 2D context can't read Tailwind, so these mirror tailwind.config.ts:
@@ -79,6 +91,7 @@ export const CAROUSEL_PALETTE: Record<CarouselLook, CarouselPalette> = {
     soft: "rgba(255,255,255,0.72)",
     quiet: "rgba(255,255,255,0.50)",
     rule: "rgba(255,255,255,0.32)",
+    accent: YACHTPICS_COLORS.accent ?? "#c39e4e",
   },
   light: {
     ground: "#f6f4ef",
@@ -86,5 +99,6 @@ export const CAROUSEL_PALETTE: Record<CarouselLook, CarouselPalette> = {
     soft: "rgba(12,20,32,0.72)",
     quiet: "rgba(12,20,32,0.58)",
     rule: "rgba(12,20,32,0.30)",
+    accent: "#84662a",
   },
 };

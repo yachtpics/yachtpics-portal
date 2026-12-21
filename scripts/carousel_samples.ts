@@ -8,6 +8,8 @@
  * browser, so unless they are installed here Crimson Text and Inter stand in.
  * Spacing is right; letter shapes and widths differ a little in the Portal.
  *
+ * The YachtPics logos are the real files in public/brand.
+ *
  * Needs @napi-rs/canvas. It isn't a dependency of the Portal: set
  * CANVAS_MODULE to a folder that has it, or `npm install --no-save @napi-rs/canvas`.
  */
@@ -15,8 +17,8 @@ import { createRequire } from "module";
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { SLIDE_H, SLIDE_W, type CarouselCover, type CarouselLook } from "../src/lib/carousel/config";
-import { CENTER_FOCUS, drawSlide, type CarouselSlide, type SlideImage } from "../src/lib/carousel/draw";
-import { logoPlateColor, slideLabel, specSegments, type CarouselListing } from "../src/lib/carousel/logic";
+import { CENTER_FOCUS, MARK_WIDTHS, drawSlide, halved, markGround, type CarouselSlide, type SlideImage } from "../src/lib/carousel/draw";
+import { creditBlock, logoPlateColor, meanHex, slideLabel, specSegments, yachtpicsContact, yachtpicsMark, type CarouselListing } from "../src/lib/carousel/logic";
 import { CAROUSEL_PALETTE } from "../src/lib/carousel/config";
 
 type NodeCanvas = SlideImage & {
@@ -25,6 +27,7 @@ type NodeCanvas = SlideImage & {
 };
 type CanvasModule = {
   createCanvas(w: number, h: number): NodeCanvas;
+  loadImage(path: string): Promise<SlideImage>;
   GlobalFonts: { loadSystemFonts?: () => number; has(name: string): boolean };
 };
 
@@ -39,7 +42,7 @@ function loadCanvas(): CanvasModule {
   process.exit(1);
 }
 
-const { createCanvas, GlobalFonts } = loadCanvas();
+const { createCanvas, loadImage, GlobalFonts } = loadCanvas();
 GlobalFonts.loadSystemFonts?.();
 const font = (real: string, stand: string) => (GlobalFonts.has(real) ? `"${real}"` : `"${stand}"`);
 const fonts = {
@@ -104,6 +107,33 @@ function contact(look: CarouselLook, mark: NodeCanvas | null, c: typeof card = c
   return { kind: "contact", card: c, logo: mark, logoPlate: plate };
 }
 
+const ypCard = (marks: Marks, look: CarouselLook, c: typeof card): CarouselSlide =>
+  ({ kind: "yachtpics", logo: halved(marks[yachtpicsMark(CAROUSEL_PALETTE[look].ground)], MARK_WIDTHS.card, createCanvas), contact: yachtpicsContact("charlie"), credit: creditBlock(c) });
+
+/** Branded as YachtPics: the logo that reads on what's behind it, chosen as the tool chooses it. */
+function branded(marks: Marks, look: CarouselLook, slide: CarouselSlide): CarouselSlide {
+  if (slide.kind !== "cover") return slide;
+  let ground = CAROUSEL_PALETTE[look].ground;
+  if (slide.style === "fill") {
+    const r = markGround(slide.image, slide.focus), c = createCanvas(32, 8), x = c.getContext("2d");
+    x.drawImage(slide.image as unknown as CanvasImageSource, r.sx, r.sy, r.sw, r.sh, 0, 0, 32, 8);
+    ground = meanHex(x.getImageData(0, 0, 32, 8).data);
+  }
+  const which = yachtpicsMark(ground);
+  return { ...slide, mark: halved(marks[which], MARK_WIDTHS.cover, createCanvas), markIsWhite: which === "white" };
+}
+type Marks = Record<"white" | "dark", SlideImage>;
+
+const longCard = {
+  name: "Alexander Montgomery-Fitzwilliam III", brokerage: "Northern Palm Beach International Yacht Sales & Charter",
+  phone: "+1 (561) 555-0142 ext. 2204", email: "alexander.montgomery-fitzwilliam@northernpalmbeachyachts.example",
+};
+
+async function main() {
+const marks: Marks = {
+  white: await loadImage(join(process.cwd(), "public/brand/yachtpics-logo-white.png")),
+  dark: await loadImage(join(process.cwd(), "public/brand/yachtpics-logo-dark.png")),
+};
 const out = process.argv[2] ?? "/tmp/carousel-samples";
 mkdirSync(out, { recursive: true });
 const looks: CarouselLook[] = ["dark", "light"];
@@ -121,10 +151,14 @@ looks.forEach((look) => {
     ["6-contact-logo-that-reads", contact(look, logo(look === "dark" ? "#ffffff" : "#13233c"))],
     ["7-contact-logo-on-plate", contact(look, logo(look === "dark" ? "#13233c" : "#ffffff"))],
     ["8-contact-no-logo", contact(look, null)],
-    ["9-contact-long-email", contact(look, null, {
-      name: "Alexander Montgomery-Fitzwilliam III", brokerage: "Northern Palm Beach International Yacht Sales & Charter",
-      phone: "+1 (561) 555-0142 ext. 2204", email: "alexander.montgomery-fitzwilliam@northernpalmbeachyachts.example",
-    })],
+    ["9-contact-long-email", contact(look, null, longCard)],
+    ["yp-1-whole-cover", branded(marks, look, cover(short, boat(2000, 1333, day), "whole"))],
+    ["yp-1-whole-cover-long-name", branded(marks, look, cover(long, boat(2000, 1333, day), "whole"))],
+    ["yp-2-fill-cover-dark-photo", branded(marks, look, cover(short, boat(2000, 1333, ["#0d1b33", "#c4764a"]), "fill"))],
+    ["yp-2-fill-cover-blue-sky", branded(marks, look, cover(short, boat(2000, 1333, day), "fill"))],
+    ["yp-2-fill-cover-pale-photo", branded(marks, look, cover(long, boat(2000, 1333, ["#e4ecf0", "#ffffff"], true), "fill"))],
+    ["yp-3-card", ypCard(marks, look, card)],
+    ["yp-3-card-long-details", ypCard(marks, look, longCard)],
   ];
   slides.forEach(([name, slide]) => {
     const c = createCanvas(SLIDE_W, SLIDE_H);
@@ -134,17 +168,20 @@ looks.forEach((look) => {
   });
   // All of them at about phone size, side by side.
   const tw = 360, th = 450, gap = 24;
-  const sheet = createCanvas((tw + gap) * 4 + gap, (th + gap) * 3 + gap), sx = sheet.getContext("2d");
+  const sheet = createCanvas((tw + gap) * 4 + gap, (th + gap) * 5 + gap), sx = sheet.getContext("2d");
   sx.fillStyle = "#8a9099"; sx.fillRect(0, 0, sheet.width, sheet.height);
   slides.forEach(([, slide], i) => {
     sx.save();
     sx.translate(gap + (i % 4) * (tw + gap), gap + Math.floor(i / 4) * (th + gap));
-    sx.beginPath(); sx.rect(0, 0, tw, th); sx.clip();
-    sx.scale(tw / SLIDE_W, th / SLIDE_H);
-    drawSlide(sx, slide, { look, fonts });
+    const c = createCanvas(SLIDE_W, SLIDE_H);
+    drawSlide(c.getContext("2d"), slide, { look, fonts });
+    sx.imageSmoothingQuality = "high";
+    sx.drawImage(halved(c, tw / 1.4, createCanvas) as unknown as CanvasImageSource, 0, 0, tw, th);
     sx.restore();
   });
   writeFileSync(join(out, `${look}-sheet.jpg`), sheet.toBuffer("image/jpeg", 90));
   wrote++;
 });
 console.log(`Wrote ${wrote} files to ${out}. Stand-in boats; fonts: ${fonts.serif} / ${fonts.sans}`);
+}
+main().catch((e) => { console.error(e); process.exit(1); });

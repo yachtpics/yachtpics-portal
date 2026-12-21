@@ -7,7 +7,7 @@ import { derivativePath, hasDerivatives } from "@/lib/photoDerivativePaths";
 import { orderPhotos } from "@/lib/photoOrder";
 import { signOriginalInBrowser } from "@/lib/photoStoreClient";
 import type { BrokerCard } from "@/lib/yachtpicsBrand";
-import type { CarouselListing } from "./logic";
+import type { CarouselListing, CreditOption } from "./logic";
 
 /**
  * A listing's half of a carousel: the boat, the broker's card and the photos
@@ -36,6 +36,8 @@ export type CarouselSource = {
   broker: BrokerCard;
   brokerId: string;
   creditBrokerId: string;
+  /** Admins only (the server decides): the owner and co-brokers this could credit. */
+  creditOptions: CreditOption[] | null;
 };
 
 type Row = {
@@ -140,5 +142,6 @@ export async function loadCarouselSource(supabase: SupabaseClient, listingId: st
     broker,
     brokerId: l.broker_id,
     creditBrokerId: credit?.creditBrokerId ?? l.broker_id,
+    creditOptions: credit?.options ?? null,
   };
 }

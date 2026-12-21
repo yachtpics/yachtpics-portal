@@ -2,7 +2,8 @@ import { roomLabel } from "@/lib/reelStyles";
 import {
   LOGO_PLATE_COLOR, analyseLogoContrast, downsampleRgba, hexToRgb, isDarkBackground, relLuminance,
 } from "@/lib/logoContrast";
-import type { BrokerCard } from "@/lib/yachtpicsBrand";
+import { YACHTPICS_CARD, YACHTPICS_PHONES, type BrokerCard, type YpPhone } from "@/lib/yachtpicsBrand";
+import { YP_LOGO_DARK, YP_LOGO_WHITE, plateIsLight } from "@/lib/reelLogoStack";
 import { CAROUSEL_DEFAULT_PHOTOS } from "./config";
 
 /**
@@ -68,9 +69,10 @@ export function slideLabel(category: string | null | undefined): string | null {
 /**
  * The caption the box opens with, from the listing's own fields. Same shape as
  * the draft a listing reel is published with (socialCaption in ReelMaker).
- * "Write with AI" replaces it through the reel-copy route.
+ * "Write with AI" replaces it through the reel-copy route. Branded as
+ * YachtPics it keeps the broker's credit and adds that draft's Portal line.
  */
-export function draftCaption(l: CarouselListing, broker: Pick<BrokerCard, "name" | "brokerage"> | null): string {
+export function draftCaption(l: CarouselListing, broker: Pick<BrokerCard, "name" | "brokerage"> | null, branded = false): string {
   const lines: string[] = [];
   const name = clean(l.vessel_name);
   if (name) lines.push(name);
@@ -80,7 +82,27 @@ export function draftCaption(l: CarouselListing, broker: Pick<BrokerCard, "name"
   if (where) lines.push(where);
   const who = [clean(broker?.name), clean(broker?.brokerage)].filter(Boolean).join(", ");
   const offered = who ? `Presented by ${who}.` : "";
-  return [lines.join("\n"), offered].filter(Boolean).join("\n\n");
+  return [lines.join("\n"), [offered, branded ? "Delivered through the YachtPics Portal." : ""].filter(Boolean).join("\n")].filter(Boolean).join("\n\n");
+}
+
+/** The broker as the YachtPics card credits them; null when there is nobody to name. */
+export type CreditBlock = { name: string; brokerage: string; contact: string[] };
+export function creditBlock(card: Pick<BrokerCard, "name" | "brokerage" | "phone" | "email"> | null): CreditBlock | null {
+  const name = clean(card?.name), brokerage = clean(card?.brokerage);
+  // "Photographed for" over a bare phone number says nothing.
+  if (!name && !brokerage) return null;
+  return { name, brokerage, contact: [clean(card?.phone), clean(card?.email)].filter(Boolean) };
+}
+
+/** YachtPics' own line: the picked number, then the site. */
+export function yachtpicsContact(phone: YpPhone): string[] {
+  return [YACHTPICS_PHONES[phone].phone, clean(YACHTPICS_CARD.website)].filter(Boolean);
+}
+
+export type CreditOption = { id: string; name: string; isOwner: boolean };
+/** Who an admin may pick to credit: the owner and co-brokers, when there is a choice. Nobody else gets one (the reel's rule). */
+export function creditChoices(viewer: { isAdmin: boolean }, options: CreditOption[] | null): CreditOption[] {
+  return viewer.isAdmin && options && options.length > 1 ? options : [];
 }
 
 /** Is there enough on the broker's card to sign the post with? */
@@ -220,4 +242,20 @@ export function logoPlateColor(rgba: ArrayLike<number>, w: number, h: number, gr
   // Mostly pale, and not a picture with its own white box.
   if (opaque === 0 || opaque / total >= 0.9) return null;
   return low / opaque >= 0.5 ? LOGO_PLATE_INK : null;
+}
+
+// ─── the YachtPics logo ─────────────────────────────────────────────────────
+
+/** White logo or dark, by what is behind it, on the reel's own light / dark line (plateIsLight). */
+export function yachtpicsMark(groundHex: string): "white" | "dark" {
+  return plateIsLight(groundHex) ? "dark" : "white";
+}
+export const YACHTPICS_MARK_URL = { white: YP_LOGO_WHITE, dark: YP_LOGO_DARK };
+
+/** The average color of some pixels, as #rrggbb. */
+export function meanHex(rgba: ArrayLike<number>): string {
+  const sum = [0, 0, 0];
+  const n = Math.floor(rgba.length / 4);
+  for (let i = 0; i < n * 4; i += 4) { sum[0] += rgba[i]; sum[1] += rgba[i + 1]; sum[2] += rgba[i + 2]; }
+  return "#" + sum.map((v) => { const h = Math.round(n ? v / n : 0).toString(16); return h.length < 2 ? `0${h}` : h; }).join("");
 }

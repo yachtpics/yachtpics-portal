@@ -35,6 +35,13 @@ export const YACHTPICS_CARD: BrokerCard = {
 
 export const YACHTPICS_COLORS: BrandColors = { accent: "#c39e4e", ground: "#050b14" };
 
+/** The lines on a YachtPics-branded closing card: the reel's (reelEndCard.ts) and the carousel's. */
+export const YACHTPICS_CARD_LINES = {
+  photographedFor: "Photographed for",
+  poweredBy: "Powered by the YachtPics Portal",
+  hook: "Your listings, delivered like this.",
+} as const;
+
 /** Whose number goes on the ad — so each of us gets the calls our own posts earn. */
 export const YACHTPICS_PHONES = {
   charlie: { label: "Charlie", phone: "561-602-9710" },

@@ -10,14 +10,18 @@ import { useReelAllowance } from "@/components/ListingReadyStrip";
 import { loadBitmap } from "@/lib/canvasText";
 import { copyTextNow } from "@/lib/copyTextNow";
 import { canShareFiles, saveFilesAsZip, sharePhotoFiles, shouldUseShareSheet } from "@/lib/photoSave";
+import { YACHTPICS_PHONES, type YpPhone } from "@/lib/yachtpicsBrand";
 import { BILLING_PATH, PLAN_GATE_LINE, PLAN_GATE_LINK, assistantPlanCopy, type AssistantPlanCopy } from "@/lib/planValue";
 import {
   CAROUSEL_COVERS, CAROUSEL_LOOKS, CAROUSEL_MAX_SLIDES, CAROUSEL_MIN_SLIDES, CAROUSEL_PALETTE, SLIDE_H, SLIDE_JPEG_QUALITY, SLIDE_W,
-  parseChoices, type CarouselChoices, type CarouselCover, type CarouselLook,
+  parseChoices, yachtpicsBranded, type CarouselChoices, type CarouselCover, type CarouselLook,
 } from "@/lib/carousel/config";
-import { CENTER_FOCUS, coverSlack, drawSlide, type CarouselSlide, type CoverFocus, type SlideFonts } from "@/lib/carousel/draw";
 import {
-  carouselZipName, coverName, draftCaption, hasContact, logoPlateColor, pickDefaultPhotos, slideFileName, slideLabel, specSegments,
+  CENTER_FOCUS, MARK_WIDTHS, coverSlack, drawSlide, halved, markGround, type CarouselSlide, type CoverFocus, type SlideFonts, type SlideImage,
+} from "@/lib/carousel/draw";
+import {
+  YACHTPICS_MARK_URL, carouselZipName, coverName, creditBlock, creditChoices, draftCaption, hasContact, logoPlateColor, meanHex, pickDefaultPhotos,
+  slideFileName, slideLabel, specSegments, yachtpicsContact, yachtpicsMark,
 } from "@/lib/carousel/logic";
 import type { CarouselSource } from "@/lib/carousel/source";
 import PhotoPicker from "./PhotoPicker";
@@ -34,7 +38,7 @@ import { usePhotoBitmaps } from "./usePhotoBitmaps";
  * allowance, read (never spent) from GET /api/reels/claim.
  */
 
-const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["600"], display: "swap" });
+const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "600"], style: ["normal", "italic"], display: "swap" });
 
 export type CarouselViewer = {
   isAdmin: boolean;
@@ -52,11 +56,19 @@ function readChoices(): CarouselChoices {
 
 /** The writer is the reel's; this keeps it from calling the post a reel. */
 const AI_DIRECTION = "This is a swipeable photo post, not a reel or a film. Don't call it either.";
+/** Our own post names the broker, as the card does (the writer leaves names out unless asked). */
+const AI_CREDIT = " Credit the listing broker and their brokerage by name.";
 const NUDGE = 0.1;
 const BTN = "text-sm font-semibold px-5 py-2.5 rounded-ctl transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
 const SMALL = "text-xs font-medium text-ink-600 hover:text-ink-900 px-2 py-2 disabled:opacity-40";
 
-export default function CarouselMaker({ listingId, source, viewer }: { listingId: string; source: CarouselSource; viewer: CarouselViewer }) {
+export default function CarouselMaker({ listingId, source, viewer, onCreditChange }: {
+  listingId: string;
+  source: CarouselSource;
+  viewer: CarouselViewer;
+  /** Admin's Credit chip; false = it couldn't be changed. */
+  onCreditChange: (brokerId: string) => Promise<boolean>;
+}) {
   const { listing, photos, broker } = source;
   const contactPossible = hasContact(broker);
 
@@ -65,8 +77,14 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
   const [look, setLook] = useState<CarouselLook>(first.look);
   const [cover, setCover] = useState<CarouselCover>(first.cover);
   const [wantContact, setWantContact] = useState(first.contact);
-  const contactOn = wantContact && contactPossible;
   const [ids, setIds] = useState<string[]>(() => pickDefaultPhotos(photos, source.heroId));
+  // Admin only: our own advertising. Off every time the tool opens, as on the
+  // reel page. The `isAdmin` inside yachtpicsBranded is the gate, not the button.
+  const [ypWanted, setYpWanted] = useState(false);
+  const [ypPhone, setYpPhone] = useState<YpPhone>("charlie");
+  const yp = yachtpicsBranded(viewer, ypWanted);
+  const cardPossible = yp || contactPossible;
+  const contactOn = wantContact && cardPossible && ids.length < CAROUSEL_MAX_SLIDES;
   // Kept per photo, so a nudged cover is still nudged if it moves away and back.
   const [focus, setFocus] = useState<Record<string, CoverFocus>>({});
   const [picker, setPicker] = useState<{ swap: string | null } | null>(null);
@@ -81,6 +99,8 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
   const [logo, setLogo] = useState<{ image: ImageBitmap | null; plate: Record<CarouselLook, string | null>; settled: boolean }>(
     { image: null, plate: { dark: null, light: null }, settled: !broker.logoUrl });
   useEffect(() => {
+    // Also runs when an admin credits someone else: never the last broker's logo.
+    setLogo({ image: null, plate: { dark: null, light: null }, settled: !broker.logoUrl });
     if (!broker.logoUrl) return;
     let live = true;
     loadBitmap(broker.logoUrl).then(
@@ -94,6 +114,18 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
     return () => { live = false; };
   }, [broker.logoUrl]);
 
+  // Our two logos, fetched the first time the switch is turned on.
+  const [marks, setMarks] = useState<Marks | null>(null);
+  useEffect(() => {
+    if (!yp || marks) return;
+    let live = true;
+    Promise.all([loadMark(YACHTPICS_MARK_URL.white), loadMark(YACHTPICS_MARK_URL.dark)]).then(
+      ([white, dark]) => { if (live) setMarks({ white, dark }); },
+      () => { if (live) { setYpWanted(false); setError("Couldn\u2019t load the YachtPics logo. Try again."); } }
+    );
+    return () => { live = false; };
+  }, [yp, marks]);
+
   const [fonts, setFonts] = useState<SlideFonts | null>(null);
   useEffect(() => {
     let live = true;
@@ -103,7 +135,7 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
       sans: `${own ? `${own}, ` : ""}-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`,
     };
     // Loaded before anything is drawn: a canvas silently falls back otherwise.
-    const loads = [document.fonts.load(`600 100px ${f.serif}`)].concat([400, 500, 600].map((w) => document.fonts.load(`${w} 40px ${f.sans}`)));
+    const loads = [document.fonts.load(`600 100px ${f.serif}`), document.fonts.load(`italic 400 46px ${f.serif}`)].concat([400, 500, 600].map((w) => document.fonts.load(`${w} 40px ${f.sans}`)));
     Promise.all(loads).then(() => {}, () => {}).then(() => { if (live) setFonts(f); });
     return () => { live = false; };
   }, []);
@@ -112,15 +144,24 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
   const slides = useMemo(() => ids.map((id, i): CarouselSlide | null => {
     const image = status[id] === "ready" ? bitmap(id) : null;
     if (!image) return null;
-    if (i === 0) return { kind: "cover", style: cover, image, focus: focus[id] ?? CENTER_FOCUS, name: coverName(listing), spec: specSegments(listing) };
+    if (i === 0) {
+      const at = focus[id] ?? CENTER_FOCUS;
+      const which = yachtpicsMark(yp && cover === "fill" ? groundBehindMark(image, at) : CAROUSEL_PALETTE[look].ground);
+      return {
+        kind: "cover", style: cover, image, focus: at, name: coverName(listing), spec: specSegments(listing),
+        mark: yp && marks ? marks[which].cover : null, markIsWhite: which === "white",
+      };
+    }
     return { kind: "photo", image, label: slideLabel(photos.filter((p) => p.id === id)[0]?.category) };
-  }), [ids, status, bitmap, cover, focus, listing, photos]);
+  }), [ids, status, bitmap, cover, focus, listing, photos, yp, marks, look]);
   const contactSlide = useMemo<CarouselSlide>(
-    () => ({ kind: "contact", card: broker, logo: logo.image, logoPlate: logo.plate[look] }),
-    [broker, logo, look]);
+    () => (yp && marks
+      ? { kind: "yachtpics", logo: marks[yachtpicsMark(CAROUSEL_PALETTE[look].ground)].card, contact: yachtpicsContact(ypPhone), credit: creditBlock(broker) }
+      : { kind: "contact", card: broker, logo: logo.image, logoPlate: logo.plate[look] }),
+    [broker, logo, look, yp, marks, ypPhone]);
 
   const failedCount = ids.filter((id) => status[id] === "error").length;
-  const loading = !fonts || (contactOn && !logo.settled) || slides.some((s, i) => !s && status[ids[i]] !== "error");
+  const loading = !fonts || (yp ? !marks : contactOn && !logo.settled) || slides.some((s, i) => !s && status[ids[i]] !== "error");
 
   // ── Who may take it away: the reel maker's rule ─────────────────────────
   const allowance = useReelAllowance(listingId);
@@ -138,7 +179,19 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
   }, [viewer.isAssistant, source.brokerId, listingId]);
 
   // ── Caption ─────────────────────────────────────────────────────────────
-  const [caption, setCaption] = useState(() => draftCaption(listing, broker));
+  const draft = draftCaption(listing, broker, yp);
+  const [caption, setCaption] = useState(draft);
+  // The draft follows who is credited and whose post it is; words the admin
+  // wrote (or had written) are never replaced behind their back.
+  const lastDraft = useRef(draft);
+  useEffect(() => {
+    if (lastDraft.current === draft) return;
+    const was = lastDraft.current;
+    lastDraft.current = draft;
+    if (caption === was) { setCaption(draft); setCaptionNote(null); }
+    else setCaptionNote({ ok: true, text: "Your caption was left as it is. Check who it credits." });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft]);
   const [writing, setWriting] = useState(false);
   const [captionNote, setCaptionNote] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -149,7 +202,7 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
       const res = await fetch(`/api/listings/${listingId}/reel-copy`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photoIds: ids, direction: AI_DIRECTION, fromStills: true, creditBrokerId: source.creditBrokerId }),
+        body: JSON.stringify({ photoIds: ids, direction: AI_DIRECTION + (yp ? AI_CREDIT : ""), fromStills: true, creditBrokerId: source.creditBrokerId }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error ?? "Couldn\u2019t write the caption. Try again.");
@@ -183,7 +236,7 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
   // a fresh tap; see ShareFromPhone). Any change to the slides starts over.
   const [ready, setReady] = useState<File[] | null>(null);
   const version = useRef(0);
-  useEffect(() => { version.current++; setReady(null); }, [ids, focus, look, cover, contactOn]);
+  useEffect(() => { version.current++; setReady(null); }, [ids, focus, look, cover, contactOn, yp, ypPhone, broker]);
 
   const makeFiles = useCallback(async (): Promise<File[]> => {
     if (!fonts) throw new Error("Not ready yet.");
@@ -242,6 +295,18 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
     if (result !== "cancelled") setReady(null);
   }
 
+  // ── Who it credits (admin) ──────────────────────────────────────────────
+  const choices = creditChoices(viewer, source.creditOptions);
+  const [crediting, setCrediting] = useState(false);
+  async function credit(id: string) {
+    if (id === source.creditBrokerId || crediting) return;
+    setCrediting(true);
+    setError("");
+    const ok = await onCreditChange(id).catch(() => false);
+    if (!ok) setError("Couldn\u2019t change the credit. Try again.");
+    setCrediting(false);
+  }
+
   // ── Arranging ───────────────────────────────────────────────────────────
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -266,6 +331,9 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
   const pill = (on: boolean) =>
     `text-sm font-medium px-4 py-2 rounded-ctl border transition-colors ${on ? "bg-ink-950 text-white border-ink-950" : "bg-white text-ink-600 border-hairline-strong hover:border-ink-300"}`;
 
+  const chip = (on: boolean) =>
+    `text-xs font-medium px-3 py-2 rounded-ctl border transition-colors disabled:opacity-40 ${on ? "bg-accent-500 text-ink-950 border-accent-500" : "bg-white text-ink-600 border-hairline-strong hover:border-ink-300"}`;
+
   if (photos.length === 0) {
     return (
       <div className="max-w-5xl">
@@ -275,7 +343,7 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
     );
   }
 
-  const blocked = busy !== "" || loading || failedCount > 0 || total < CAROUSEL_MIN_SLIDES;
+  const blocked = busy !== "" || crediting || loading || failedCount > 0 || total < CAROUSEL_MIN_SLIDES;
   const guard = canTake ? undefined : (e: React.MouseEvent) => e.preventDefault();
 
   return (
@@ -298,20 +366,56 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
             </button>
           ))}
         </div>
-        {contactPossible && (
+        {cardPossible && (
           <label className="inline-flex items-center gap-2 text-sm text-ink-700 cursor-pointer py-2">
             <input
               type="checkbox"
-              checked={wantContact}
-              disabled={busy !== "" || (!wantContact && ids.length >= CAROUSEL_MAX_SLIDES)}
+              checked={contactOn}
+              disabled={busy !== "" || (!contactOn && ids.length >= CAROUSEL_MAX_SLIDES)}
               onChange={(e) => { setWantContact(e.target.checked); remember({ contact: e.target.checked }); }}
               className="h-4 w-4 rounded-sm border-hairline-strong text-ink-950 focus:ring-accent-500"
             />
-            End with a contact card
+            {yp ? "End with the YachtPics card" : "End with a contact card"}
           </label>
         )}
         <span className="text-xs text-ink-500">{total} of {CAROUSEL_MAX_SLIDES} slides</span>
       </div>
+
+      {/* Admin only: who it credits, the owner or a co-broker (the reel's chip). */}
+      {choices.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Credit">
+          <p className="label-caps text-ink-500 mr-1">Credit</p>
+          {choices.map((o) => (
+            <button key={o.id} type="button" aria-pressed={o.id === source.creditBrokerId} disabled={busy !== "" || crediting || writing} onClick={() => void credit(o.id)} className={chip(o.id === source.creditBrokerId)}>
+              {o.name}{o.isOwner ? "" : " \u00b7 co-broker"}
+            </button>
+          ))}
+          <span className="text-xs text-ink-500">The last slide and the caption follow who you pick.</span>
+        </div>
+      )}
+
+      {/* Admin only: brand the carousel as YachtPics, our own advertising. */}
+      {viewer.isAdmin && (
+        <div className="mb-6 rounded-card border border-accent-500/40 bg-accent-500/5 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="label-caps text-ink-500">YachtPics ad</p>
+            <button type="button" aria-pressed={yp} disabled={busy !== "" || writing} onClick={() => { setError(""); setYpWanted((v) => !v); }} className={chip(yp)}>
+              {yp ? "Branded as YachtPics" : "Brand as YachtPics"}
+            </button>
+            {yp && contactOn && (
+              <>
+                <span className="text-xs text-ink-500">Number on the card:</span>
+                {(Object.keys(YACHTPICS_PHONES) as YpPhone[]).map((k) => (
+                  <button key={k} type="button" aria-pressed={ypPhone === k} disabled={busy !== ""} onClick={() => setYpPhone(k)} className={chip(ypPhone === k)}>
+                    {YACHTPICS_PHONES[k].label} &middot; {YACHTPICS_PHONES[k].phone}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+          <p className="text-xs text-ink-500 mt-1.5">Our logo on the cover, and our card at the end with the broker credited first. For our own Instagram and Facebook.</p>
+        </div>
+      )}
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={ids} strategy={rectSortingStrategy} disabled={busy !== ""}>
@@ -347,9 +451,9 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
             {contactOn && (
               <div>
                 <div className="aspect-[4/5] overflow-hidden rounded-sm shadow-print bg-ink-100">
-                  <SlidePreview slide={contactSlide} look={look} fonts={fonts} marked={locked} label="Contact card" />
+                  <SlidePreview slide={contactSlide} look={look} fonts={fonts} marked={locked} label={yp ? "YachtPics card" : "Contact card"} />
                 </div>
-                <p className="text-xs text-ink-500 py-2 mt-1">Contact card, always last</p>
+                <p className="text-xs text-ink-500 py-2 mt-1">{yp ? "YachtPics card" : "Contact card"}, always last</p>
               </div>
             )}
             {total < CAROUSEL_MAX_SLIDES && ids.length < photos.length && (
@@ -422,6 +526,26 @@ export default function CarouselMaker({ listingId, source, viewer }: { listingId
       )}
     </div>
   );
+}
+
+type Marks = Record<"white" | "dark", { cover: SlideImage; card: SlideImage }>;
+
+/** One of our logos at the two sizes the slides use, shrunk gently (see `halved`). */
+async function loadMark(url: string): Promise<Marks["white"]> {
+  const make = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const card = halved(await loadBitmap(url), MARK_WIDTHS.card, make);
+  return { card, cover: halved(card, MARK_WIDTHS.cover, make) };
+}
+
+/** The photo's average color where the cover logo will sit. */
+function groundBehindMark(image: SlideImage, focus: CoverFocus): string {
+  const r = markGround(image, focus);
+  const c = document.createElement("canvas");
+  c.width = 32; c.height = 8;
+  const ctx = c.getContext("2d");
+  if (!ctx) return "#000000";
+  ctx.drawImage(image as ImageBitmap, r.sx, r.sy, r.sw, r.sh, 0, 0, 32, 8);
+  return meanHex(ctx.getImageData(0, 0, 32, 8).data);
 }
 
 /** Does the logo need a plate on this look's matte? Read from a small copy. */

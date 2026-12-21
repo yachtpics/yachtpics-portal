@@ -1,6 +1,6 @@
 import { fillTrackedCentered, wrapTracked } from "@/lib/canvasText";
 import type { ReelStyle } from "@/lib/reelStyles";
-import type { BrokerCard } from "@/lib/yachtpicsBrand";
+import { YACHTPICS_CARD_LINES, type BrokerCard } from "@/lib/yachtpicsBrand";
 import { fitLogoOnPlate, logoPlateBox } from "@/lib/logoContrast";
 import { drawLogoPlate, logoNeedsPlateOn } from "@/lib/logoPlateCanvas";
 
@@ -150,7 +150,7 @@ export function drawReelEndCard(ctx: CanvasRenderingContext2D, o: ReelEndCardOpt
     // A Studio reel may have no broker behind it — photographs off the
     // phone, nobody to credit. Then the card goes straight to the portal.
     if (broker) {
-      items.push(capsLine("Photographed for", st.quiet, 22 * sc, 14 * sc));
+      items.push(capsLine(YACHTPICS_CARD_LINES.photographedFor, st.quiet, 22 * sc, 14 * sc));
       items.push(personLine(broker.name));
       if (broker.brokerage) items.push(capsLine(broker.brokerage, st.soft));
       const brokerContact = [broker.phone, broker.email].filter(Boolean).join("   ·   ");
@@ -160,14 +160,14 @@ export function drawReelEndCard(ctx: CanvasRenderingContext2D, o: ReelEndCardOpt
         ctx.fillRect(cx - 48 * sc, y + 36 * sc, 96 * sc, Math.max(1.5, 2.2 * sc));
       } });
     }
-    items.push(capsLine("Powered by the YachtPics Portal", st.accent, 25 * sc, 18 * sc));
+    items.push(capsLine(YACHTPICS_CARD_LINES.poweredBy, st.accent, 25 * sc, 18 * sc));
     items.push(contactLine(contactFor(card)));
     // The hook. Not what the portal is — what it did, and could do for
     // the broker watching. That's the line that gets the question asked.
     items.push({ h: capSize + 44 * sc, draw: (y) => {
       ctx.fillStyle = st.text; ctx.font = `italic 400 ${34 * sc}px ${serifFamily}, Georgia, serif`;
       ctx.textAlign = "center";
-      ctx.fillText("Your listings, delivered like this.", cx, y + capSize + 40 * sc);
+      ctx.fillText(YACHTPICS_CARD_LINES.hook, cx, y + capSize + 40 * sc);
       ctx.textAlign = "left";
     } });
   } else {
