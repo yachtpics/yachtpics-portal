@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## Photo area "Bridge Deck Aft" added — PUSHED Dec 22, 2026 · no migration (`photos.category` is free text, no check constraint on the live table) · typecheck clean · `next build` passes · not browser-tested
+
+- Charlie asked for it (as with Second Steering Station earlier). Added to `PHOTO_CATEGORIES` (`src/lib/photoCategories.ts`, alphabetical after Bow), to the standard order after "Enclosed Flybridge Aft Deck" (`src/lib/photoOrder.ts`), to the carousel's deck group (`src/lib/carousel/logic.ts`), to the reel's exterior set (`src/lib/reelStyles.ts`), and in `aiPhotoLabels.ts` the AI answers the plain "Aft Deck" instead (same rule as Skylounge Aft Deck: only a person picks the specific name).
+- **Help**: not changed. The categories sentence lists examples "and more"; one more name doesn't change how anything is done.
+- **Also Dec 22**: Christmas greeting APPROVED by Charlie (`announcement_christmas_2026_approved = true`), goes Thu Dec 24 8am ET. New Year greeting NOT approved yet; reminders set for Dec 29 9am, Dec 31 10am (check) and he asked to be reminded. Copy changes he made: Christmas closes "We hope your Christmas is a quiet one, with family close and nothing on the calendar."; New Year "a great one"; sign-off brands on two lines ("YachtPics" / "YachtPics Portal").
+
 ## Christmas greeting + New Year greeting (two emails) — PUSHED Dec 22, 2026 · NEITHER APPROVED, nothing sent · admin only, Help unchanged · no migration · typecheck clean · `next build` passes · `npx tsx scripts/holiday_note_check.ts` passes · both rendered and looked at in headless Chrome; no test send, not seen in an inbox
 
 - **Decision (Charlie, Dec 22)**: both go from YachtPics AND the Portal ("When brokers think yachtpics the portal should also"), and Christmas and New Year are TWO short notes this year, not one combined. He wants a greeting for every major holiday (Easter, Memorial Day, Fourth of July, Labor Day, Thanksgiving, Christmas, New Year).

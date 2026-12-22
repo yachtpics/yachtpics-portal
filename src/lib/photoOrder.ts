@@ -24,6 +24,8 @@ export const CANONICAL_PHOTO_ORDER: string[] = [
   "Flybridge",
   "Enclosed Flybridge",
   "Enclosed Flybridge Aft Deck",
+  // The open deck behind the bridge on larger motor yachts (Charlie, Dec 22).
+  "Bridge Deck Aft",
   "Command Deck",
   "Skylounge",
   "Skylounge Aft Deck",

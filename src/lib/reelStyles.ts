@@ -764,7 +764,7 @@ const EXTERIOR = new Set([
   "profiles", "profiles running", "aerial", "bow", "foredeck", "stern",
   "port", "starboard", "swim platform", "tower", "hard top", "sun deck", "beach club",
   "cockpit", "aft deck", "flybridge", "enclosed flybridge",
-  "enclosed flybridge aft deck", "command deck", "seating",
+  "enclosed flybridge aft deck", "bridge deck aft", "command deck", "seating",
 ]);
 
 export function isExterior(category: string | null | undefined): boolean {

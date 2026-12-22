@@ -66,6 +66,7 @@ const DOWN_TO: Record<string, string> = {
   "enclosed flybridge": "Flybridge",
   "enclosed flybridge aft deck": "Flybridge",
   "skylounge aft deck": "Aft Deck",
+  "bridge deck aft": "Aft Deck",
   "skylounge": "Salon",
   "wheelhouse": "Pilothouse",
   "console": "Helm",
