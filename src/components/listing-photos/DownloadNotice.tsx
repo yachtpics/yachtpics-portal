@@ -193,18 +193,21 @@ export function DownloadDialog({ title, body, tone = "info", primaryLabel, onPri
  * computer (≤ 560 px, 24 px up); full width with 12 px margins on a phone,
  * above the dashboard / admin tab bar and the safe area.
  */
-export function DownloadToast({ message, onDismiss }: { message: PhotoMessage; onDismiss: () => void }) {
+export function DownloadToast({ message, onDismiss, icon = true }: { message: PhotoMessage; onDismiss: () => void; /** false = no mark at the left (a note that isn't about a download). */ icon?: boolean }) {
   const entered = useEntered();
-  const tone = message.kind === "success" ? "success" : "info";
+  // Errors and actions never reach here from useDownloadMessages (they get the
+  // dialog); the new listing layout shows its page messages, those included, here.
+  const tone = message.kind;
+  const action = message.action;
   return (
     <Portal>
       <div onClick={(e) => e.stopPropagation()} className="fixed z-[45] inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:inset-x-0 md:bottom-6 md:flex md:justify-center md:px-6 pointer-events-none">
         <div
-          role="status"
-          aria-live="polite"
+          role={tone === "error" ? "alert" : "status"}
+          aria-live={tone === "error" ? "assertive" : "polite"}
           className={`pointer-events-auto w-full md:max-w-[560px] bg-white border border-hairline rounded-card shadow-elev-3 pl-3.5 pr-2 py-3 flex items-start gap-3 ${enterClasses(entered)}`}
         >
-          <InfoIcon tone={tone} />
+          {icon && <InfoIcon tone={tone} />}
           <div className="min-w-0 flex-1 pt-0.5">
             {message.title ? (
               <>
@@ -213,6 +216,15 @@ export function DownloadToast({ message, onDismiss }: { message: PhotoMessage; o
               </>
             ) : (
               <p className="text-sm font-medium text-ink-900 leading-snug pt-1.5">{message.text}</p>
+            )}
+            {action && (
+              <button
+                type="button"
+                onClick={() => { onDismiss(); action.run(); }}
+                className="min-h-11 text-sm font-semibold text-ink-900 underline underline-offset-2 hover:text-ink-950"
+              >
+                {action.label}
+              </button>
             )}
           </div>
           <button

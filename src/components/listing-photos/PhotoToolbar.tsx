@@ -96,20 +96,7 @@ export function PhotoToolbar({
     </>
   );
 
-  const bulkOptions = (
-    <>
-      <option value="">Assign category…</option>
-      {PHOTO_CATEGORIES.filter((c) => c !== "Other").map((cat) => (
-        <option key={cat} value={cat}>{cat}</option>
-      ))}
-      {customCategories
-        .filter((c) => !(PHOTO_CATEGORIES as readonly string[]).includes(c))
-        .map((c) => (
-          <option key={c} value={c}>{c}</option>
-        ))}
-      <option value="Other">Other</option>
-    </>
-  );
+  const bulkOptions = <BulkCategoryOptions customCategories={customCategories} />;
 
   if (broker) {
     return (
@@ -305,6 +292,24 @@ export function PhotoToolbar({
           )}
         </>
       )}
+    </>
+  );
+}
+
+/** The "Assign category…" menu's choices, for every select-mode toolbar. */
+export function BulkCategoryOptions({ customCategories }: { customCategories: string[] }) {
+  return (
+    <>
+      <option value="">Assign category…</option>
+      {PHOTO_CATEGORIES.filter((c) => c !== "Other").map((cat) => (
+        <option key={cat} value={cat}>{cat}</option>
+      ))}
+      {customCategories
+        .filter((c) => !(PHOTO_CATEGORIES as readonly string[]).includes(c))
+        .map((c) => (
+          <option key={c} value={c}>{c}</option>
+        ))}
+      <option value="Other">Other</option>
     </>
   );
 }

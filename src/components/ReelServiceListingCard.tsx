@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
+import { buttonClasses } from "@/components/ui";
 import { REEL_SERVICE_PRICE, REEL_SERVICE_REELS_PER_BOAT } from "@/lib/plans";
 
 /**
@@ -42,10 +43,13 @@ export default function ReelServiceListingCard({
   listingId,
   onMessage,
   className = "mb-5",
+  tile = false,
 }: {
   listingId: string;
   onMessage: (text: string, kind: "success" | "error") => void;
   className?: string;
+  /** New listing layout (Dec 21, 2026): one tile among the Advertise tools, no gold button. */
+  tile?: boolean;
 }) {
   const [s, setS] = useState<State | null>(null);
   const [busy, setBusy] = useState<"" | "checkout" | "cancel" | "portal">("");
@@ -166,10 +170,17 @@ export default function ReelServiceListingCard({
   const shell = (children: React.ReactNode) => (
     <div className={className}>
       {banner}
+      {tile ? (
+        <div className="flex h-full flex-col rounded-card border border-hairline bg-white p-5 shadow-elev-1">
+          <h3 className="text-base font-semibold text-ink-900">Reel Service</h3>
+          <div className="mt-1.5 flex-1">{children}</div>
+        </div>
+      ) : (
       <div className="px-4 py-3.5 rounded-lg bg-white border border-hairline">
         <p className="label-caps text-ink-500">Reel Service</p>
         <div className="mt-2">{children}</div>
       </div>
+      )}
     </div>
   );
 
@@ -308,7 +319,7 @@ export default function ReelServiceListingCard({
         <span className="text-ink-500"> &middot; up to {REEL_SERVICE_REELS_PER_BOAT} reels a month, made by YachtPics from this shoot</span>
       </p>
       <button type="button" onClick={checkout} disabled={!!busy}
-        className="text-sm font-semibold px-4 py-2 rounded-ctl bg-accent-500 hover:bg-accent-400 text-ink-950 transition-colors duration-fast disabled:opacity-50">
+        className={tile ? buttonClasses("secondary") : "text-sm font-semibold px-4 py-2 rounded-ctl bg-accent-500 hover:bg-accent-400 text-ink-950 transition-colors duration-fast disabled:opacity-50"}>
         {busy === "checkout" ? "Opening checkout…" : "Add Reel Service"}
       </button>
     </div>

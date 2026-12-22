@@ -15,3 +15,5 @@ export { default as OrientedThumbnail } from "./OrientedThumbnail";
 export {
   DownloadDialog, DownloadToast, useDownloadMessages, PICKER_HINT, PICKER_REPEAT, ZIP_INSTEAD_LABEL,
 } from "./DownloadNotice";
+export { PhotoDownloadPanel } from "./PhotoDownloadPanel";
+export { PhotoManageRow } from "./PhotoManageRow";

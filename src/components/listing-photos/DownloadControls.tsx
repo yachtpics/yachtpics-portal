@@ -6,10 +6,12 @@ import { SHARE_BATCH } from "@/lib/photoSave";
 import { DOWNLOAD_SIZES, type DownloadSize, type OriginalSave } from "./useDownloads";
 
 /** Broker page: the size menu next to Download All / Download N. */
-export function DownloadSizeSelect({ value, onChange, disabled }: {
+export function DownloadSizeSelect({ value, onChange, disabled, className }: {
   value: DownloadSize;
   onChange: (v: DownloadSize) => void;
   disabled: boolean;
+  /** Replaces the usual look (new listing layout). Omitted = as always. */
+  className?: string;
 }) {
   return (
     <select
@@ -18,7 +20,7 @@ export function DownloadSizeSelect({ value, onChange, disabled }: {
       disabled={disabled}
       title="Size for every photo download on this page"
       aria-label="Download size"
-      className="text-sm border border-hairline-strong rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-accent-500 bg-white text-ink-700 disabled:opacity-50"
+      className={className ?? "text-sm border border-hairline-strong rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-accent-500 bg-white text-ink-700 disabled:opacity-50"}
     >
       {DOWNLOAD_SIZES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
@@ -30,7 +32,7 @@ export function DownloadSizeSelect({ value, onChange, disabled }: {
  * straight into a folder (Chrome / Edge on a computer). Dismissible; the
  * choice is remembered in this browser.
  */
-export function FolderDownloadHint({ show }: { show: boolean }) {
+export function FolderDownloadHint({ show, buttonName = "Download All" }: { show: boolean; /** What the page calls its download button. */ buttonName?: string }) {
   const KEY = "yp_folder_hint_dismissed";
   const [dismissed, setDismissed] = useState(true);
   useEffect(() => {
@@ -40,7 +42,7 @@ export function FolderDownloadHint({ show }: { show: boolean }) {
   return (
     <p className="mt-2 text-xs text-ink-400 flex items-start gap-2">
       <span>
-        Download All puts the photos straight into a folder you choose — no zip to open. Windows will ask you to pick a
+        {buttonName} puts the photos straight into a folder you choose — no zip to open. Windows will ask you to pick a
         folder and allow the Portal to save there.
       </span>
       <button

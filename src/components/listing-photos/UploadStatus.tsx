@@ -80,7 +80,7 @@ export function UploadFailedNotice({ variant, actions }: { variant: PhotoVariant
 
 /** Broker page: pick a category for photos the filename can't place
  *  (only asked when AI labeling is off). */
-export function UncategorizedPrompt({ actions }: { actions: PhotoActions }) {
+export function UncategorizedPrompt({ actions, quiet = false }: { actions: PhotoActions; /** New listing layout: an ink button, not a gold one. */ quiet?: boolean }) {
   const pendingFiles = actions.pendingFiles;
   if (!pendingFiles) return null;
   return (
@@ -104,7 +104,7 @@ export function UncategorizedPrompt({ actions }: { actions: PhotoActions }) {
         </select>
         <button
           onClick={() => actions.doUpload(pendingFiles, actions.pendingCategory === "Other" ? null : actions.pendingCategory)}
-          className="bg-accent-500 hover:bg-accent-400 text-ink-950 text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+          className={`${quiet ? "bg-ink-950 hover:bg-ink-800 text-white" : "bg-accent-500 hover:bg-accent-400 text-ink-950"} text-sm font-semibold px-4 py-2 rounded-lg transition-colors`}
         >
           Upload {pendingFiles.length} photo{pendingFiles.length !== 1 ? "s" : ""}
         </button>

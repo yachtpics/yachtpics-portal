@@ -21,7 +21,7 @@ const SOURCE_LABEL: Record<string, string> = {
   send: "Emailed", qr: "QR code", link: "Direct link", share: "Shared link", social: "Social", flyer: "Spec sheet", site: "yachtpics.com", showcase: "Showcase",
 };
 
-export default function ListingEngagement({ listingId, thumbs, reloadKey = 0 }: { listingId: string; thumbs: Record<string, string>; reloadKey?: number }) {
+export default function ListingEngagement({ listingId, thumbs, reloadKey = 0, bare = false }: { listingId: string; thumbs: Record<string, string>; reloadKey?: number; /** New listing layout: the numbers only, no card, title or Seller Report button. */ bare?: boolean }) {
   const [data, setData] = useState<EngagementSummary | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -43,8 +43,8 @@ export default function ListingEngagement({ listingId, thumbs, reloadKey = 0 }: 
   const maxDay = data ? Math.max(1, ...data.byDay.map((d) => d.views)) : 1;
 
   return (
-    <div className="mt-8 bg-white border border-hairline rounded-card shadow-elev-1">
-      <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-hairline flex-wrap">
+    <div className={bare ? undefined : "mt-8 bg-white border border-hairline rounded-card shadow-elev-1"}>
+      {!bare && <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-hairline flex-wrap">
         <div>
           <h2 className="label-caps text-ink-600">Engagement</h2>
           <p className="text-ink-500 text-xs mt-0.5">What buyers do in your slideshow — how long they stay, what they linger on, what they save.</p>
@@ -58,7 +58,7 @@ export default function ListingEngagement({ listingId, thumbs, reloadKey = 0 }: 
         >
           Seller Report ↗
         </a>
-      </div>
+      </div>}
 
       {failed ? (
         <p className="px-6 py-8 text-sm text-ink-400 text-center">Couldn&rsquo;t load engagement right now.</p>

@@ -59,6 +59,21 @@ export function reelNudgeApplies(a: ReelAllowance | null): boolean {
   return (a.remaining ?? 0) > 0;
 }
 
+/** Where the boat's included reels stand, in a few words. `more` = both are used and a plan adds more. */
+export function reelAllowanceLine(a: ReelAllowance | null): { text: string; more: boolean } {
+  if (!a) return { text: "2 included", more: false };
+  if (a.unlimited) return { text: "Unlimited with your plan", more: false };
+  if (a.used <= 0) return { text: "2 included · 0 made", more: false };
+  if ((a.remaining ?? 0) > 0) return { text: `${a.used} of 2 made`, more: false };
+  return { text: "2 of 2 made", more: true };
+}
+
+/** The credit to paste into another listing site, plus the YouTube link (never the slideshow link). */
+export function listingDescriptionLine(youtubeUrl: string | null, hasVideo: boolean): string {
+  const credit = hasVideo || youtubeUrl ? "Photos and video by YachtPics" : "Photos by YachtPics";
+  return youtubeUrl ? `${credit}\n${youtubeUrl}` : credit;
+}
+
 const BTN_PRIMARY = "inline-flex items-center bg-accent-500 hover:bg-accent-400 text-ink-950 text-xs font-semibold px-3 py-1.5 rounded-ctl transition-colors duration-fast ease-quiet";
 const BTN_SECONDARY = "inline-flex items-center bg-white border border-hairline-strong hover:border-ink-400 text-ink-700 hover:text-ink-900 text-xs font-semibold px-2.5 py-1.5 rounded-ctl transition-colors duration-fast ease-quiet";
 const LINK = "text-xs font-medium text-accent-700 hover:text-accent-600 transition-colors duration-fast";
@@ -127,18 +142,11 @@ export default function ListingReadyStrip(props: {
   }
 
   // ── Reels
-  let reelStatus: string;
-  let reelsMore = false;
-  if (!a) reelStatus = "2 included";
-  else if (a.unlimited) reelStatus = "Unlimited with your plan";
-  else if (a.used <= 0) reelStatus = "2 included · 0 made";
-  else if ((a.remaining ?? 0) > 0) reelStatus = `${a.used} of 2 made`;
-  else { reelStatus = "2 of 2 made"; reelsMore = true; }
+  const { text: reelStatus, more: reelsMore } = reelAllowanceLine(a);
   const reelDone = !!a && a.made > 0;
 
   // ── Description line: the credit plus the YouTube link (never the slideshow link)
-  const credit = hasVideo || youtubeUrl ? "Photos and video by YachtPics" : "Photos by YachtPics";
-  const descriptionLine = youtubeUrl ? `${credit}\n${youtubeUrl}` : credit;
+  const descriptionLine = listingDescriptionLine(youtubeUrl, hasVideo);
 
   return (
     <section aria-label="Ready for this boat" className="mb-6 rounded-card border border-hairline bg-white shadow-elev-1 overflow-hidden">
@@ -206,13 +214,13 @@ export default function ListingReadyStrip(props: {
  * photos in hand. Dismissed for the browser session. Not shown when both
  * included reels are used, or on a plan when a reel has already been made.
  */
-export function ReelAfterDownloadCard({ listingId, onDismiss }: { listingId: string; onDismiss: () => void }) {
+export function ReelAfterDownloadCard({ listingId, onDismiss, quiet = false }: { listingId: string; onDismiss: () => void; /** New listing layout: not a gold button, and a finger-sized one on phones. */ quiet?: boolean }) {
   return (
     <div role="status" className="mb-5 flex items-center justify-between gap-3 flex-wrap rounded-card border border-hairline bg-white shadow-elev-1 px-4 py-3">
       <p className="text-sm text-ink-900">Her reels are ready to make — two are included.</p>
       <div className="flex items-center gap-3">
-        <Link href={`/dashboard/listings/${listingId}/reel`} className={BTN_PRIMARY}>Make a reel</Link>
-        <button type="button" onClick={onDismiss} aria-label="Dismiss" className="text-ink-400 hover:text-ink-700 transition-colors duration-fast p-1">
+        <Link href={`/dashboard/listings/${listingId}/reel`} className={quiet ? `${BTN_SECONDARY} max-sm:min-h-11` : BTN_PRIMARY}>Make a reel</Link>
+        <button type="button" onClick={onDismiss} aria-label="Dismiss" className={`text-ink-400 hover:text-ink-700 transition-colors duration-fast ${quiet ? "inline-flex h-11 w-11 items-center justify-center" : "p-1"}`}>
           <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M4.3 4.3a1 1 0 011.4 0L10 8.6l4.3-4.3a1 1 0 111.4 1.4L11.4 10l4.3 4.3a1 1 0 01-1.4 1.4L10 11.4l-4.3 4.3a1 1 0 01-1.4-1.4L8.6 10 4.3 5.7a1 1 0 010-1.4z" clipRule="evenodd" /></svg>
         </button>
       </div>

@@ -17,11 +17,14 @@ export default function VideoDetailsEditor({
   title,
   description,
   onSaved,
+  quiet = false,
 }: {
   videoId: string;
   title: string | null;
   description: string | null;
   onSaved: (next: { title: string | null; description: string | null }) => void;
+  /** New listing layout: Save is an ink button, not a gold one. */
+  quiet?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [t, setT] = useState(title ?? "");
@@ -85,7 +88,7 @@ export default function VideoDetailsEditor({
         <button
           onClick={save}
           disabled={busy}
-          className="text-xs font-semibold bg-accent-500 hover:bg-accent-400 disabled:opacity-50 text-ink-950 px-3 py-1.5 rounded-ctl transition-colors duration-fast"
+          className={`text-xs font-semibold ${quiet ? "bg-ink-950 hover:bg-ink-800 text-white" : "bg-accent-500 hover:bg-accent-400 text-ink-950"} disabled:opacity-50 px-3 py-1.5 rounded-ctl transition-colors duration-fast`}
         >
           {busy ? "Saving…" : "Save"}
         </button>

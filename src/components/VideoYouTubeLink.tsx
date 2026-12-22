@@ -6,7 +6,7 @@ import { useState } from "react";
  * "On YouTube · Open · Copy link" under a video, once that video has a
  * YouTube link. Renders nothing when it has none.
  */
-export default function VideoYouTubeLink({ url }: { url: string | null | undefined }) {
+export default function VideoYouTubeLink({ url, copyLabel = "Copy link" }: { url: string | null | undefined; /** What the copy button says. */ copyLabel?: string }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   if (!url) return null;
@@ -29,7 +29,7 @@ export default function VideoYouTubeLink({ url }: { url: string | null | undefin
         Open
       </a>
       <button type="button" onClick={copy} className="font-medium text-accent-700 hover:text-accent-800 transition-colors duration-fast ease-quiet">
-        {copied ? "Copied" : "Copy link"}
+        {copied ? "Copied" : copyLabel}
       </button>
       {failed && <span className="text-danger-700 break-all">Couldn&apos;t copy. The link is {url}</span>}
     </div>

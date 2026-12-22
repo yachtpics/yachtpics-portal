@@ -8,6 +8,7 @@ import {
 import { SortableContext, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { PHOTO_CATEGORIES } from "@/lib/photoCategories";
+import { MenuButton, type MenuItem } from "@/components/ui";
 import RetryImg from "@/components/RetryImg";
 import OrientedThumbnail from "./OrientedThumbnail";
 import { middleTruncate } from "./middleTruncate";
@@ -53,6 +54,14 @@ export interface PhotoGridProps {
   /** admin grid, Dec 2026 (gallery page): false hides the boat-area menu.
    *  Omitted (both listing pages) = shown, as always. */
   showCategories?: boolean;
+  /** broker grid, Dec 21 2026 (new listing layout): on touch screens and
+   *  phones each photo's actions sit in one 44px menu instead of a row of
+   *  small icons. With a mouse nothing changes. Omitted = as always. */
+  calm?: boolean;
+  /** broker grid, Dec 21 2026 (new listing layout): show only these photo ids
+   *  (an area, or the first few). Numbers and the lightbox still count the
+   *  whole set. Omitted / null = every photo. */
+  only?: Set<string> | null;
 }
 
 /**
@@ -71,19 +80,20 @@ function BrokerPhotoGrid({
   photos, thumbs, originals = {}, missingIds, selectedIds, selectMode, heroPhotoId, customCategories,
   deletingIds, replacing, replaceFailed = {}, downloadBusy, downloadTitle = "Download photo", canReplace = false,
   onOpen, onToggleSelect, onSetHero, onDownload, onToggleVisibility, onUpdateCategory, onSaveCategory,
-  onDelete, onReplace, onDragEnd,
+  onDelete, onReplace, onDragEnd, calm = false, only = null,
 }: PhotoGridProps) {
+  const shown = only ? photos.filter((p) => only.has(p.id)) : photos;
   const tapStart = useRef<{ x: number; y: number } | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   );
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-    <SortableContext items={photos.map(p => p.id)} strategy={rectSortingStrategy}>
+    <SortableContext items={shown.map(p => p.id)} strategy={rectSortingStrategy}>
     {/* The gallery wall — prints on paper, chrome on demand */}
     <div className="rounded-card bg-ink-50 border border-hairline p-2 sm:p-3">
     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
-    {photos.filter(p => !deletingIds?.has(p.id)).map((photo) => {
+    {shown.filter(p => !deletingIds?.has(p.id)).map((photo) => {
       const isSelected = selectedIds.has(photo.id);
       const index = photos.indexOf(photo);
       return (
@@ -112,6 +122,7 @@ function BrokerPhotoGrid({
           replaceError={replaceFailed[photo.id] ?? null}
           onReplace={() => onReplace(photo.id)}
           downloadTitle={downloadTitle}
+          calm={calm}
         />
       );
     })}
@@ -365,7 +376,7 @@ function SortableTile({ id, disabled, className, children }: {
 function BrokerPhotoCard({
   photo, thumbUrl, originalUrl, fileMissing, index, isSelected, selectMode, downloading, tapStart, extraCategories, isHero,
   onSetHero, onTap, onDownload, onToggleVisibility, onUpdateCategory, onSaveCategory, onDelete,
-  canReplace, replaceStage, replaceError, onReplace, downloadTitle,
+  canReplace, replaceStage, replaceError, onReplace, downloadTitle, calm,
 }: {
   photo: { id: string; filename: string | null; category: string | null; is_visible: boolean };
   /** Light resized version for the grid. */
@@ -398,6 +409,8 @@ function BrokerPhotoCard({
   onReplace: () => void;
   /** Tooltip for the download button — names the chosen size. */
   downloadTitle: string;
+  /** See PhotoGridProps.calm. */
+  calm: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: photo.id });
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -441,6 +454,16 @@ function BrokerPhotoCard({
     "bg-white border border-hairline text-ink-700 shadow-elev-1 " +
     "hover:bg-ink-50 hover:text-ink-950 transition-colors duration-base ease-quiet " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500";
+
+  // Calm: the small on-photo buttons are for a mouse; touch gets the menu below.
+  const mouseOnly = calm ? "max-sm:hidden [@media(hover:none)]:hidden" : "";
+  const menu: MenuItem[] = !calm ? [] : [
+    { key: "download", label: "Download", onSelect: onDownload, disabled: downloading },
+    { key: "cover", label: isHero ? "Clear cover photo" : "Set as cover photo", onSelect: onSetHero },
+    { key: "hide", label: photo.is_visible ? "Hide from slideshow and downloads" : "Show in slideshow and downloads", onSelect: onToggleVisibility },
+    ...(canReplace ? [{ key: "replace", label: "Replace", onSelect: onReplace, disabled: !!replaceStage }] : []),
+    { key: "delete", label: "Delete photo", onSelect: () => setConfirmDelete(true), danger: true },
+  ];
 
   return (
     <div
@@ -531,14 +554,31 @@ function BrokerPhotoCard({
             aria-label={isHero ? "Clear cover photo" : "Set as cover photo"}
             className={`absolute top-1.5 left-1.5 z-10 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full text-sm transition-colors duration-base ease-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
               isHero ? "bg-accent-500 text-ink-950 shadow-elev-1" : `bg-white/70 sm:bg-white border border-hairline text-ink-700 shadow-elev-1 hover:bg-ink-50 hover:text-ink-950 ${chrome}`
-            }`}
+            } ${mouseOnly}`}
           >
             {isHero ? "★" : "☆"}
           </button>
         )}
 
         {/* Drag handle — top-right grip */}
-        {!selectMode && (
+        {!selectMode && calm && (
+          <div
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag to reorder photo ${index + 1}`}
+            title="Drag to reorder"
+            className={`absolute top-0 right-0 z-10 flex h-11 w-11 items-center justify-center cursor-grab active:cursor-grabbing touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${chrome}`}
+          >
+            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-white/80 sm:bg-white border border-hairline text-ink-700 shadow-elev-1">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                <circle cx="4" cy="3" r="1.2"/><circle cx="8" cy="3" r="1.2"/>
+                <circle cx="4" cy="6" r="1.2"/><circle cx="8" cy="6" r="1.2"/>
+                <circle cx="4" cy="9" r="1.2"/><circle cx="8" cy="9" r="1.2"/>
+              </svg>
+            </span>
+          </div>
+        )}
+        {!selectMode && !calm && (
           <div
             {...attributes}
             {...listeners}
@@ -556,7 +596,7 @@ function BrokerPhotoCard({
         {/* Actions on demand — download, hide/show, delete-with-confirm (sm+; phones get the row under the photo) */}
         {!selectMode && (
           <div
-            className={`absolute inset-x-0 bottom-0 z-10 hidden sm:flex items-center justify-end gap-1 px-1.5 pb-1.5 pt-8 bg-gradient-to-t from-white/90 to-transparent ${chrome}`}
+            className={`absolute inset-x-0 bottom-0 z-10 hidden sm:flex items-center justify-end gap-1 px-1.5 pb-1.5 pt-8 bg-gradient-to-t from-white/90 to-transparent ${chrome} ${mouseOnly}`}
             onClick={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
             onTouchEnd={(e) => e.stopPropagation()}
@@ -639,7 +679,25 @@ function BrokerPhotoCard({
 
       {/* Phone actions — below sm the controls sit under the photo instead of over it,
           so the whole picture stays visible on a narrow (folded) screen. */}
-      {!selectMode && (
+      {!selectMode && calm && confirmDelete && (
+        <div className="hidden max-sm:flex [@media(hover:none)]:flex items-center gap-1 pt-1">
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(false)}
+            className="h-11 flex-1 rounded-ctl text-xs font-medium text-ink-700 hover:bg-ink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+          >
+            Keep
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            className="h-11 flex-1 rounded-ctl bg-danger-600 text-xs font-semibold text-white hover:bg-danger-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+          >
+            Delete
+          </button>
+        </div>
+      )}
+      {!selectMode && !calm && (
         <div
           className="flex sm:hidden items-center justify-around gap-1 px-0.5 pt-1"
           onClick={(e) => e.stopPropagation()}
@@ -710,7 +768,7 @@ function BrokerPhotoCard({
       )}
 
       {/* Gallery plaque — number, category, state */}
-      <div className="flex items-center gap-1.5 px-1.5 pt-1 pb-0.5" title={photo.filename ?? undefined}>
+      <div className={`flex items-center gap-1.5 px-1.5 pt-1 pb-0.5${calm ? " max-sm:min-h-11 max-sm:py-0 max-sm:pr-0" : ""}`} title={photo.filename ?? undefined}>
         <span className="text-[11px] font-semibold tracking-caps text-ink-500 shrink-0">{String(index + 1).padStart(2, "0")}</span>
         {!showCustomInput ? (
           <select
@@ -725,7 +783,8 @@ function BrokerPhotoCard({
               }
             }}
             onClick={(e) => e.stopPropagation()}
-            className="text-xs font-medium text-ink-600 bg-transparent border-none outline-none cursor-pointer hover:text-ink-950 focus-visible:text-ink-950 transition-colors duration-fast flex-1 min-w-0 truncate py-1"
+            aria-label={calm ? `Area of photo ${index + 1}` : undefined}
+            className={`text-xs font-medium text-ink-600 bg-transparent border-none outline-none cursor-pointer hover:text-ink-950 focus-visible:text-ink-950 transition-colors duration-fast flex-1 min-w-0 truncate py-1${calm ? " max-sm:min-h-11" : ""}`}
           >
             <option value="__custom__">+ Custom...</option>
             {allCategories.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -741,18 +800,25 @@ function BrokerPhotoCard({
               onClick={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
               placeholder="Type & press Enter..."
-              autoFocus
-              className="text-xs text-ink-900 placeholder-ink-400 bg-transparent border-b border-hairline-strong outline-none flex-1 min-w-0 py-1 focus:border-accent-500"
+              // Calm: only when just chosen, so opening a boat (or an area) never jumps to a photo.
+              autoFocus={!calm || customValue === ""}
+              className={`text-xs text-ink-900 placeholder-ink-400 bg-transparent border-b border-hairline-strong outline-none flex-1 min-w-0 py-1 focus:border-accent-500${calm ? " max-sm:min-h-11" : ""}`}
             />
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setShowCustomInput(false); setCustomValue(""); onUpdateCategory("Other"); }}
-              className="text-ink-400 hover:text-ink-700 text-xs shrink-0 px-1.5 py-1"
+              className={`text-ink-400 hover:text-ink-700 text-xs shrink-0 px-1.5 py-1${calm ? " max-sm:min-h-11" : ""}`}
               title="Back to list"
             >✕</button>
           </div>
         )}
         {!photo.is_visible && <span className="text-ink-600 text-[11px] shrink-0">hidden</span>}
+        {calm && isHero && <span className="text-ink-600 text-[11px] shrink-0">Cover</span>}
+        {calm && !selectMode && (
+          <span className="hidden max-sm:inline-flex [@media(hover:none)]:inline-flex shrink-0 -mr-0.5">
+            <MenuButton label={`Photo ${index + 1}: download, cover, hide, replace, delete`} items={menu} className="w-11" />
+          </span>
+        )}
       </div>
     </div>
   );
