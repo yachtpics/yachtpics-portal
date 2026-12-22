@@ -464,12 +464,12 @@ export function holidayCampaign(note: HolidayNote, label: string, description: s
 export const CHRISTMAS_2026_NOTE: HolidayNote = {
   type: "announcement_christmas_2026",
   subject: "Merry Christmas from YachtPics and the YachtPics Portal",
-  preheader: "Here\u2019s to fair weather in 2027.",
+  preheader: "A short note before the holiday.",
   sendAfter: "2026-12-24T05:00:00Z",
   sendBefore: "2026-12-26T05:00:00Z",
   banner: {
     file: "christmas-2026-banner.jpg",
-    alt: "Merry Christmas and a happy New Year from YachtPics and the YachtPics Portal",
+    alt: "Merry Christmas from YachtPics and the YachtPics Portal",
   },
   divider: { file: "christmas-2026-sprig.png", width: 180, height: 32 },
   palette: {
@@ -483,14 +483,14 @@ export const CHRISTMAS_2026_NOTE: HolidayNote = {
     footerBg: "#f1efe6",
     footerRule: "#dfdccd",
   },
-  headline: "Here\u2019s to fair weather in 2027.",
+  headline: "Merry Christmas, from both of us.",
   paragraphs: [
     "Hi {firstName},",
-    "One more year in the books.",
+    "The docks are quiet this week, and that seems right.",
     "We\u2019re grateful for every boat you trusted us to photograph, and for every listing you shared through the Portal.",
-    "Enjoy the holidays. We\u2019ll see you on the docks in January.",
+    "We hope your Christmas is spent with the people you\u2019d choose, and that the phone stays in your pocket for a day or two.",
   ],
-  signoffLead: "Merry Christmas, and a happy New Year,",
+  signoffLead: "Merry Christmas,",
   signoffNames: "Charlie & Samantha",
   signoffBrands: "YachtPics \u00b7 YachtPics Portal",
   footerLine: "YachtPics \u00b7 Professional yacht photography & delivery\nWant to say hello? Just reply to this email.",
@@ -498,8 +498,58 @@ export const CHRISTMAS_2026_NOTE: HolidayNote = {
 
 export const CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = holidayCampaign(
   CHRISTMAS_2026_NOTE,
-  "Christmas and New Year greeting",
+  "Christmas greeting",
   "A holiday note from Charlie & Samantha to every broker and assistant. No button, nothing to sell. Closes at the end of Christmas Day."
+);
+
+/**
+ * New Year 2027 — ALL ITS COPY IS HERE. Edit freely.
+ * Charlie (Dec 22): Christmas and New Year are two short notes this year.
+ * Window: midnight ET Fri Jan 1 to the end of Sat Jan 2 ET. Approved before
+ * Friday 8am ET, it goes at that morning's daily run; approved after it, on
+ * Saturday morning's. After that the scheduled send can no longer fire.
+ * Separate from "New year, new listings" below, which goes only to lapsed
+ * trials on Jan 5 and sells a plan. This one sells nothing.
+ */
+export const NEW_YEAR_2027_NOTE: HolidayNote = {
+  type: "announcement_new_year_2027",
+  subject: "Happy New Year from YachtPics and the YachtPics Portal",
+  preheader: "Here\u2019s to fair weather in 2027.",
+  sendAfter: "2027-01-01T05:00:00Z",
+  sendBefore: "2027-01-03T05:00:00Z",
+  banner: {
+    file: "new-year-2027-banner.jpg",
+    alt: "Happy New Year from YachtPics and the YachtPics Portal",
+  },
+  divider: { file: "new-year-2027-rule.png", width: 180, height: 32 },
+  palette: {
+    page: "#eef0f3",
+    card: "#fbfaf6",
+    border: "#0b1d36",
+    bar: "#c39e4e",
+    headline: "#0b1d36",
+    text: "#2f3640",
+    muted: "#6d7581",
+    footerBg: "#f1efe6",
+    footerRule: "#dfdccd",
+  },
+  headline: "Here\u2019s to fair weather in 2027.",
+  paragraphs: [
+    "Hi {firstName},",
+    "One more year in the books.",
+    "Thank you for making 2026 a good one. We\u2019re looking forward to the boats still to come, and to making the Portal work harder for you.",
+    "We\u2019ll see you on the docks.",
+  ],
+  signoffLead: "Happy New Year,",
+  signoffNames: "Charlie & Samantha",
+  signoffBrands: "YachtPics \u00b7 YachtPics Portal",
+  footerLine: "YachtPics \u00b7 Professional yacht photography & delivery\nWant to say hello? Just reply to this email.",
+};
+
+export const NEW_YEAR_2027_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = holidayCampaign(
+  NEW_YEAR_2027_NOTE,
+  "New Year greeting",
+  "A short New Year note from Charlie & Samantha to every broker and assistant. No button, nothing to sell. Closes at the end of Saturday, January 2."
 );
 
 /* ------------------------------------------------------------------ *
@@ -563,7 +613,7 @@ export const NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = {
 /** In the order /admin/announce shows them. The Christmas note is first (Dec
  * 24-25), then the new-year lapsed-trial note (Jan 5); Thanksgiving closed Nov 27, the dock card Dec 1, FLIBS Oct 27 and the two Walkthrough
  * campaigns Oct 16 — they stay listed for their counts. */
-export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN, THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
+export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_2027_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN, THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
 
 export function getAnnouncementCampaign(type: string | null | undefined): AnnouncementCampaign | null {
   if (!type) return null;
