@@ -1,8 +1,9 @@
 # Where we are — October 6, 2026
 
-## Photo area "Bridge Deck Aft" added — PUSHED Dec 22, 2026 · no migration (`photos.category` is free text, no check constraint on the live table) · typecheck clean · `next build` passes · not browser-tested
+## Photo areas "Bridge Deck Aft" and "Forward Machine Space" added — PUSHED Dec 22, 2026 · no migration (`photos.category` is free text, no check constraint on the live table) · typecheck clean · `next build` passes · not browser-tested
 
 - Charlie asked for it (as with Second Steering Station earlier). Added to `PHOTO_CATEGORIES` (`src/lib/photoCategories.ts`, alphabetical after Bow), to the standard order after "Enclosed Flybridge Aft Deck" (`src/lib/photoOrder.ts`), to the carousel's deck group (`src/lib/carousel/logic.ts`), to the reel's exterior set (`src/lib/reelStyles.ts`), and in `aiPhotoLabels.ts` the AI answers the plain "Aft Deck" instead (same rule as Skylounge Aft Deck: only a person picks the specific name).
+- **Forward Machine Space** (asked a minute later): `PHOTO_CATEGORIES` after Forward Cabin; standard order after Mechanical Room; reel "details" set (`reelService.ts`); carousel treats it as a plain machinery space (never auto-picked ahead of the rooms); the AI answers "Engine Room" instead.
 - **Help**: not changed. The categories sentence lists examples "and more"; one more name doesn't change how anything is done.
 - **Also Dec 22**: Christmas greeting APPROVED by Charlie (`announcement_christmas_2026_approved = true`), goes Thu Dec 24 8am ET. New Year greeting NOT approved yet; reminders set for Dec 29 9am, Dec 31 10am (check) and he asked to be reminded. Copy changes he made: Christmas closes "We hope your Christmas is a quiet one, with family close and nothing on the calendar."; New Year "a great one"; sign-off brands on two lines ("YachtPics" / "YachtPics Portal").
 
