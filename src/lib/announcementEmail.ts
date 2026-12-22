@@ -488,7 +488,7 @@ export const CHRISTMAS_2026_NOTE: HolidayNote = {
     "Hi {firstName},",
     "The docks are quiet this week, and that seems right.",
     "We\u2019re grateful for every boat you trusted us to photograph, and for every listing you shared through the Portal.",
-    "We hope your Christmas is spent with the people you\u2019d choose, and that the phone stays in your pocket for a day or two.",
+    "We hope your Christmas is a quiet one, with family close and nothing on the calendar.",
   ],
   signoffLead: "Merry Christmas,",
   signoffNames: "Charlie & Samantha",
