@@ -389,6 +389,7 @@ export type HolidayNote = {
   paragraphs: string[];
   signoffLead: string;
   signoffNames: string;
+  /** One brand per line ("\n" between them): each stays whole on a narrow phone. */
   signoffBrands: string;
   /** A line break in the string is a line break in the email. */
   footerLine: string;
@@ -430,7 +431,7 @@ export function holidayNoteHtml(opts: { note: HolidayNote; firstName: string; un
 
       ${paragraphs}${divider}
 
-      <p style="margin:0;font-size:16px;color:${c.text};line-height:1.65;text-align:center;">${escapeText(note.signoffLead)}<br><strong style="font-family:Georgia,'Times New Roman',serif;font-size:19px;color:${c.headline};">${escapeText(note.signoffNames)}</strong><br><span style="font-size:13px;color:${c.muted};letter-spacing:0.5px;">${escapeText(note.signoffBrands)}</span></p>
+      <p style="margin:0;font-size:16px;color:${c.text};line-height:1.65;text-align:center;">${escapeText(note.signoffLead)}<br><strong style="font-family:Georgia,'Times New Roman',serif;font-size:19px;color:${c.headline};">${escapeText(note.signoffNames)}</strong><br><span style="font-size:13px;color:${c.muted};letter-spacing:0.5px;">${escapeText(note.signoffBrands).split("\n").map((l) => `<span style="white-space:nowrap;">${l}</span>`).join("<br>")}</span></p>
     </div>
     <div style="padding:16px 40px;background:${c.footerBg};border-top:1px solid ${c.footerRule};">
       <p style="margin:0;font-size:12px;color:${c.muted};line-height:1.5;text-align:center;">${escapeText(note.footerLine).replace(/\n/g, "<br>")}</p>
@@ -492,7 +493,7 @@ export const CHRISTMAS_2026_NOTE: HolidayNote = {
   ],
   signoffLead: "Merry Christmas,",
   signoffNames: "Charlie & Samantha",
-  signoffBrands: "YachtPics \u00b7 YachtPics Portal",
+  signoffBrands: "YachtPics\nYachtPics Portal",
   footerLine: "YachtPics \u00b7 Professional yacht photography & delivery\nWant to say hello? Just reply to this email.",
 };
 
@@ -542,7 +543,7 @@ export const NEW_YEAR_2027_NOTE: HolidayNote = {
   ],
   signoffLead: "Happy New Year,",
   signoffNames: "Charlie & Samantha",
-  signoffBrands: "YachtPics \u00b7 YachtPics Portal",
+  signoffBrands: "YachtPics\nYachtPics Portal",
   footerLine: "YachtPics \u00b7 Professional yacht photography & delivery\nWant to say hello? Just reply to this email.",
 };
 
