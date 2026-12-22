@@ -126,7 +126,7 @@ export default function AnnounceControls({
             className={`text-sm font-semibold px-4 py-2 rounded-ctl transition-colors duration-fast ease-quiet disabled:opacity-50 ${
               approved ? "bg-white border border-hairline-strong text-ink-600 hover:border-ink-400" : "bg-accent-500 hover:bg-accent-400 text-ink-950"
             }`}>
-            {approved ? "Hold / un-approve" : "Approve \u2014 send at 9am"}
+            {approved ? "Hold / un-approve" : "Approve to send"}
           </button>
         </div>
       </div>

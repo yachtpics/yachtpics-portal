@@ -360,6 +360,149 @@ export const THANKSGIVING_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = {
 };
 
 /* ------------------------------------------------------------------ *
+ * Holiday notes — one renderer, one definition object per holiday.
+ * To add the next one: write a HolidayNote (new type, new wording, new banner
+ * in public/email/), wrap it with holidayCampaign(), and put it first in
+ * ANNOUNCEMENT_CAMPAIGNS. Everything else (approval, window, dedup, test send,
+ * preview) comes with it. Same structure as the Thanksgiving layout above,
+ * which keeps its own function so its output never changes.
+ * All copy is PLAIN TEXT: it is HTML-escaped here, so write "&", not "&amp;".
+ * ------------------------------------------------------------------ */
+export type HolidayNote = {
+  /** email_log type; also names the approval key. New one for every holiday, every year. */
+  type: string;
+  subject: string;
+  /** Hidden preview line inbox lists show after the subject. */
+  preheader?: string;
+  sendAfter: string;
+  sendBefore: string;
+  /** File in public/email/. `alt` is the greeting, read when images are blocked. */
+  banner: { file: string; alt: string };
+  /** Small centered image above the sign-off, also in public/email/. */
+  divider?: { file: string; width: number; height: number };
+  palette: {
+    page: string; card: string; border: string; bar: string; headline: string;
+    text: string; muted: string; footerBg: string; footerRule: string;
+  };
+  headline: string;
+  /** `{firstName}` is replaced with the recipient's first name. */
+  paragraphs: string[];
+  signoffLead: string;
+  signoffNames: string;
+  signoffBrands: string;
+  /** A line break in the string is a line break in the email. */
+  footerLine: string;
+};
+
+const HOLIDAY_IMG = "https://portal.yachtpics.com/email";
+
+const escapeText = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+export function holidayNoteHtml(opts: { note: HolidayNote; firstName: string; unsubToken?: string }): string {
+  const { note, firstName, unsubToken } = opts;
+  const c = note.palette;
+  const unsubFooter = unsubToken ? unsubscribeFooterHtml(unsubToken) : "";
+  const preheader = note.preheader
+    ? `\n  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${c.page};opacity:0;">${escapeText(note.preheader)}${"&nbsp;&zwnj;".repeat(40)}</div>`
+    : "";
+  // Name first, then escape: the name is escaped with the rest of the line.
+  const paragraphs = note.paragraphs
+    .map((t) => escapeText(t.split("{firstName}").join(firstName)))
+    .map((html) => `<p style="margin:0 0 20px;font-size:16px;color:${c.text};line-height:1.65;">${html}</p>`)
+    .join("\n\n      ");
+  const divider = note.divider
+    ? `\n\n      <div style="margin:6px 0 22px;text-align:center;">
+        <img src="${HOLIDAY_IMG}/${note.divider.file}" width="${note.divider.width}" height="${note.divider.height}" alt="" style="display:inline-block;width:${note.divider.width}px;height:${note.divider.height}px;border:0;">
+      </div>`
+    : "";
+  return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:${c.page};margin:0;padding:36px 16px;">${preheader}
+  <div style="max-width:560px;margin:0 auto;background:${c.card};border:3px solid ${c.border};border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,0.14);">
+    <div style="background:${c.footerBg};text-align:center;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:30px;line-height:1.3;color:${c.headline};">
+      <img src="${HOLIDAY_IMG}/${note.banner.file}" width="560" alt="${escapeText(note.banner.alt)}" style="display:block;width:100%;max-width:560px;height:auto;border:0;">
+    </div>
+    <div style="height:6px;background:${c.bar};font-size:0;line-height:0;">&nbsp;</div>
+    <div style="padding:36px 40px 30px;">
+      <h1 style="margin:0 0 18px;font-family:Georgia,'Times New Roman',serif;font-size:25px;font-weight:700;color:${c.headline};line-height:1.3;">${escapeText(note.headline)}</h1>
+
+      ${paragraphs}${divider}
+
+      <p style="margin:0;font-size:16px;color:${c.text};line-height:1.65;text-align:center;">${escapeText(note.signoffLead)}<br><strong style="font-family:Georgia,'Times New Roman',serif;font-size:19px;color:${c.headline};">${escapeText(note.signoffNames)}</strong><br><span style="font-size:13px;color:${c.muted};letter-spacing:0.5px;">${escapeText(note.signoffBrands)}</span></p>
+    </div>
+    <div style="padding:16px 40px;background:${c.footerBg};border-top:1px solid ${c.footerRule};">
+      <p style="margin:0;font-size:12px;color:${c.muted};line-height:1.5;text-align:center;">${escapeText(note.footerLine).replace(/\n/g, "<br>")}</p>
+    </div>${unsubFooter}
+  </div>
+</body>
+</html>`;
+}
+
+/** A holiday note as a campaign: every broker and assistant, like Thanksgiving. */
+export function holidayCampaign(note: HolidayNote, label: string, description: string): AnnouncementCampaign {
+  return {
+    type: note.type,
+    subject: note.subject,
+    sendAfter: note.sendAfter,
+    sendBefore: note.sendBefore,
+    audience: "all",
+    excludeSentTypes: [],
+    label,
+    description,
+    html: (opts) => holidayNoteHtml({ note, firstName: opts.firstName, unsubToken: opts.unsubToken }),
+  };
+}
+
+/**
+ * Christmas 2026 — ALL ITS COPY IS HERE. Edit freely.
+ * Window: midnight ET Thu Dec 24 to the end of Christmas Day ET, so the
+ * scheduled send can never go out late. Approved before Thursday 8am ET, it
+ * goes at that morning's daily run; approved after it, on Christmas morning's.
+ */
+export const CHRISTMAS_2026_NOTE: HolidayNote = {
+  type: "announcement_christmas_2026",
+  subject: "Merry Christmas from YachtPics and the YachtPics Portal",
+  preheader: "Here\u2019s to fair weather in 2027.",
+  sendAfter: "2026-12-24T05:00:00Z",
+  sendBefore: "2026-12-26T05:00:00Z",
+  banner: {
+    file: "christmas-2026-banner.jpg",
+    alt: "Merry Christmas and a happy New Year from YachtPics and the YachtPics Portal",
+  },
+  divider: { file: "christmas-2026-sprig.png", width: 180, height: 32 },
+  palette: {
+    page: "#eef1ee",
+    card: "#fbfaf6",
+    border: "#1f4a3a",
+    bar: "#c39e4e",
+    headline: "#1f4a3a",
+    text: "#2f3a36",
+    muted: "#6f7d76",
+    footerBg: "#f1efe6",
+    footerRule: "#dfdccd",
+  },
+  headline: "Here\u2019s to fair weather in 2027.",
+  paragraphs: [
+    "Hi {firstName},",
+    "One more year in the books.",
+    "We\u2019re grateful for every boat you trusted us to photograph, and for every listing you shared through the Portal.",
+    "Enjoy the holidays. We\u2019ll see you on the docks in January.",
+  ],
+  signoffLead: "Merry Christmas, and a happy New Year,",
+  signoffNames: "Charlie & Samantha",
+  signoffBrands: "YachtPics \u00b7 YachtPics Portal",
+  footerLine: "YachtPics \u00b7 Professional yacht photography & delivery\nWant to say hello? Just reply to this email.",
+};
+
+export const CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = holidayCampaign(
+  CHRISTMAS_2026_NOTE,
+  "Christmas and New Year greeting",
+  "A holiday note from Charlie & Samantha to every broker and assistant. No button, nothing to sell. Closes at the end of Christmas Day."
+);
+
+/* ------------------------------------------------------------------ *
  * New year, new listings (Jan 2027) — ALL ITS COPY IS HERE. Edit freely.
  * Goes ONLY to brokers whose free trial ended without a plan (audience
  * "lapsed_trials": role broker, no assistants, effective access
@@ -417,10 +560,10 @@ export const NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = {
   html: announcementNewYearLapsedHtml,
 };
 
-/** In send order. The new-year lapsed-trial note is the newest; Thanksgiving
- * closed Nov 27, the dock card Dec 1, FLIBS Oct 27 and the two Walkthrough
+/** In the order /admin/announce shows them. The Christmas note is first (Dec
+ * 24-25), then the new-year lapsed-trial note (Jan 5); Thanksgiving closed Nov 27, the dock card Dec 1, FLIBS Oct 27 and the two Walkthrough
  * campaigns Oct 16 — they stay listed for their counts. */
-export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN, THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
+export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN, THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
 
 export function getAnnouncementCampaign(type: string | null | undefined): AnnouncementCampaign | null {
   if (!type) return null;

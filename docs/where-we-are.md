@@ -1,5 +1,15 @@
 # Where we are — October 6, 2026
 
+## Christmas and New Year greeting — PUSHED Dec 22, 2026 · NOT YET APPROVED, nothing sent · admin only, Help unchanged · no migration · typecheck clean · `next build` passes · `npx tsx scripts/holiday_note_check.ts` passes · email rendered and looked at in headless Chrome; no test send, not seen in an inbox
+
+- **What**: a greeting to every broker and assistant from YachtPics AND the Portal (Charlie, Dec 22: "When brokers think yachtpics the portal should also"). He picked version C. Subject "Merry Christmas from YachtPics and the YachtPics Portal", headline "Here’s to fair weather in 2027.", signed Charlie & Samantha, no button, nothing to sell. Type `announcement_christmas_2026`, approval key `announcement_christmas_2026_approved` (no row yet = not approved).
+- **Where**: Admin → Announcements, first on the page. Approve there. Window Dec 24 00:00 ET → end of Christmas Day ET: approved before Thu Dec 24 8am ET it goes then; approved later that day it goes Christmas morning; after that the scheduled send can no longer fire. "Send now" ignores the window (needs SEND typed).
+- **Banner**: made in Charlie's Canva Dec 22 (generated photo MAHeevRD_V4, design DAHeesyf3I8 with the greeting set on it), exported to `public/email/christmas-2026-banner.jpg`; divider `public/email/christmas-2026-sprig.png`.
+- **Reusable for every major holiday** (Charlie wants one for each: Easter, Memorial Day, Fourth of July, Labor Day, Thanksgiving, Christmas): `HolidayNote` + `holidayNoteHtml()` + `holidayCampaign()` in `src/lib/announcementEmail.ts`. The next holiday = one definition object (copy, palette, window), a banner in `public/email/`, and a place in `ANNOUNCEMENT_CAMPAIGNS`. The page, routes and daily job need no change. The holiday renderer HTML-escapes the first name and copy (Thanksgiving's own layout does not, and is unchanged byte for byte).
+- **Audience**: same as Thanksgiving ("all": brokers and assistants with an email, not opted out). Bounced addresses are NOT excluded for the "all" audience (only `lapsed_trials` filters them); left as is.
+- **Also**: the approve button on Announcements said "send at 9am" for every campaign (wrong in winter: the daily run is 13:00 UTC = 8am EST); now "Approve to send".
+- **Not done**: matching social posts for the two brands (the Dec 20 note mentioned them); Charlie has not asked again.
+
 ## New broker listing page (layout v2) — PUSHED Dec 21, 2026 · ADMIN ONLY preview (`LISTING_LAYOUT_V2_FOR_BROKERS = false` in `src/lib/layoutV2/config.ts`) · brokers and assistants keep the current page · no migration, no new routes · Help unchanged · typecheck clean · `next build` passes · rendered with mock data in headless Chrome only: NOT tested with real data, on the live Portal, or on an iPhone
 
 - **Why**: Charlie: brokers say the Portal "does so much it scares them". His priorities, in order: (1) get the photos and videos downloaded in the fewest clicks, (2) send the slideshow to prospects, (3) socials. Decisions he made on the mockups (Design canvas https://claude.ai/artifact/EEwKjEpYqgjXPfapcFky1F): photos and videos download SEPARATELY (never "download everything": most boats have no video, and video is large); "Recently photographed" stays at the TOP of My Listings (brokers use it to see what is coming to market); go-ahead to build Dec 21.
@@ -67,7 +77,7 @@
 - **Also**: `announcementShell` takes an optional `preheader` (inbox preview line); other campaigns render unchanged.
 - **Help**: admin-only, so Help and the PDF are unchanged.
 - **To check (Charlie)**: Admin → Announcements → top section. Preview should read as approved; the count should be near 110; the schedule line should say Tuesday, January 5, 8:00 AM ET. Click Approve when happy.
-- **Open thread**: a Christmas / New Year greeting to everyone plus social posts, copy drafted in chat Dec 20, not built yet (needs Charlie's pick and a banner image, as Thanksgiving had).
+- **Christmas / New Year greeting**: built Dec 22, see the top of this file.
 
 ## Music: all nine moods now play on the v2 instruments — LIVE Dec 14, 2026 (Charlie approved every mood by ear)
 
