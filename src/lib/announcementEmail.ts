@@ -538,7 +538,7 @@ export const NEW_YEAR_2027_NOTE: HolidayNote = {
   paragraphs: [
     "Hi {firstName},",
     "One more year in the books.",
-    "Thank you for making 2026 a good one. We\u2019re looking forward to the boats still to come, and to making the Portal work harder for you.",
+    "Thank you for making 2026 a great one. We\u2019re looking forward to the boats still to come, and to making the Portal work harder for you.",
     "We\u2019ll see you on the docks.",
   ],
   signoffLead: "Happy New Year,",
