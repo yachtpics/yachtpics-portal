@@ -1447,7 +1447,7 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
         <div className="flex items-start justify-between flex-wrap gap-4 mb-5">
           <div>
             <h2 className="text-h2 text-ink-900">Listing Videos</h2>
-            <p className="text-ink-500 text-sm mt-0.5">Upload MP4 or MOV video for this listing. Videos appear first in the client slideshow, in the order shown here — drag the grip to reorder.</p>
+            <p className="text-ink-500 text-sm mt-0.5">Upload MP4 or MOV video for this listing. Videos have their own tab in the client slideshow, in the order shown here — drag the grip to reorder.</p>
           </div>
           <button
             onClick={() => videoInputRef.current?.click()}

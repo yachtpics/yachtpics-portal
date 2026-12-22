@@ -1252,12 +1252,16 @@ export default function BrokerListingPage() {
             onDragEnd={photoActions.handleDragEnd}
           />
 
-          {/* Drop zone strip */}
+          {/* Drop zone strip — same plan rule as + Add Photos */}
           <div
-            onClick={() => requireRights(() => photoActions.fileInputRef.current?.click())}
-            className="mt-3 border-2 border-dashed border-hairline-strong rounded-xl py-4 text-center cursor-pointer hover:border-accent-500 transition-colors"
+            onClick={() => hasAccess(accessStatus) && requireRights(() => photoActions.fileInputRef.current?.click())}
+            className={`mt-3 border-2 border-dashed rounded-xl py-4 text-center transition-colors ${hasAccess(accessStatus) ? "border-hairline-strong cursor-pointer hover:border-accent-500" : "border-hairline cursor-default"}`}
           >
-            <p className="text-ink-400 text-xs">Drag photos anywhere on this page, or click here to add more</p>
+            {hasAccess(accessStatus)
+              ? <p className="text-ink-400 text-xs">Drag photos anywhere on this page, or click here to add more</p>
+              : assistantGate
+              ? <p className="text-ink-400 text-xs">Upload your own photos for boats we didn&rsquo;t shoot. {assistantGate.offUntil}</p>
+              : <p className="text-ink-400 text-xs">Upload your own photos for boats we didn&rsquo;t shoot. {PLAN_GATE_LINE}{" "}<Link href={BILLING_PATH} className="text-accent-700 font-medium hover:underline">{PLAN_GATE_LINK} &#8594;</Link></p>}
           </div>
         </div>
       )}
@@ -1545,7 +1549,7 @@ export default function BrokerListingPage() {
         <div className="flex items-start justify-between flex-wrap gap-4 mb-5">
           <div>
             <h2 className="label-caps text-ink-600">Listing Videos</h2>
-            <p className="text-ink-500 text-sm mt-0.5">Upload MP4 video for this listing. Videos appear first in the client slideshow, in the order shown here — drag the grip to reorder.</p>
+            <p className="text-ink-500 text-sm mt-0.5">Upload MP4 video for this listing. Videos have their own tab in the client slideshow, in the order shown here — drag the grip to reorder.</p>
           </div>
           <button
             onClick={() => hasAccess(accessStatus) && requireRights(() => videoInputRef.current?.click())}
@@ -1986,7 +1990,7 @@ export default function BrokerListingPage() {
         <div className="flex items-center justify-between px-6 py-4 border-b border-hairline">
           <div>
             <h2 className="label-caps text-ink-600">Sent History</h2>
-            <p className="text-ink-500 text-xs mt-0.5">Tracks emails sent via the &ldquo;Send to Client&rdquo; button above — not the Email link below.</p>
+            <p className="text-ink-500 text-xs mt-0.5">Tracks emails sent with the &ldquo;Send to Client&rdquo; button. The &ldquo;Email&rdquo; button opens your own mail app, so those aren&rsquo;t listed here.</p>
           </div>
           <div className="flex items-center gap-3">
             {viewTimestamps.length > 0 && (

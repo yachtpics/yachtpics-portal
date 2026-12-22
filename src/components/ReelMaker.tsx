@@ -4567,7 +4567,7 @@ export default function ReelMaker({
             )}
 
             {listingId && result.format === "film" && !added && !locked && !allowanceSpent && (
-              <p className="text-xs text-ink-400 text-center mt-2">Adding it puts the film at the front of your client slideshow and in Send to Client.</p>
+              <p className="text-xs text-ink-400 text-center mt-2">Adding it puts the film on the Video tab of your client slideshow and in Send to Client.</p>
             )}
             {result.format === "reel" && (
               <p className="text-xs text-ink-400 text-center mt-2">Post it from your phone: save the file, open Instagram → Reel, pick it, then add audio and your caption.</p>

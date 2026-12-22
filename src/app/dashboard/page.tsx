@@ -145,18 +145,25 @@ export default async function DashboardPage() {
 
       // Fetch recent listings across all linked brokers
       const brokerIds = brokers.map((b) => b.id);
-      const { data: recentListings } = brokerIds.length > 0
-        ? await supabase
-            .from("listings")
-            .select("id, vessel_name, location, status, broker_id")
-            .in("broker_id", brokerIds)
-            .order("updated_at", { ascending: false })
-            .limit(5)
-        : { data: [] };
-      return { brokers, recentListings };
+      if (brokerIds.length === 0) return { brokers, recentListings: [], activeListings: 0 };
+      // The active count is its own query: the list below stops at 5 rows.
+      const [{ data: recentListings }, { count: activeListings }] = await Promise.all([
+        supabase
+          .from("listings")
+          .select("id, vessel_name, location, status, broker_id")
+          .in("broker_id", brokerIds)
+          .order("updated_at", { ascending: false })
+          .limit(5),
+        supabase
+          .from("listings")
+          .select("id", { count: "exact", head: true })
+          .in("broker_id", brokerIds)
+          .eq("status", "active"),
+      ]);
+      return { brokers, recentListings, activeListings: activeListings ?? 0 };
     };
 
-    const [featured, { brokers, recentListings }] = await Promise.all([
+    const [featured, { brokers, recentListings, activeListings }] = await Promise.all([
       loadFeatured(),
       loadAssistantData(),
     ]);
@@ -182,7 +189,7 @@ export default async function DashboardPage() {
           <div className="px-6 py-5">
             <p className="label-caps mb-2">Active Listings</p>
             <p className="text-3xl font-light tabular-nums text-ink-900">
-              {recentListings?.filter((l) => l.status === "active").length ?? 0}
+              {activeListings}
             </p>
           </div>
         </Card>
@@ -236,6 +243,7 @@ export default async function DashboardPage() {
   const [
     featured,
     { data: listings },
+    { count: activeCount },
     { data: subscription },
     { data: brokerDetails },
     effectiveAccess,
@@ -247,6 +255,12 @@ export default async function DashboardPage() {
       .eq("broker_id", user.id)
       .order("updated_at", { ascending: false })
       .limit(5),
+    // Its own query: the list above stops at 5 rows.
+    supabase
+      .from("listings")
+      .select("id", { count: "exact", head: true })
+      .eq("broker_id", user.id)
+      .eq("status", "active"),
     supabase
       .from("subscriptions")
       .select("status, trial_ends_at, stripe_subscription_id, stripe_price_id")
@@ -264,7 +278,7 @@ export default async function DashboardPage() {
   ]);
   const planCovered = effectiveAccess.status === "active";
 
-  const activeListings = listings?.filter((l) => l.status === "active").length ?? 0;
+  const activeListings = activeCount ?? 0;
 
   const trialDaysLeft = subscription?.trial_ends_at
     ? Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000))
