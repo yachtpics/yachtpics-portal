@@ -35,6 +35,7 @@ export const VESSEL_TYPES: readonly string[] = [
   "Flybridge Motor Yacht",
   "Motor Yacht",
   "Expedition",
+  "Exploration",
   "RIB",
   "Runabout",
   "Sailing Yacht",

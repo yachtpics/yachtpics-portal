@@ -238,7 +238,7 @@ export function boatPage(d: BoatPageData): string {
       ? "from the helm and leaning post to the cockpit, rigging and engine package"
       : /sportfish|convertible|express fish/.test(vt)
         ? "covering the cockpit, tower and helm, and the interior"
-        : /motor|yacht|trawler|cruiser|explorer|flybridge|sedan|express/.test(vt)
+        : /motor|yacht|trawler|cruiser|explor|expedition|flybridge|sedan|express/.test(vt)
           ? "from the exterior lines through the helm, salon, galley and accommodations"
           : "covering the exterior and the spaces that matter to a buyer";
   const bodyText =
