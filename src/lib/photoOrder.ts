@@ -129,6 +129,9 @@ export const CANONICAL_PHOTO_ORDER: string[] = [
   "Captain's Stateroom",
   "Captain's Stateroom Head",
 
+  // The boat under her canvas and covers: after the walk-through (Charlie, Dec 23).
+  "Covers",
+
   // Always last — the uncategorised bucket never interrupts the story.
   "Other",
 ];

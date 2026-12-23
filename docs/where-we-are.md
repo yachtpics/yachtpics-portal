@@ -1,5 +1,9 @@
 # Where we are — October 6, 2026
 
+## Photo area "Covers" — PUSHED Dec 23, 2026 · no migration · Help unchanged · typecheck clean · `next build` passes · checks pass
+
+- Charlie: "add covers to the photo areas". Added **Covers** (the boat with her canvas / covers on): picker (alphabetical, after Console), walk-through order (after crew and service, just before Other), carousel treats it as a plain area (never the cover slide). Read as a new area name, like the earlier ones; if he meant something else (a cover image per area), this is a one-line revert.
+
 ## Listing film (wide walk-through video from a listing's photos) — PUSHED Dec 23, 2026 · ADMIN ONLY (`LISTING_FILM_FOR_BROKERS = false`) · no migration · Help unchanged (admin only) · typecheck clean · `next build` passes · `npx tsx scripts/listing_film_check.ts` 1,676 pass · carousel / YouTube / Meta review checks still pass · NOT tried by Charlie · music NOT heard by anyone
 
 - **Why**: Dec 15 (chat "Premiere 4K clip export") a 3:25 walkthrough for the 135' Westport Chaos was cut by hand from ~40 Portal photos + drone; Charlie asked whether the Portal could make that for any listing, for the broker's OWN YouTube and from there YachtWorld / YATCO. He went looking for it in admin Dec 23; it had never been built. Built by an Opus subagent, reviewed and pushed by Fable.

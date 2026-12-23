@@ -17,6 +17,7 @@ export const PHOTO_CATEGORIES = [
   "Command Deck",
   "Companionway",
   "Console",
+  "Covers",
   "Crew",
   "Crew Stateroom",
   "Crew Stateroom Head",
