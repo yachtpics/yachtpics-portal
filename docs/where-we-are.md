@@ -1,5 +1,10 @@
 # Where we are — October 6, 2026
 
+## Photo area "Rod & Tackle Storage" — PUSHED Dec 23, 2026 · no migration · Help unchanged (areas aren't listed in Help) · typecheck clean · `next build` passes · carousel check 364 pass
+
+- Charlie asked for "rod tackle storage" in the areas. Added as **Rod & Tackle Storage**: `src/lib/photoCategories.ts` (picker, alphabetical), `src/lib/photoOrder.ts` (right after Cockpit and Seating), `src/lib/reelService.ts` (details set), `src/lib/carousel/logic.ts` (treated as a plain area, never the hero slide). No AI-label mapping: the labeler never answers with it, so photos get it only when someone picks it.
+- First area name with "&" in it. Area names are not used in web addresses (only News uses a category in a link, and it encodes it). Not checked in a browser.
+
 ## Self sign-ups: names were never saved; owner notice added — PUSHED Dec 22, 2026 · no migration · Help unchanged (nothing a broker does changes) · typecheck clean · `next build` passes · `npx tsx scripts/signup_notice_check.ts` passes · NOT tested with a real sign-up
 
 - **How it came up**: Mike Stine (Galati Yacht Sales, Orange Beach) replied to the welcome email on Dec 22 with nothing but a Gmail address, and Charlie didn't know who he was. He had signed himself up on Dec 21 after Brian Nopper sent him the Pryorities slideshow on Dec 15 (opened 24 times). Charlie asked for "those emails" to tell him what it is.

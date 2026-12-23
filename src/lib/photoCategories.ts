@@ -74,6 +74,7 @@ export const PHOTO_CATEGORIES = [
   "Port Passageway",
   "Profiles",
   "Profiles Running",
+  "Rod & Tackle Storage",
   "Salon",
   "Seating",
   "Second Steering Station",

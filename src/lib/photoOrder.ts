@@ -43,6 +43,8 @@ export const CANONICAL_PHOTO_ORDER: string[] = [
   // Seating rides with the cockpit shots — on the center consoles it's bow and
   // cockpit seating, which a buyer reads as part of the same walk around deck.
   "Seating",
+  // Rod lockers and tackle centers, shown with the cockpit they serve (Charlie, Dec 23).
+  "Rod & Tackle Storage",
   "Aft Deck",
 
   // Machinery — early, per Charlie's order
