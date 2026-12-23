@@ -11,6 +11,7 @@ import { uploadListingVideo } from "@/lib/uploadListingVideo";
 import { addCodecNotice, type VideoCodecNoticeItem } from "@/components/VideoCodecNotice";
 import { useReelAllowance } from "@/components/ListingReadyStrip";
 import { carouselOpenFor } from "@/lib/carousel/config";
+import { listingFilmOpenFor } from "@/lib/listingFilm/config";
 import { fetchVideoFile } from "@/components/ShareFromPhone";
 import { useCoverSlot } from "@/lib/useCoverSlot";
 import { SEND_TO_CLIENT_MAX, parseRecipientEmails } from "@/lib/sendToClient";
@@ -44,6 +45,8 @@ export function useBrokerListing() {
   const [isAdmin, setIsAdmin] = useState(false);
   // Carousel: admins only for now (src/lib/carousel/config.ts). Its page checks again.
   const [carouselOpen, setCarouselOpen] = useState(false);
+  // Listing film: the same, from src/lib/listingFilm/config.ts.
+  const [filmOpen, setFilmOpen] = useState(false);
   const [brokerName, setBrokerName] = useState<{ first: string | null; last: string | null } | null>(null);
   const [showRightsModal, setShowRightsModal] = useState(false);
   const [rightsAccepted, setRightsAccepted] = useState(false);
@@ -356,6 +359,7 @@ export function useBrokerListing() {
     setIsAssistant(profileData?.role === "assistant");
     setIsAdmin(profileData?.role === "admin");
     setCarouselOpen(carouselOpenFor({ isAdmin: profileData?.role === "admin" }));
+    setFilmOpen(listingFilmOpenFor({ isAdmin: profileData?.role === "admin" }));
     // Admins (YachtPics) own the photos: never ask them to accept the broker download license.
     if (profileData?.role === "admin") setDownloadLicenseAccepted(true);
     setListing(l);
@@ -903,7 +907,7 @@ export function useBrokerListing() {
   return {
     id, loading, loadFailed, listing, mounted,
     // who is looking, and what the listing's plan allows
-    isAdmin, isAssistant, isBrokerageAdmin, carouselOpen, accessStatus, assistantGate, canSendToClient, coverSlot,
+    isAdmin, isAssistant, isBrokerageAdmin, carouselOpen, filmOpen, accessStatus, assistantGate, canSendToClient, coverSlot,
     // messages
     message, setMessage, messageTone, messageAction, setMessageAction, flash, downloadMessages,
     // page-level drag

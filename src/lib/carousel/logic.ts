@@ -27,13 +27,13 @@ export type CarouselListing = {
 const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
 
 /** "Viking 72 Convertible", without saying the builder twice when the model already does. */
-function makeModel(l: CarouselListing): string {
+export function makeModel(l: CarouselListing): string {
   const make = clean(l.make), model = clean(l.model);
   if (make && model && (`${model} `).toLowerCase().indexOf(`${make} `.toLowerCase()) === 0) return model;
   return [make, model].filter(Boolean).join(" ");
 }
 
-function lengthText(l: CarouselListing): string {
+export function lengthText(l: CarouselListing): string {
   const n = Number(l.length_ft);
   return Number.isFinite(n) && n > 0 ? `${Math.round(n * 10) / 10}\u2032` : "";
 }

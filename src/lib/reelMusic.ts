@@ -877,23 +877,44 @@ export async function composeReelMusic(opts: ComposeOptions): Promise<AudioBuffe
   return composeTrack(opts.mood === "sail" ? { ...opts, mood: "coastal_drive" } : opts, false);
 }
 
+/** A mood's numbers as each engine plays them. */
+function moodParams(mood: MusicMood, studio: boolean): MoodParams {
+  // Studio Coastal Drive (Oct 23): its drive comes from the kick and bass, not
+  // speed — a tempo within ~6 BPM of Coastal's (118–126). Classic keeps 126–130.
+  return studio && mood === "coastal_drive" ? { ...MOOD.coastal_drive, tempo: [120, 124] }
+    // Studio Upbeat (Oct 30, "more lively"): a pop tempo.
+    : studio && mood === "upbeat" ? { ...MOOD.upbeat, tempo: [112, 120] }
+    // Studio Coastal (Oct 30): a laid-back mid-tempo pocket; Lift: an anthem-house tempo.
+    : studio && mood === "coastal" ? { ...MOOD.coastal, tempo: [96, 104] }
+    : studio && mood === "lift" ? { ...MOOD.lift, tempo: [124, 128] }
+    // Studio Cinematic (v3, Nov 1): 88–96 BPM, always a minor key (hopeful progressions).
+    : studio && mood === "cinematic" ? { ...MOOD.cinematic, tempo: [88, 96], minorChance: 1 }
+    : MOOD[mood];
+}
+
+/**
+ * The key, progression and tempo range the studio engine takes for a seed, so
+ * a long film can string together pieces in one key (src/lib/listingFilm/music.ts).
+ * These are composeTrack's first three draws: keep the two in step.
+ */
+export function musicKey(mood: MusicMood, seed: number): { tonicPc: number; minor: boolean; prog: number; tempo: [number, number] } {
+  const rand = mulberry32((seed >>> 0) ^ seedFromString(mood));
+  const p = moodParams(mood, true);
+  const sail = mood === "sail";
+  const tonics = sail ? SAIL_TONICS : TONICS;
+  const tonicPc = tonics[Math.floor(rand() * tonics.length)];
+  const minor = rand() < p.minorChance;
+  const progs = sail ? SAIL_PROGS : minor ? MIN_PROGS : MAJ_PROGS;
+  return { tonicPc, minor, prog: Math.floor(rand() * progs.length), tempo: p.tempo };
+}
+
 async function composeTrack(opts: ComposeOptions, studio: boolean): Promise<AudioBuffer> {
   const Ctor = offlineCtor();
   if (!Ctor) throw new Error("This browser can’t make music (no Web Audio).");
   const SR = MUSIC_SAMPLE_RATE;
   const dur = Math.max(2, opts.durationSec);
   const length = Math.max(1, Math.round(dur * SR));
-  // Studio Coastal Drive (Oct 23): its drive comes from the kick and bass, not
-  // speed — a tempo within ~6 BPM of Coastal's (118–126). Classic keeps 126–130.
-  const p: MoodParams = studio && opts.mood === "coastal_drive" ? { ...MOOD.coastal_drive, tempo: [120, 124] }
-    // Studio Upbeat (Oct 30, "more lively"): a pop tempo.
-    : studio && opts.mood === "upbeat" ? { ...MOOD.upbeat, tempo: [112, 120] }
-    // Studio Coastal (Oct 30): a laid-back mid-tempo pocket; Lift: an anthem-house tempo.
-    : studio && opts.mood === "coastal" ? { ...MOOD.coastal, tempo: [96, 104] }
-    : studio && opts.mood === "lift" ? { ...MOOD.lift, tempo: [124, 128] }
-    // Studio Cinematic (v3, Nov 1): 88–96 BPM, always a minor key (hopeful progressions).
-    : studio && opts.mood === "cinematic" ? { ...MOOD.cinematic, tempo: [88, 96], minorChance: 1 }
-    : MOOD[opts.mood];
+  const p: MoodParams = moodParams(opts.mood, studio);
   /** The lively arrangement's style (studio Upbeat, Groove, Coastal Drive, Sail — Oct 30); null otherwise. */
   const live: LiveStyle | null = studio ? LIVE_STYLES[opts.mood] ?? null : null;
   /** The studio's set of packs for this mood (v1 = the live sound) and, on v2, its swaps and mix changes. */

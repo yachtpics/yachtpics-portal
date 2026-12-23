@@ -40,7 +40,8 @@ export type CarouselSource = {
   creditOptions: CreditOption[] | null;
 };
 
-type Row = {
+/** A photos row, as much of it as drawing needs. Shared with the listing film. */
+export type Row = {
   id: string; storage_path: string; category: string | null; filename: string | null;
   display_order: number; derivatives_at: string | null; storage_backend: string | null;
 };
@@ -62,7 +63,7 @@ async function shrink(bmp: ImageBitmap): Promise<ImageBitmap> {
   return small;
 }
 
-async function loadPhoto(supabase: SupabaseClient, p: Row): Promise<ImageBitmap> {
+export async function loadPhoto(supabase: SupabaseClient, p: Row): Promise<ImageBitmap> {
   if (hasDerivatives(p)) {
     try {
       const { data } = await supabase.storage.from(BUCKET).createSignedUrl(derivativePath(p, DRAW_EDGE), 3600);
@@ -74,7 +75,7 @@ async function loadPhoto(supabase: SupabaseClient, p: Row): Promise<ImageBitmap>
   return shrink(await loadBitmap(url));
 }
 
-async function thumbUrls(supabase: SupabaseClient, rows: Row[]): Promise<Record<string, string>> {
+export async function thumbUrls(supabase: SupabaseClient, rows: Row[]): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   const ready = rows.filter(hasDerivatives);
   for (let i = 0; i < ready.length; i += 1000) {

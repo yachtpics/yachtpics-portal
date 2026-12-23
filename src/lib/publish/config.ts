@@ -116,5 +116,8 @@ export function anyInFlight(list: PublishStatus[]): boolean {
 /** Longest caption accepted (Instagram's limit; YouTube's description limit is higher). */
 export const PUBLISH_CAPTION_MAX = 2200;
 
+/** Why a wide (16:9) render can't go to Facebook / Instagram from the panel. */
+export const META_NEEDS_VERTICAL = "Facebook and Instagram reels must be vertical.";
+
 /** The quiet line next to Share from my phone. */
 export const PERSONAL_PROFILE_LINE = "Posting to a personal Facebook or Instagram? Use Share from my phone.";

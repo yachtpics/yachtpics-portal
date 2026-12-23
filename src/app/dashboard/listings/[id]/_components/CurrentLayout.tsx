@@ -38,7 +38,7 @@ const ListingQRCode = dynamic(() => import("@/components/ListingQRCode"), { ssr:
  */
 export default function CurrentLayout({ m }: { m: LoadedListing }) {
   const {
-    id, listing, isBrokerageAdmin, carouselOpen, accessStatus, assistantGate, canSendToClient, coverSlot,
+    id, listing, isBrokerageAdmin, carouselOpen, filmOpen, accessStatus, assistantGate, canSendToClient, coverSlot,
     message, setMessage, messageTone, messageAction, setMessageAction, flash, downloadMessages, requireRights, requireDownloadLicense,
     photoState, photoActions, photos, thumbs, heroPhotoId, heroFit, updateHeroFit, visiblePhotos, selectedPhotos, downloads,
     reelAllowance, downloadedOk, reelNudgeDismissed, dismissReelNudge,
@@ -82,6 +82,11 @@ export default function CurrentLayout({ m }: { m: LoadedListing }) {
             {carouselOpen && (
               <Link href={`/dashboard/listings/${id}/carousel`} className="text-xs font-medium text-ink-500 hover:text-ink-900 border border-hairline-strong hover:border-ink-400 px-2.5 py-1 rounded-ctl transition-colors duration-fast">
                 Carousel
+              </Link>
+            )}
+            {filmOpen && (
+              <Link href={`/dashboard/listings/${id}/film`} className="text-xs font-medium text-ink-500 hover:text-ink-900 border border-hairline-strong hover:border-ink-400 px-2.5 py-1 rounded-ctl transition-colors duration-fast">
+                Listing film
               </Link>
             )}
           </div>

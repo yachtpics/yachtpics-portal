@@ -54,6 +54,13 @@ export type PublishSource =
       uploadCover: (cover: Blob, atSec: number, onProgress: (pct: number) => void) => Promise<string>;
       /** Who the reel credits (owner or a co-broker) — "Listed by @handle" follows it. */
       creditBrokerId?: string;
+      /**
+       * Set on a 16:9 render (the Film format, a Listing film): YouTube only,
+       * with Facebook and Instagram shown as unavailable. `youtubeTitle`
+       * replaces the server's draft title; `unbranded` keeps the "Every
+       * photo:" YachtPics link out of the description.
+       */
+      wide?: { youtubeTitle?: string; unbranded?: boolean };
     };
 
 type TargetsAnswer = {
@@ -259,6 +266,9 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
 }) {
   const sourceId = source.id;
   const isListingReel = source.kind === "listing_reel";
+  const wide = source.kind === "listing_reel" ? source.wide : undefined;
+  // YouTube is where these go, so it comes ticked and the caption is its description.
+  const forYouTube = source.kind === "listing_video" || !!wide;
   const [t, setT] = useState<TargetsAnswer | null>(null);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [caption, setCaption] = useState(defaultCaption);
@@ -284,7 +294,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
   // line (Nov 1, src/lib/ypShare.ts) when the boat has a published slideshow
   // and the link is on. Admin-only route; anyone else gets nothing appended.
   // Reels only — a listing video's caption is its YouTube description.
-  const shareListingId = source.kind === "listing_reel" ? source.id : source.kind === "reel_service_job" ? listingId : undefined;
+  const shareListingId = wide?.unbranded ? undefined : source.kind === "listing_reel" ? source.id : source.kind === "reel_service_job" ? listingId : undefined;
   useEffect(() => {
     if (!shareListingId) return;
     let cancelled = false;
@@ -302,23 +312,23 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
     let gone = false;
     void (async () => {
       try {
-        const res = await fetch(`/api/publish/targets?kind=${encodeURIComponent(source.kind)}&id=${encodeURIComponent(sourceId)}`, { cache: "no-store" });
+        const res = await fetch(`/api/publish/targets?kind=${encodeURIComponent(source.kind)}&id=${encodeURIComponent(sourceId)}${wide ? "&wide=1" : ""}`, { cache: "no-store" });
         const d = (await res.json().catch(() => ({}))) as TargetsAnswer;
         if (gone) return;
         if (!res.ok) { setT({ open: true, targets: [], youtube: null, canSchedule: false, error: d?.error ?? "Couldn't load where to publish." }); return; }
         setT(d);
         if (d.youtube) {
-          setYtTitle(d.youtube.title);
+          setYtTitle(wide?.youtubeTitle || d.youtube.title);
           setSetLink(!d.youtube.listingHasLink);
           if (source.kind === "listing_video" && d.youtube.description && !defaultCaption) setCaption(d.youtube.description);
         }
-        // First ticks: a listing video → the last YouTube channel used (or the
+        // First ticks: a listing video or a wide render → the last YouTube channel used (or the
         // first); a reel → the reel's broker's own Page (else the first) on
         // Facebook and Instagram, as the old dialog did. YouTube for reels is
         // opt-in.
         const ok = d.targets.filter((x) => x.connectionId && !x.reason);
         const first: Record<string, boolean> = {};
-        if (source.kind === "listing_video") {
+        if (forYouTube) {
           const yts = ok.filter((x) => x.type === "youtube");
           const last = readLast();
           const pick = yts.filter((x) => x.connectionId === last)[0] ?? yts[0];
@@ -353,7 +363,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
   // ── Cover picker (listing reels) ───────────────────────────────────────────
   // baseTimes: where the eight samples sit (fixed); picks: each sample's time
   // after any fine-tuning; thumbs: their pictures (object URLs).
-  const reelBlob = source.kind === "listing_reel" ? source.blob : null;
+  const reelBlob = source.kind === "listing_reel" && !wide ? source.blob : null; // a wide video has no cover to pick
   const reelW = source.kind === "listing_reel" ? source.width : 0;
   const reelH = source.kind === "listing_reel" ? source.height : 0;
   const [coverState, setCoverState] = useState<"loading" | "ready" | "unsupported">("loading");
@@ -740,7 +750,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="label-caps">{source.kind === "listing_video" ? "Description" : "Caption"}</p>
+                <p className="label-caps">{forYouTube ? "Description" : "Caption"}</p>
                 {chosen.length > 1 && (
                   <label className="flex items-center gap-1.5 text-xs text-ink-600">
                     <input type="checkbox" className="h-3.5 w-3.5 accent-accent-500" checked={each} onChange={(e) => toggleEach(e.target.checked)} />
@@ -809,7 +819,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
               </div>
             )}
             {isListingReel && !busy && (
-              <p className="text-xs text-ink-400">The reel uploads to the portal&rsquo;s private storage first; YouTube, Facebook and Instagram fetch it from there.</p>
+              <p className="text-xs text-ink-400">{wide ? "The video uploads to the portal\u2019s private storage first; YouTube fetches it from there." : <>The reel uploads to the portal&rsquo;s private storage first; YouTube, Facebook and Instagram fetch it from there.</>}</p>
             )}
           </div>
         )}

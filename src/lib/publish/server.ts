@@ -42,7 +42,7 @@ import {
 import { r2VideoConfigured, r2VideoSize } from "@/lib/r2";
 import { SOCIAL_UPLOAD_PREFIX } from "@/lib/videoUploadTarget";
 import {
-  CHANNEL_LABEL, PUBLISH_NOT_SET_UP,
+  CHANNEL_LABEL, META_NEEDS_VERTICAL, PUBLISH_NOT_SET_UP,
   type ChannelScope, type ChannelType, type PublishSourceKind, type PublishState, type PublishStatus, type PublishTarget,
 } from "./config";
 import { publishAccess } from "./access";
@@ -383,8 +383,11 @@ export type TargetsAnswer = {
   canSchedule: boolean;
 };
 
-/** "Where to publish" for one source. */
-export async function listTargets(v: PublishViewer, src: ResolvedSource): Promise<TargetsAnswer> {
+/**
+ * "Where to publish" for one source. `wide` = a listing render that is 16:9
+ * (the Film format, a Listing film): YouTube takes it, Facebook / Instagram don't.
+ */
+export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: { wide?: boolean } = {}): Promise<TargetsAnswer> {
   const targets: PublishTarget[] = [];
   let youtube: YouTubePrefill | null = null;
 
@@ -434,7 +437,12 @@ export async function listTargets(v: PublishViewer, src: ResolvedSource): Promis
 
   // Facebook / Instagram
   let canSchedule = false;
-  if (src.kind !== "listing_video") {
+  if (src.kind === "listing_reel" && opts.wide) {
+    if (v.types.facebook) {
+      targets.push({ type: "facebook", connectionId: "", label: "Facebook Page", scope: v.isAdmin ? "yachtpics" : "mine", needsReconnect: false, reason: META_NEEDS_VERTICAL });
+      targets.push({ type: "instagram", connectionId: "", label: "Instagram", scope: v.isAdmin ? "yachtpics" : "mine", needsReconnect: false, reason: META_NEEDS_VERTICAL });
+    }
+  } else if (src.kind !== "listing_video") {
     if (v.isAdmin && !metaConfigured()) {
       targets.push({ type: "facebook", connectionId: "", label: "Facebook Page", scope: "yachtpics", needsReconnect: false, reason: "Facebook isn't configured on the portal yet." });
     } else if (v.types.facebook) {
@@ -673,7 +681,7 @@ export async function publish(req: RequestLike, v: PublishViewer, src: ResolvedS
       return body.targets.map((t) => ({ type: t.type, connectionId: t.connectionId, ok: false, error: "This account has posted enough for today. Try again tomorrow." }));
     }
   }
-  const avail = await listTargets(v, src);
+  const avail = await listTargets(v, src, { wide: Number(body.reel?.width) > Number(body.reel?.height) });
   const usable = (t: PublishTargetInput) =>
     avail.targets.some((a) => a.type === t.type && a.connectionId === t.connectionId && !!a.connectionId && !a.reason);
 

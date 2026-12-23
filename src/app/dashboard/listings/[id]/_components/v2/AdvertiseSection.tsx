@@ -12,7 +12,7 @@ import { ANCHOR, TOUCH_INSIDE } from "./styles";
 
 /** Section 3: posts for the broker's own accounts. */
 export default function AdvertiseSection({ m }: { m: LoadedListing }) {
-  const { id, reelAllowance, carouselOpen, assistantGate, flash } = m;
+  const { id, reelAllowance, carouselOpen, filmOpen, assistantGate, flash } = m;
   const base = `/dashboard/listings/${id}`;
   const reels = reelAllowanceLine(reelAllowance);
   return (
@@ -37,6 +37,9 @@ export default function AdvertiseSection({ m }: { m: LoadedListing }) {
         />
         {carouselOpen && (
           <Tool name="Carousel" line="A swipeable photo post with a cover and your contact card." href={`${base}/carousel`} action="Make a carousel" />
+        )}
+        {filmOpen && (
+          <Tool name="Listing film" line="A wide walk-through video for YouTube, YachtWorld and YATCO." href={`${base}/film`} action="Make a film" />
         )}
         <Tool name="Social Post" line="One finished image with the boat, her details and a caption." href={`${base}/social`} action="Make a post" />
         <ReelServiceListingCard

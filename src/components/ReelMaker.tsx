@@ -3574,10 +3574,10 @@ export default function ReelMaker({
   // This render can't leave the page: both included reels are used and it
   // isn't one of them. (A render already claimed stays takeable.)
   const allowanceSpent = !!result && usedUp && !claimedIds[result.renderId];
-  // Admin posting from the listing: why Meta would refuse this render, if it would.
+  // Admin posting from the listing: why Meta would refuse this reel, if it would.
+  // A film (16:9) opens the panel for YouTube; Facebook and Instagram say why not there.
   const socialSeconds = result ? (result.duration ?? result.seconds) : 0;
-  const socialBlocked = !result ? null
-    : result.format !== "reel" ? "Facebook and Instagram Reels must be vertical (9:16) \u2014 switch to Reel and make it again."
+  const socialBlocked = !result || result.format !== "reel" ? null
     : socialSeconds > SOCIAL_MAX_SEC ? `Facebook Reels must be ${SOCIAL_MAX_SEC} seconds or less \u2014 pick a shorter length.`
     : socialSeconds < SOCIAL_MIN_SEC ? `Reels must be at least ${SOCIAL_MIN_SEC} seconds long.`
     : null;
@@ -4544,8 +4544,9 @@ export default function ReelMaker({
                   durationSec: socialSeconds, width: SPEC[result.format].w, height: SPEC[result.format].h,
                   blob: result.blob, renderId: result.renderId, uploadCover: uploadCoverForSocial,
                   creditBrokerId: source.creditBrokerId,
+                  wide: result.format === "reel" ? undefined : {},
                 }}
-                title={`${listing.vessel_name ?? "Listing"} \u00b7 Reel \u00b7 ${result.seconds}s`}
+                title={`${listing.vessel_name ?? "Listing"} \u00b7 ${result.format === "reel" ? "Reel" : "Film"} \u00b7 ${result.seconds}s`}
                 defaultCaption={socialCaption(listing, broker)}
                 onClose={() => setSocialOpen(false)}
               />
