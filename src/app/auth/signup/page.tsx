@@ -70,21 +70,8 @@ export default function SignupPage() {
       return;
     }
 
-    // Pre-populate profile with name and brokerage from signup form
-    // (The trigger seeds the row; we update immediately after)
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      await supabase.from("profiles").update({
-        first_name: form.firstName,
-        last_name: form.lastName,
-        display_email: form.email,
-      }).eq("id", user.id);
-
-      await supabase.from("broker_details").update({
-        brokerage_name: form.brokerage,
-      }).eq("id", user.id);
-    }
-
+    // No session until the email is confirmed, so nothing can be saved here. The name
+    // and brokerage are copied from the metadata on first login (saveSignupDetails).
     setLoading(false);
     setSubmitted(true);
   };

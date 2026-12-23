@@ -8,6 +8,7 @@ import DemoBanner from "./_components/DemoBanner";
 import { isDemoUser, isMetaReviewUser, isWritableDemoUser } from "@/lib/demo";
 import { getAccessStatus, hasAccess, trialDaysFor } from "@/lib/subscriptionAccess";
 import { getCurrentUser } from "@/lib/getCurrentUser";
+import { saveSignupDetails } from "@/lib/signupNoticeServer";
 import { officeAdminCoverFor, paidReelServiceBrokerIds, reelServiceGivesAccess } from "@/lib/brokerAccess";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -38,13 +39,23 @@ export default async function DashboardLayout({ children }: { children: React.Re
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
-    // Stamp immediately to prevent double-sending
-    await serviceClient
+    // A broker who signed up on their own: save the name and brokerage they
+    // typed. Awaited here because the welcome call below is fire-and-forget.
+    if (profile.role === "broker") {
+      const saved = await saveSignupDetails(serviceClient, user.id, user);
+      profile.first_name = saved.firstName ?? profile.first_name;
+      profile.last_name = saved.lastName ?? profile.last_name;
+    }
+    // Stamp immediately to prevent double-sending. Only the request that
+    // actually sets the stamp sends, so two first page loads at once can't.
+    const { data: stamped } = await serviceClient
       .from("profiles")
       .update({ welcomed_at: new Date().toISOString() })
-      .eq("id", user.id);
+      .eq("id", user.id)
+      .is("welcomed_at", null)
+      .select("id");
     // Fire welcome email (non-blocking failure — if it fails, we don't crash the app)
-    fetch(`${process.env.NEXT_PUBLIC_APP_URL ?? "https://portal.yachtpics.com"}/api/email/welcome`, {
+    if (stamped && stamped.length > 0) fetch(`${process.env.NEXT_PUBLIC_APP_URL ?? "https://portal.yachtpics.com"}/api/email/welcome`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

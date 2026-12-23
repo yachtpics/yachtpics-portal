@@ -25,6 +25,7 @@ const TYPE_LABELS: Record<string, string> = {
   video_ready: "Video ready",
   media_ready: "Photos & video ready",
   welcome: "Welcome",
+  admin_new_signup: "New sign-up notice",
   download_link: "Download link",
   client_send: "Sent to client",
   client_send_bounced: "Client email bounced",

@@ -13,6 +13,7 @@ import {
 import { planItemOf, syncWebsiteFromPlanSubscription, websiteItemOf } from "@/lib/websiteAddon";
 import { BILLING_INVOICE_KIND, handleBillingCheckoutEvent } from "@/lib/books/onlinePayments";
 import { brokeragePlanForPriceId, isExtraBrokerPriceId } from "@/lib/plans";
+import { sendOwnerNotice } from "@/lib/ownerNotice";
 
 export const runtime = "nodejs";
 // A paid Reel Service checkout plans the boat's month right here.
@@ -204,20 +205,7 @@ export async function POST(req: NextRequest) {
         </div>
       </body></html>`;
 
-      await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: "YachtPics Portal <hello@yachtpics.com>",
-          to: "charlie@yachtpics.com",
-          subject,
-          html,
-        }),
-      });
+      await sendOwnerNotice({ subject, html });
     } catch { /* never fail the webhook over a notification */ }
   }
 

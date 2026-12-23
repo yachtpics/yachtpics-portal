@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { logEmail } from "@/lib/logEmail";
 import { trialDaysFor } from "@/lib/subscriptionAccess";
 import { PLAN_BENEFITS_SENTENCE } from "@/lib/planValue";
+import { escapeSignupHtml } from "@/lib/signupNotice";
+import { saveSignupDetails, sendSignupNotice } from "@/lib/signupNoticeServer";
 
 export async function POST(req: NextRequest) {
   // Internal-only: called from the dashboard layout on first login.
@@ -26,7 +28,7 @@ export async function POST(req: NextRequest) {
     // Fetch profile + first listing (if any)
     const { data: profile } = await supabase
       .from("profiles")
-      .select("first_name, display_email, role")
+      .select("first_name, display_email, role, invited_by")
       .eq("id", userId)
       .single();
 
@@ -34,10 +36,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No email on file" }, { status: 400 });
     }
 
+    // The name and brokerage typed at sign-up live only in the auth user's
+    // metadata; make sure they're saved before the greeting is built. (The
+    // dashboard layout already did this; repeating it is a no-op.)
+    const isBroker = profile.role === "broker";
+    const authUser = isBroker ? (await supabase.auth.admin.getUserById(userId)).data?.user ?? null : null;
+    const saved = isBroker ? await saveSignupDetails(supabase, userId, authUser) : null;
+
     // Trial length for this account (14 days, or 30 if opened before Oct 24 2026).
     const { data: subRow } = await supabase
       .from("subscriptions")
-      .select("created_at")
+      .select("created_at, trial_ends_at")
       .eq("broker_id", userId)
       .maybeSingle();
     const trialDays = trialDaysFor(subRow ?? null);
@@ -49,7 +58,7 @@ export async function POST(req: NextRequest) {
       .order("created_at", { ascending: false })
       .limit(1);
 
-    const firstName = profile.first_name ?? "there";
+    const firstName = escapeSignupHtml((saved?.firstName ?? profile.first_name ?? "").trim()) || "there";
     const email = profile.display_email;
     const hasListing = listings && listings.length > 0;
     const vesselName = hasListing ? listings[0].vessel_name : null;
@@ -215,6 +224,7 @@ export async function POST(req: NextRequest) {
         subject: `Welcome to YachtPics Portal — here's how to get started`,
         html,
       }),
+      cache: "no-store",
     });
 
     const resendData = await resendRes.json();
@@ -233,6 +243,24 @@ export async function POST(req: NextRequest) {
 
     if (!resendRes.ok) {
       return NextResponse.json({ error: resendData.message ?? "Failed to send" }, { status: 500 });
+    }
+
+    // Tell Charlie when a broker signed up on their own (never throws). The
+    // layout may still be writing the trial end, so fall back to its formula.
+    if (isBroker) {
+      await sendSignupNotice(supabase, {
+        brokerId: userId,
+        role: profile.role,
+        invitedBy: profile.invited_by ?? null,
+        user: authUser,
+        displayEmail: email,
+        firstName: saved?.firstName ?? null,
+        lastName: saved?.lastName ?? null,
+        brokerage: saved?.brokerage ?? null,
+        trialEndsAt: subRow
+          ? subRow.trial_ends_at ?? new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString()
+          : null,
+      });
     }
 
     return NextResponse.json({ success: true });
