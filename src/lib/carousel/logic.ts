@@ -142,7 +142,7 @@ const WANTED: string[][] = [
   ["Profiles Running", "Profiles", "Aerial", "Bow", "Foredeck", "Stern", "Port", "Starboard"],
   ["Salon", "Skylounge", "Cabin"],
   ["Galley", "Dining", "Dinette"],
-  ["Helm", "Pilothouse", "Wheelhouse", "Enclosed Flybridge", "Command Deck", "Console", "Second Steering Station", "Navigation Station", "Flybridge"],
+  ["Helm", "Pilothouse", "Wheelhouse", "Enclosed Flybridge", "Command Deck", "Bridge Deck", "Console", "Second Steering Station", "Navigation Station", "Flybridge"],
   ["Master Stateroom", "On Deck Master Stateroom", "VIP Stateroom", "Stateroom", "Forward Stateroom", "Guest Stateroom",
     "Port Guest Stateroom", "Starboard Guest Stateroom", "Fwd Port Guest Stateroom", "Fwd Starboard Guest Stateroom",
     "Mid Port Guest Stateroom", "Mid Starboard Guest Stateroom", "Aft Port Guest Stateroom", "Aft Starboard Guest Stateroom",

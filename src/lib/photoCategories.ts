@@ -9,6 +9,7 @@ export const PHOTO_CATEGORIES = [
   "Aft Starboard Guest Stateroom Head",
   "Beach Club",
   "Bow",
+  "Bridge Deck",
   "Bridge Deck Aft",
   "Cabin",
   "Captain's Stateroom",

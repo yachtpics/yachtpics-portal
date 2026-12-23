@@ -1,5 +1,9 @@
 # Where we are — October 6, 2026
 
+## Photo area "Bridge Deck" — PUSHED Dec 23, 2026 · no migration · Help unchanged · typecheck clean · `next build` passes · checks pass
+
+- Charlie: "add bridge deck". Added **Bridge Deck**, treated like Command Deck: picker (before Bridge Deck Aft), order (just before Bridge Deck Aft), reel details and exterior sets, carousel helm group. No AI-label mapping.
+
 ## Photo area "Machinery Room" — PUSHED Dec 23, 2026 · no migration · Help unchanged · typecheck clean · `next build` passes · checks pass
 
 - Charlie asked for machinery room and generator room "if they aren't already there". **Generator Room already existed.** Added **Machinery Room** beside Mechanical Room everywhere that one is listed (picker, order, reel details set, AI label fallback to Engine Room, carousel plain areas). Both "Mechanical Room" and "Machinery Room" now exist.
