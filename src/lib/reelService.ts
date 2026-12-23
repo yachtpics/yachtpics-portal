@@ -173,7 +173,7 @@ const INSIDE = new Set([
 ]);
 const DETAILS = new Set([
   "helm", "second steering station", "console", "navigation station", "electronics", "pilothouse", "wheelhouse", "cockpit", "seating", "rod & tackle storage", "engine room", "port engine room",
-  "starboard engine room", "engines", "engine", "generator room", "mechanical room", "forward machine space", "electrical room",
+  "starboard engine room", "engines", "engine", "generator room", "mechanical room", "machinery room", "forward machine space", "electrical room",
   "electrical panel", "lazarette", "command deck", "flybridge", "enclosed flybridge", "tower", "hard top", "swim platform", "beach club",
 ]);
 const isInside = (c: string | null) => {

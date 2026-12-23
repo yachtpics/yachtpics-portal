@@ -56,6 +56,7 @@ export const CANONICAL_PHOTO_ORDER: string[] = [
   "Engine",
   "Generator Room",
   "Mechanical Room",
+  "Machinery Room",
   "Forward Machine Space",
   "Electrical Room",
   "Electrical Panel",

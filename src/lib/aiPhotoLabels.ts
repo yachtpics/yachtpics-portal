@@ -77,6 +77,7 @@ const DOWN_TO: Record<string, string> = {
   "starboard engine room": "Engine Room",
   "generator room": "Engine Room",
   "mechanical room": "Engine Room",
+  "machinery room": "Engine Room",
   "forward machine space": "Engine Room",
   "electrical room": "Electrical Panel",
   "pantry": "Galley",

@@ -1,5 +1,9 @@
 # Where we are — October 6, 2026
 
+## Photo area "Machinery Room" — PUSHED Dec 23, 2026 · no migration · Help unchanged · typecheck clean · `next build` passes · checks pass
+
+- Charlie asked for machinery room and generator room "if they aren't already there". **Generator Room already existed.** Added **Machinery Room** beside Mechanical Room everywhere that one is listed (picker, order, reel details set, AI label fallback to Engine Room, carousel plain areas). Both "Mechanical Room" and "Machinery Room" now exist.
+
 ## Photo area "Covers" — PUSHED Dec 23, 2026 · no migration · Help unchanged · typecheck clean · `next build` passes · checks pass
 
 - Charlie: "add covers to the photo areas". Added **Covers** (the boat with her canvas / covers on): picker (alphabetical, after Console), walk-through order (after crew and service, just before Other), carousel treats it as a plain area (never the cover slide). Read as a new area name, like the earlier ones; if he meant something else (a cover image per area), this is a one-line revert.

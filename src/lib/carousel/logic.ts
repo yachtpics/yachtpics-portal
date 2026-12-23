@@ -152,7 +152,7 @@ const WANTED: string[][] = [
 ];
 
 /** Honest photos that don't earn a place in a short post unless nothing else is left. */
-const PLAIN = /\bhead$|laundry|crew|captain|electrical|mechanical|machine space|generator|lazarette|storage|^covers$|companionway|passageway|pantry|^other$/i;
+const PLAIN = /\bhead$|laundry|crew|captain|electrical|mechanical|machinery|machine space|generator|lazarette|storage|^covers$|companionway|passageway|pantry|^other$/i;
 
 const key = (c: string | null | undefined) => (c ?? "").trim().toLowerCase();
 

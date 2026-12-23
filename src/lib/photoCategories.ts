@@ -55,6 +55,7 @@ export const PHOTO_CATEGORIES = [
   "Lazarette",
   "Lower Companionway",
   "Lower Foyer",
+  "Machinery Room",
   "Main Deck Foyer",
   "Master Stateroom",
   "Master Stateroom Head",
