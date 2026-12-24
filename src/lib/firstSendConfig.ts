@@ -24,3 +24,10 @@ export const FIRST_SEND_LISTINGS_FROM = "2026-12-23T05:00:00Z";
  * "ready to send" is true. One that was unpublished on purpose is left alone.
  */
 export const FIRST_SEND_PUBLISHES_SLIDESHOW = true;
+
+/**
+ * Charlie (Dec 23): "Copy me on them for now." While true, a delivery email
+ * that carries the first-send paragraph is blind-copied to the owner, so he
+ * sees exactly what the broker saw. Turn off when he says he has seen enough.
+ */
+export const FIRST_SEND_COPY_OWNER = true;

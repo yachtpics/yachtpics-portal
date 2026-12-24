@@ -6,6 +6,8 @@ import { buildEverydayDockCard } from "@/lib/dockCardAssets";
 import { cleanReadyNote, readyNoteHtml } from "@/lib/readyEmailNote";
 import { firstSendAtDelivery } from "@/lib/firstSendServer";
 import { firstSendDeliveryHtml } from "@/lib/firstSendEmail";
+import { FIRST_SEND_COPY_OWNER } from "@/lib/firstSendConfig";
+import { OWNER_EMAIL } from "@/lib/ownerNotice";
 
 /** Attach the everyday dock card to the photos-ready email (and publish a never-published slideshow for it). Off until Charlie decides. */
 const DOCK_CARD_IN_DELIVERY_EMAIL = false;
@@ -173,6 +175,8 @@ export async function POST(req: NextRequest) {
         to: brokerEmail,
         subject: copy.subject,
         html,
+        // Blind copy to the owner when this email carries the 7-day paragraph.
+        ...(FIRST_SEND_COPY_OWNER && firstSendHtml && brokerEmail.trim().toLowerCase() !== OWNER_EMAIL ? { bcc: [OWNER_EMAIL] } : {}),
         ...(attachments.length ? { attachments } : {}),
       }),
     });
