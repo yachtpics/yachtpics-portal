@@ -579,7 +579,7 @@ export default function InvoiceEditor({
             ) : (
               <ul className="divide-y divide-hairline border-y border-hairline">
                 {payments.map((p) => (
-                  <li key={p.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                  <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm">
                     <span className="min-w-0">
                       <span className="text-ink-900">{METHOD_LABEL[p.method]}{!isHandRecorded(p.source) ? ` ${paymentSourceLabel(p.source)}` : ""}</span>
                       <span className="text-ink-500"> · {fmtDate(p.paid_on)}{p.reference ? ` · ${p.reference}` : ""}</span>
@@ -587,7 +587,10 @@ export default function InvoiceEditor({
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
                       <span className="tabular-nums text-ink-900">{fmtMoney(p.amount)}</span>
-                      {isHandRecorded(p.source) && <button type="button" className="text-small text-ink-400 hover:text-danger-700" onClick={() => deletePayment(p)} aria-label="Remove payment">Remove</button>}
+                      {isHandRecorded(p.source) && (
+                        // A real button, not a faint grey word: Charlie couldn't find it and nearly pressed Void (Dec 24).
+                        <button type="button" className="rounded-ctl border border-hairline px-2.5 py-1 text-xs font-semibold text-danger-700 hover:bg-danger-50 hover:border-danger-200" onClick={() => deletePayment(p)}>Remove payment</button>
+                      )}
                     </span>
                   </li>
                 ))}
