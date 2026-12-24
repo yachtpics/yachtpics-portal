@@ -3,7 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { logEmail } from "@/lib/logEmail";
 import { trialDaysFor } from "@/lib/subscriptionAccess";
 import { PLAN_BENEFITS_SENTENCE } from "@/lib/planValue";
-import { escapeSignupHtml } from "@/lib/signupNotice";
+import { escapeSignupHtml, isSelfSignup } from "@/lib/signupNotice";
+import { SELF_SIGNUP_WELCOME_SUBJECT, selfSignupWelcomeHtml } from "@/lib/signupWelcome";
 import { saveSignupDetails, sendSignupNotice } from "@/lib/signupNoticeServer";
 
 export async function POST(req: NextRequest) {
@@ -210,7 +211,14 @@ export async function POST(req: NextRequest) {
   </div>
 </body>
 </html>`;
-    const html = isAssistant ? assistantHtml : brokerHtml;
+    // A broker who signed up on their own and has no boat yet: nothing has been
+    // delivered, so thank them and point them at adding a boat and their photos.
+    const selfStart = !isAssistant && !hasListing
+      && isSelfSignup({ role: profile.role, invitedBy: profile.invited_by ?? null, user: authUser });
+    const subject = selfStart ? SELF_SIGNUP_WELCOME_SUBJECT : "Welcome to YachtPics Portal — here's how to get started";
+    const html = isAssistant ? assistantHtml
+      : selfStart ? selfSignupWelcomeHtml({ firstName, trialDays, benefits: PLAN_BENEFITS_SENTENCE })
+      : brokerHtml;
 
     const resendRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -221,7 +229,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         from: "YachtPics <hello@yachtpics.com>",
         to: email,
-        subject: `Welcome to YachtPics Portal — here's how to get started`,
+        subject,
         html,
       }),
       cache: "no-store",
@@ -236,7 +244,7 @@ export async function POST(req: NextRequest) {
       recipientId: userId,
       brokerId: isAssistant ? assistantBrokerId : userId,
       listingId: hasListing ? listings[0].id : null,
-      subject: "Welcome to YachtPics Portal — here's how to get started",
+      subject,
       status: resendRes.ok ? "sent" : "failed",
       error: resendRes.ok ? null : (resendData.message ?? "Failed to send"),
     });
