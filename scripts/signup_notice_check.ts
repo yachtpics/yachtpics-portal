@@ -85,13 +85,13 @@ check("auth user couldn't be read", decide("broker", null, null), false);
 // The welcome email for a broker who signed up on their own (no boat yet).
 {
   const html = selfSignupWelcomeHtml({ firstName: "Pete", trialDays: 14, benefits: "slideshows and reports" });
-  check("self welcome: thanks them by name", html.includes("Thank you for joining us, Pete."), true);
+  check("self welcome: thanks them by name", html.includes("Welcome aboard, Pete, and thank you."), true);
   check("self welcome: tells them to upload their own photos", html.includes("Upload your photos") && html.includes("New Listing"), true);
   check("self welcome: both links go to New Listing", html.split("https://portal.yachtpics.com/dashboard/listings/new").length - 1, 2);
   check("self welcome: never says photos were delivered", /we delivered|are delivered|already in your portal/i.test(html), false);
   check("self welcome: trial length and benefits shown", html.includes("14-day trial") && html.includes("slideshows and reports"), true);
   check("self welcome: no price", /\$\d/.test(html), false);
-  check("self welcome: no name on file", selfSignupWelcomeHtml({ firstName: "there", trialDays: 14, benefits: "x" }).includes("Thank you for joining us.</h1>"), true);
+  check("self welcome: no name on file", selfSignupWelcomeHtml({ firstName: "there", trialDays: 14, benefits: "x" }).includes("Welcome aboard, and thank you.</h1>"), true);
   check("self welcome: subject keeps the opening the owner notice quotes", SELF_SIGNUP_WELCOME_SUBJECT.indexOf("Welcome to YachtPics Portal"), 0);
 }
 

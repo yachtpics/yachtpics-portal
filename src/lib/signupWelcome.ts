@@ -24,7 +24,7 @@ function step(n: number, title: string, body: string, last = false): string {
 }
 
 export function selfSignupWelcomeHtml(p: { firstName: string; trialDays: number; benefits: string }): string {
-  const hello = p.firstName && p.firstName !== "there" ? `Thank you for joining us, ${p.firstName}.` : "Thank you for joining us.";
+  const hello = p.firstName && p.firstName !== "there" ? `Welcome aboard, ${p.firstName}, and thank you.` : "Welcome aboard, and thank you.";
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -35,9 +35,9 @@ export function selfSignupWelcomeHtml(p: { firstName: string; trialDays: number;
     </div>
     <div style="padding:40px;">
       <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#111827;">${hello}</h1>
-      <p style="margin:0 0 20px;font-size:15px;color:#6b7280;line-height:1.6;">The Portal is yours for the next ${p.trialDays} days. Add a boat, upload your photos, and see what your clients see.</p>
+      <p style="margin:0 0 20px;font-size:15px;color:#6b7280;line-height:1.6;">Start with one listing: add the boat, upload your photos, and send the slideshow to a client today.</p>
 
-      <p style="margin:0 0 28px;padding:16px 20px;background:#f8f3ea;border:1px solid #eaddc1;border-radius:8px;font-size:15px;color:#4a3d17;line-height:1.6;">Start here: add a boat you already have listed, and upload the photos you have for her. <a href="${NEW_LISTING_URL}" style="color:#84662a;font-weight:600;">Add your first boat &rarr;</a></p>
+      <p style="margin:0 0 28px;padding:16px 20px;background:#f8f3ea;border:1px solid #eaddc1;border-radius:8px;font-size:15px;color:#4a3d17;line-height:1.6;">Any boat you already have listed will do, with the photos you have for her. The Portal is yours for the next ${p.trialDays} days. <a href="${NEW_LISTING_URL}" style="color:#84662a;font-weight:600;">Add your first boat &rarr;</a></p>
 
       <p style="margin:0 0 16px;font-size:14px;font-weight:600;color:#111827;text-transform:uppercase;">Quick Start</p>
 
