@@ -18,12 +18,12 @@ function esc(s: string): string {
 /** One short paragraph in the "photos ready" email. "" when the boat has no open window, so that email is unchanged. */
 export function firstSendDeliveryHtml(w: { until: string; started: boolean; slideshowPublished: boolean } | null): string {
   if (!w) return "";
-  const through = `through ${firstSendEndLabel(w.until)}`;
-  const span = w.started ? `for the next ${FIRST_SEND_WINDOW_DAYS} days, ${through}` : through;
-  const text = w.slideshowPublished
-    ? `Her slideshow is ready to send to a buyer. It is live ${span}.`
-    : `Her slideshow can go to a buyer ${span}. Publish it on her listing, then send it.`;
-  return `<p style="margin:0 0 32px;font-size:15px;color:#374151;line-height:1.6;">${text}</p>`;
+  const day = firstSendEndLabel(w.until);
+  const span = w.started ? `For the next ${FIRST_SEND_WINDOW_DAYS} days, through ${day}` : `Through ${day}`;
+  // Wording Charlie chose Dec 23 ("needs a better explanation").
+  const lead = w.slideshowPublished ? "Her slideshow is ready to send." : "Her slideshow is ready to publish and send.";
+  const how = w.slideshowPublished ? "you can send it to buyers from the Portal" : "you can publish it on her listing and send it to buyers from the Portal";
+  return `<p style="margin:0 0 32px;font-size:15px;color:#374151;line-height:1.6;"><strong style="color:#111827;">${lead}</strong> ${span}, ${how} and see who opens it and which photos they look at. After that, your link stays live with a plan. Your photos are always free to download.</p>`;
 }
 
 export type FirstSendNumbers = { opens: number; visitors: number; sent: number; sentOpened: number; inquiries: number };

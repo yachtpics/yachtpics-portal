@@ -99,8 +99,8 @@ const deliveries = [
   firstSendDeliveryHtml({ until, started: false, slideshowPublished: true }),
   firstSendDeliveryHtml({ until, started: true, slideshowPublished: false }),
 ];
-check("delivery email: new window", deliveries[0].indexOf("live for the next 7 days, through Wednesday, December 30.") > 0, true);
-check("delivery email: sent again mid-window keeps the date, not '7 days'", [deliveries[1].indexOf("7 days"), deliveries[1].indexOf("live through Wednesday, December 30.") > 0], [-1, true]);
+check("delivery email: new window", deliveries[0].indexOf("For the next 7 days, through Wednesday, December 30, you can send it to buyers from the Portal and see who opens it") > 0 && deliveries[0].indexOf("your link stays live with a plan. Your photos are always free to download.") > 0, true);
+check("delivery email: sent again mid-window keeps the date, not '7 days'", [deliveries[1].indexOf("7 days"), deliveries[1].indexOf("Through Wednesday, December 30, you can send it") > 0], [-1, true]);
 check("delivery email: no window → nothing added", firstSendDeliveryHtml(null), "");
 [a.html, b.html].forEach((h, i) => {
   check(`email ${i + 1}: one button, one billing link`, [h.split("font-weight:700;text-decoration:none").length - 1, h.split("/dashboard/billing").length - 1], [1, 1]);

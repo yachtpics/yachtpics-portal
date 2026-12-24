@@ -3,6 +3,9 @@ import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import type { DockCardSize } from "@/lib/dockCardPdf";
 import { buildEverydayDockCard, pdfHeaders } from "@/lib/dockCardAssets";
+import { getListingAccess } from "@/lib/officeCoverSlots";
+import { hasAccess } from "@/lib/subscriptionAccess";
+import { BILLING_PATH } from "@/lib/planValue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +20,9 @@ export const maxDuration = 30;
  * recorded as source "yp_card". Built by buildEverydayDockCard
  * (src/lib/dockCardAssets.ts).
  *
- * Access: the same as /show-card — anyone who can read the listing under
+ * Access (Dec 23): a reader of the listing WITH access to it (plan, trial,
+ * comp, office cover) or an admin; anyone else goes to Billing. Before that:
+ * the same as /show-card — anyone who can read the listing under
  * their own session (RLS: owner, co-broker, assistant, brokerage admin,
  * admin). Signed out → sign in and come straight back (the monthly email
  * links here). 409 "Publish the slideshow first." without a published
@@ -37,6 +42,18 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   if (!readable) return NextResponse.json({ error: "Listing not found." }, { status: 404 });
 
   const svc = createServiceClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+
+  // A plan feature (Charlie, Dec 23): the card's QR is the always-live YachtPics
+  // link, so a card handed to a broker with no plan would be a slideshow link
+  // that never ends. Plan, trial, comp or office cover only; NOT the 7-day
+  // first-send window, for the same reason. Admins always. The listing page
+  // already hides the button without a plan; this closes the direct address.
+  const { data: me } = await svc.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (me?.role !== "admin") {
+    const access = await getListingAccess(svc, readable.id as string, user.id);
+    if (!hasAccess(access.status)) return NextResponse.redirect(new URL(BILLING_PATH, req.nextUrl.origin));
+  }
+
   const card = await buildEverydayDockCard(svc, readable.id as string, size);
   if (!card.ok) return NextResponse.json({ error: card.error }, { status: card.status });
 

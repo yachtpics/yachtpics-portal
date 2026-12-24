@@ -66,9 +66,11 @@ export async function POST(req: NextRequest) {
     // as the Oct 29 "Slideshow ready" preparer does. A slideshow the broker
     // UNPUBLISHED (it has a slug) is left alone: the email says the card will
     // be ready once it's published.
-    // Charlie (Nov 1): OFF for now while he decides how much of the card to
-    // give away without a plan. Flip DOCK_CARD_IN_DELIVERY_EMAIL to put the
-    // card (and the auto-publish) back into every delivery.
+    // Charlie (Nov 1): OFF while he decided how much of the card to give away
+    // without a plan. Dec 23: decided, it STAYS OFF ("Lets not send the dock
+    // card with new listing emails. It will make it simpler."). The card is a
+    // plan feature; its download route checks the plan. Do not flip
+    // DOCK_CARD_IN_DELIVERY_EMAIL without asking him.
     let dockCard: { status: "attached" | "button" | "unpublished" | "none"; detail?: string } = { status: "none" };
     const attachments: { filename: string; content: string }[] = [];
     if (DOCK_CARD_IN_DELIVERY_EMAIL) try {
