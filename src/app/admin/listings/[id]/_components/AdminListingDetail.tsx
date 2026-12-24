@@ -118,11 +118,12 @@ const EMAIL_TYPE_LABELS: Record<string, string> = {
   welcome: "Welcome",
   download_link: "Download link",
   client_send: "Sent to client",
+  first_send_ending: "First-send window ending",
 };
 
 type Lead = { id: string; name: string | null; email: string | null; phone: string | null; message: string | null; status: string; created_at: string };
 
-export default function AdminListingDetail({ listing, photos: initialPhotos, videos: initialVideos = [], globalCustomCategories = [], downloads = [], sentEmails = [], canShare = false, brokerOptions = [], sitePages = [], coBrokers = [], leads = [], fromBroker = false, pocketSetBy = null, canBill = false, ownerLinkLive = true }: { listing: Listing; photos: Photo[]; videos?: Video[]; globalCustomCategories?: string[]; downloads?: DownloadRecord[]; sentEmails?: SentEmail[]; canShare?: boolean; brokerOptions?: { id: string; name: string }[]; sitePages?: { label: string; filename: string }[]; coBrokers?: { id: string; name: string }[]; leads?: Lead[]; fromBroker?: boolean; pocketSetBy?: string | null; canBill?: boolean; ownerLinkLive?: boolean }) {
+export default function AdminListingDetail({ listing, photos: initialPhotos, videos: initialVideos = [], globalCustomCategories = [], downloads = [], sentEmails = [], canShare = false, brokerOptions = [], sitePages = [], coBrokers = [], leads = [], fromBroker = false, pocketSetBy = null, canBill = false, ownerLinkLive = true, firstSendLine = null }: { listing: Listing; photos: Photo[]; videos?: Video[]; globalCustomCategories?: string[]; downloads?: DownloadRecord[]; sentEmails?: SentEmail[]; canShare?: boolean; brokerOptions?: { id: string; name: string }[]; sitePages?: { label: string; filename: string }[]; coBrokers?: { id: string; name: string }[]; leads?: Lead[]; fromBroker?: boolean; pocketSetBy?: string | null; canBill?: boolean; ownerLinkLive?: boolean; firstSendLine?: string | null }) {
   const supabase = createClient();
   const [status, setStatus] = useState(listing.status);
   const [isShared, setIsShared] = useState(listing.is_shared === true);
@@ -1185,6 +1186,7 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
             </div>
           </div>
         )}
+        {firstSendLine && <p className="text-xs text-ink-400 mt-3">{firstSendLine}</p>}
         {slideshowPublished && !ownerLinkLive && (
           <p className="text-xs text-warn-800 mt-3">Buyers can&rsquo;t open this link until {brokerName} has a plan. To send this boat yourself, use the YachtPics share link below.</p>
         )}

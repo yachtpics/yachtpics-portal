@@ -18,6 +18,9 @@ export const fetchCache = "force-no-store";
 //   • trial-reminders  — every day (the trial email sequence since Oct 24 2026:
 //                        day 7 Seller Report numbers, 2 days left, ended —
 //                        src/lib/trialEmails.ts; email_log dedup)
+//   • first-send       — every day ("live for two more days", day 5 of a boat's
+//                        first-send window; once per boat —
+//                        listings.first_send_notice_at)
 //   • news-fetch       — every day
 //   • storage-report   — Monday & Thursday
 //   • announce         — EVERY DAY (self-gated by approval + send window)
@@ -54,6 +57,8 @@ export async function GET(req: NextRequest) {
   const dow = nowET.getDay();
 
   const jobs = ["/api/cron/trial-reminders"];
+  // Day 5 of a new boat's first-send window (src/lib/firstSendWindow.ts).
+  jobs.push("/api/cron/first-send");
   // Announce runs EVERY day, not just Monday. It used to be Monday-only, which
   // meant approving a campaign on a Wednesday silently waited five days — and
   // the approve button said "Monday" while the page showed a date already in

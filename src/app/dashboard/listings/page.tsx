@@ -5,6 +5,7 @@ import Link from "next/link";
 import ListingsBrowser from "./_components/ListingsBrowser";
 import { getListingsAccess } from "@/lib/officeCoverSlots";
 import { hasAccess } from "@/lib/subscriptionAccess";
+import { firstSendUntilMany } from "@/lib/firstSendServer";
 import { signDerivatives } from "@/lib/photoDerivatives";
 import { getCurrentShows } from "@/lib/boatShows";
 import ShowBanner from "./_components/ShowBanner";
@@ -139,7 +140,10 @@ export default async function ListingsPage({ searchParams = {} }: { searchParams
     }
   }))).filter((n): n is { brokerId: string; firstName: string | null; message: string; suggestedName: string } => !!n);
 
-  const lockedListingIds = listings.filter((l) => l.broker_id && lockedIds.has(l.id)).map((l) => l.id);
+  // Share and Send also work on a boat in its first-send window. lockedIds
+  // itself stays plan-only: the free-reels count below depends on it.
+  const firstSendOpen = await firstSendUntilMany(service, Array.from(lockedIds));
+  const lockedListingIds = listings.filter((l) => l.broker_id && lockedIds.has(l.id) && !firstSendOpen.has(l.id)).map((l) => l.id);
 
   // Free reels waiting (Nov 3): two included reels per boat on active listings
   // whose owner has no plan (a plan is unlimited — nothing to count). Used

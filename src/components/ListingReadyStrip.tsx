@@ -107,6 +107,8 @@ export default function ListingReadyStrip(props: {
   listingId: string;
   /** The listing owner's plan (hasAccess of the effective status). */
   hasPlan: boolean;
+  /** Slideshow, Send to Client and Seller Report: a plan, or this boat's first-send window. */
+  slideshowOpen: boolean;
   /**
    * Set when the viewer is the broker's assistant and the broker has no plan:
    * the "with a plan" links become plain text naming the broker (no Billing).
@@ -122,7 +124,7 @@ export default function ListingReadyStrip(props: {
   onCopySlideshowLink: () => void;
   onMessage: (text: string, tone: "success" | "error") => void;
 }) {
-  const { listingId, hasPlan, slideshowPublished, slideshowSlug, youtubeUrl, hasVideo, allowance: a } = props;
+  const { listingId, hasPlan, slideshowOpen, slideshowPublished, slideshowSlug, youtubeUrl, hasVideo, allowance: a } = props;
   const [copied, setCopied] = useState<"yt" | "line" | null>(null);
   const reelHref = `/dashboard/listings/${listingId}/reel`;
   const live = slideshowPublished && !!slideshowSlug;
@@ -162,17 +164,17 @@ export default function ListingReadyStrip(props: {
 
         <Tile
           title="Buyer slideshow"
-          done={hasPlan && live}
-          status={hasPlan ? (live ? "Live — ready to send" : "Not published yet") : live ? "Preview ready" : "Not created yet"}
+          done={slideshowOpen && live}
+          status={slideshowOpen ? (live ? "Live — ready to send" : "Not published yet") : live ? "Preview ready" : "Not created yet"}
         >
-          {hasPlan && live && (
+          {slideshowOpen && live && (
             <>
               <button type="button" onClick={props.onSend} className={BTN_SECONDARY}>Send</button>
               <button type="button" onClick={props.onCopySlideshowLink} className={BTN_SECONDARY}>{props.slideshowCopied ? "✓ Copied" : "Copy link"}</button>
             </>
           )}
-          {hasPlan && !live && <a href="#slideshow" className={BTN_SECONDARY}>Create slideshow</a>}
-          {!hasPlan && (
+          {slideshowOpen && !live && <a href="#slideshow" className={BTN_SECONDARY}>Create slideshow</a>}
+          {!slideshowOpen && (
             <>
               {live
                 ? <a href={`/s/${slideshowSlug}`} target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>Preview ↗</a>
@@ -182,7 +184,7 @@ export default function ListingReadyStrip(props: {
           )}
         </Tile>
 
-        <Tile title="Seller Report" done={hasPlan} status={hasPlan ? "Ready for the owner" : "Preview, watermarked"}>
+        <Tile title="Seller Report" done={slideshowOpen} status={slideshowOpen ? "Ready for the owner" : "Preview, watermarked"}>
           <a href={`/report/listing/${listingId}`} target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>See her report ↗</a>
         </Tile>
 

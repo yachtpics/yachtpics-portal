@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { arrayMove } from "@dnd-kit/sortable";
 import { assistantPlanCopy } from "@/lib/planValue";
 import { hasAccess, type AccessStatus } from "@/lib/subscriptionAccess";
+import { firstSendAllows } from "@/lib/firstSendWindow";
 import { uploadListingVideo } from "@/lib/uploadListingVideo";
 import { addCodecNotice, type VideoCodecNoticeItem } from "@/components/VideoCodecNotice";
 import { useReelAllowance } from "@/components/ListingReadyStrip";
@@ -39,6 +40,8 @@ export function useBrokerListing() {
   const [sharingBusy, setSharingBusy] = useState(false);
   const [subStatus, setSubStatus] = useState<string | null>(null);
   const [accessStatus, setAccessStatus] = useState<AccessStatus>("trial_active");
+  /** End of this boat's open first-send window; null whenever a plan covers it. */
+  const [firstSendUntil, setFirstSendUntil] = useState<string | null>(null);
   // The viewer is an assistant working in this broker's listings (Nov 11):
   // plan gates then name the broker instead of sending them to Billing.
   const [isAssistant, setIsAssistant] = useState(false);
@@ -409,6 +412,7 @@ export function useBrokerListing() {
     setSubStatus(subData?.status ?? null);
     setAccessStatus((subData?.status as AccessStatus) ?? "no_access");
     setBrokerName(subData?.brokerName ?? null);
+    setFirstSendUntil(subData?.firstSendUntil ?? null);
     coverSlot.setInfo(subData?.listingAccess ?? null);
 
     setPhotos(photos_raw);
@@ -437,6 +441,7 @@ export function useBrokerListing() {
     if (!d) return;
     setAccessStatus((d.status as AccessStatus) ?? "no_access");
     setBrokerName(d.brokerName ?? null);
+    setFirstSendUntil(d.firstSendUntil ?? null);
     coverSlot.setInfo(d.listingAccess ?? null);
   }
 
@@ -872,7 +877,10 @@ export function useBrokerListing() {
   // brokerName only comes back when the viewer isn't this listing's broker, so
   // a brokerage admin or portal admin gets the same named wording.
   const assistantGate = (isAssistant || brokerName != null) && !hasAccess(accessStatus) ? assistantPlanCopy(brokerName) : null;
-  const canSendToClient = !!listing && hasAccess(accessStatus) && (listing.slideshow_published || documents.length > 0 || videos.length > 0);
+  // The client slideshow, Send to Client and the Seller Report: a plan, or this
+  // boat's first-send window. Every other tool asks hasAccess(accessStatus).
+  const slideshowOpen = firstSendAllows(hasAccess(accessStatus), { first_send_until: firstSendUntil });
+  const canSendToClient = !!listing && slideshowOpen && (listing.slideshow_published || documents.length > 0 || videos.length > 0);
 
   // ── Shared by both layouts: these were inline in the page's markup.
   /** Open Send to Client with a clean "Include in Email" list. */
@@ -907,7 +915,7 @@ export function useBrokerListing() {
   return {
     id, loading, loadFailed, listing, mounted,
     // who is looking, and what the listing's plan allows
-    isAdmin, isAssistant, isBrokerageAdmin, carouselOpen, filmOpen, accessStatus, assistantGate, canSendToClient, coverSlot,
+    isAdmin, isAssistant, isBrokerageAdmin, carouselOpen, filmOpen, accessStatus, assistantGate, firstSendUntil, slideshowOpen, canSendToClient, coverSlot,
     // messages
     message, setMessage, messageTone, messageAction, setMessageAction, flash, downloadMessages,
     // page-level drag

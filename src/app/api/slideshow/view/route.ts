@@ -6,6 +6,7 @@ import { describeViewSource, describeDevice, describeLocation, referrerHost } fr
 import { formatDateTimeET } from "@/lib/datetime";
 import { getListingAccess } from "@/lib/officeCoverSlots";
 import { hasAccess } from "@/lib/subscriptionAccess";
+import { firstSendUntil } from "@/lib/firstSendServer";
 import { isDemoListing } from "@/lib/demoServer";
 
 export const runtime = "nodejs";
@@ -104,6 +105,8 @@ export async function POST(req: NextRequest) {
               supabase.from("boat_shows").select("key, short_name"),
               getListingAccess(supabase, listingId).catch(() => null),
             ]);
+            // Send to Client also works during the boat's first-send window.
+            const canSend = access ? hasAccess(access.status) || !!(await firstSendUntil(supabase, listingId).catch(() => null)) : undefined;
             const showNames: Record<string, string> = {};
             (shows.data ?? []).forEach((r: { key: string | null; short_name: string | null }) => {
               if (r.key && r.short_name) showNames[r.key.toLowerCase()] = r.short_name;
@@ -172,7 +175,7 @@ export async function POST(req: NextRequest) {
                     views30d: v30.count ?? null,
                     viewsAll: vAll.count ?? null,
                     previousViewAt: previousViewAt ? formatDateTimeET(previousViewAt) : null,
-                    canSend: access ? hasAccess(access.status) : undefined,
+                    canSend,
                   }),
                 }),
               });

@@ -38,7 +38,7 @@ const ListingQRCode = dynamic(() => import("@/components/ListingQRCode"), { ssr:
  */
 export default function CurrentLayout({ m }: { m: LoadedListing }) {
   const {
-    id, listing, isBrokerageAdmin, carouselOpen, filmOpen, accessStatus, assistantGate, canSendToClient, coverSlot,
+    id, listing, isBrokerageAdmin, carouselOpen, filmOpen, accessStatus, assistantGate, slideshowOpen, canSendToClient, coverSlot,
     message, setMessage, messageTone, messageAction, setMessageAction, flash, downloadMessages, requireRights, requireDownloadLicense,
     photoState, photoActions, photos, thumbs, heroPhotoId, heroFit, updateHeroFit, visiblePhotos, selectedPhotos, downloads,
     reelAllowance, downloadedOk, reelNudgeDismissed, dismissReelNudge,
@@ -115,7 +115,7 @@ export default function CurrentLayout({ m }: { m: LoadedListing }) {
             <button
               onClick={openSendModal}
               disabled={!canSendToClient}
-              title={canSendToClient ? "Email this listing to a client" : (!hasAccess(accessStatus) ? `Send this listing to a client from the Portal. ${assistantGate ? `${assistantGate.needs}.` : PLAN_GATE_LINE}` : "Publish your slideshow first to send it to a client")}
+              title={canSendToClient ? "Email this listing to a client" : (!slideshowOpen ? `Send this listing to a client from the Portal. ${assistantGate ? `${assistantGate.needs}.` : PLAN_GATE_LINE}` : "Publish your slideshow first to send it to a client")}
               className="bg-ink-950 hover:bg-ink-800 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-ink-950 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors"
             >
               Send to Client
@@ -181,6 +181,7 @@ export default function CurrentLayout({ m }: { m: LoadedListing }) {
       <ListingReadyStrip
         listingId={id}
         hasPlan={hasAccess(accessStatus)}
+        slideshowOpen={slideshowOpen}
         assistantGate={assistantGate}
         slideshowPublished={!!listing.slideshow_published}
         slideshowSlug={listing.slideshow_slug}
@@ -210,7 +211,7 @@ export default function CurrentLayout({ m }: { m: LoadedListing }) {
         specs={{ year: listing.year, length_ft: listing.length_ft, make: listing.make, asking_price: listing.asking_price, vessel_type: listing.vessel_type, location: listing.location, staterooms: listing.staterooms, description: listing.description }}
       />
 
-      {hasAccess(accessStatus) && !listing.slideshow_published && (
+      {slideshowOpen && !listing.slideshow_published && (
         <div className="mb-5 px-4 py-3 rounded-lg text-sm bg-warn-50 border border-warn-200 text-warn-800">
           <span className="font-semibold">Publish your slideshow to send this listing to a client.</span>{" "}
           Scroll to the <span className="font-medium">Client Slideshow</span> section below and click Create Slideshow — then the Send to Client button turns on.
@@ -516,7 +517,7 @@ export default function CurrentLayout({ m }: { m: LoadedListing }) {
           </div>
         </div>
 
-        {listing.slideshow_published && listing.slideshow_slug && hasAccess(accessStatus) && (
+        {listing.slideshow_published && listing.slideshow_slug && slideshowOpen && (
           <>
             {/* Link display */}
             <div className="mt-4 bg-ink-50 rounded-lg px-4 py-3 flex items-center justify-between gap-3">
@@ -532,8 +533,8 @@ export default function CurrentLayout({ m }: { m: LoadedListing }) {
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 onClick={openSendModal}
-                disabled={!hasAccess(accessStatus)}
-                title={hasAccess(accessStatus) ? "Email this listing to a client" : `Send this listing to a client from the Portal. ${assistantGate ? `${assistantGate.needs}.` : PLAN_GATE_LINE}`}
+                disabled={!slideshowOpen}
+                title={slideshowOpen ? "Email this listing to a client" : `Send this listing to a client from the Portal. ${assistantGate ? `${assistantGate.needs}.` : PLAN_GATE_LINE}`}
                 className="flex items-center gap-2 bg-accent-500 hover:bg-accent-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-accent-500 text-ink-950 text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

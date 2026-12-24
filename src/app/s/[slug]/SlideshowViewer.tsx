@@ -96,6 +96,8 @@ interface Props {
    * the line to show instead of the "Choose a plan" pitch (no Billing link).
    */
   ownerPreviewNote?: string | null;
+  /** The owner's side looking while the link is live through its first-send window: a normal page, nothing recorded. */
+  uncounted?: boolean;
   /**
    * Logo bookends (Nov 25, src/lib/logoBookends.ts): the broker's (or their
    * office's) opening logo shown over the page as it loads, and the closing
@@ -206,7 +208,7 @@ function FadePhoto({
   );
 }
 
-export default function SlideshowViewer({ listingId, slug, listing, broker: initialBroker, photos: initialPhotos, videos: initialVideos = [], brokerId, source = "link", sendToken = null, tourUrl = null, deckPlanUrl: initialDeckPlanUrl = null, urlsEndpoint, embedded = false, site = null, ownerPreview = false, ownerPreviewNote = null, bookends = null }: Props) {
+export default function SlideshowViewer({ listingId, slug, listing, broker: initialBroker, photos: initialPhotos, videos: initialVideos = [], brokerId, source = "link", sendToken = null, tourUrl = null, deckPlanUrl: initialDeckPlanUrl = null, urlsEndpoint, embedded = false, site = null, ownerPreview = false, ownerPreviewNote = null, uncounted = false, bookends = null }: Props) {
   // The page signs only the opening photo + first dozen tiles. The rest of
   // the display links arrive in chunks from /api/s/[slug]/urls as they're
   // about to be needed, and everything is re-signed when a tab returns after
@@ -305,7 +307,7 @@ export default function SlideshowViewer({ listingId, slug, listing, broker: init
   const [favPulse, setFavPulse] = useState<string | null>(null);
 
   const flush = useCallback((final = false) => {
-    if (ownerPreview) { queueRef.current = []; return; }
+    if (ownerPreview || uncounted) { queueRef.current = []; return; }
     const events = queueRef.current.splice(0, 60);
     const durationS = startedAtRef.current ? Math.round((Date.now() - startedAtRef.current) / 1000) : 0;
     if (!events.length && !final) return;
@@ -325,7 +327,7 @@ export default function SlideshowViewer({ listingId, slug, listing, broker: init
       }
     } catch { /* fall through to fetch */ }
     fetch("/api/slideshow/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, keepalive: true }).catch(() => {});
-  }, [listingId, slug, sendToken, site, ownerPreview]);
+  }, [listingId, slug, sendToken, site, ownerPreview, uncounted]);
 
   // Every event carries where the visit came from when it isn't a plain link
   // (e.g. "flibs26" from a boat-show dock card), so each one is attributable.
@@ -419,7 +421,7 @@ export default function SlideshowViewer({ listingId, slug, listing, broker: init
   // Track view once per session
   useEffect(() => {
     const key = `viewed_${slug}`;
-    if (ownerPreview) return; // an owner preview is not a buyer view
+    if (ownerPreview || uncounted) return; // an owner preview is not a buyer view
     if (typeof sessionStorage !== "undefined" && !sessionStorage.getItem(key)) {
       sessionStorage.setItem(key, "1");
       fetch("/api/slideshow/view", {

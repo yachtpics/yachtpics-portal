@@ -6,7 +6,7 @@ import Link from "next/link";
 import { BILLING_PATH, PLAN_GATE_LINE, PLAN_GATE_LINK, assistantPlanCopy } from "@/lib/planValue";
 import PrintButton from "@/app/print/listing/[id]/PrintButton";
 import { buildEngagement } from "@/lib/engagement";
-import { claimListingTool } from "@/lib/officeCoverSlots";
+import { claimFirstSendTool } from "@/lib/firstSendServer";
 import { signResizedPath } from "@/lib/photoStore";
 import { formatDateET, formatDayKey } from "@/lib/datetime";
 import { logoPlateInfo, logoPlateStyle } from "@/lib/logoPlateServer";
@@ -61,7 +61,8 @@ export default async function SellerReportPage({ params }: { params: { id: strin
   // src/lib/officeCoverSlots.ts). Opening it unwatermarked IS using it, so a
   // boat waiting for a slot takes one here when the company admin (or her
   // assistant) opens it; if her slots are full, the watermarked preview.
-  const tool = await claimListingTool(service, params.id, user.id);
+  // A boat in its 7-day first-send window opens unwatermarked too.
+  const tool = await claimFirstSendTool(service, params.id, user.id);
   const locked = !tool.allowed;
   const slotNotice = tool.access?.notice && tool.access.notice.tone !== "subtle" ? tool.access.notice.text : null;
   // An assistant viewer (Nov 11) gets the broker-named gate, no Billing link.

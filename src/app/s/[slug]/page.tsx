@@ -8,6 +8,7 @@ import { assistantPlanCopy } from "@/lib/planValue";
 import {
   canViewSlideshow,
   getPublishedSlideshow,
+  listingLinkSource,
   NEUTRAL_SLIDESHOW_METADATA,
   ownerHasAccess,
   serviceClient,
@@ -86,6 +87,15 @@ export default async function PublicSlideshowPage({
   // show the quiet "this is what your buyer sees" bar and don't count it as a
   // buyer view.
   const ownerPreview = canView && !ownerLive;
+  // Live only through the first-send window: the broker's own look at it isn't
+  // counted, so the day-5 email never reports it as a buyer's.
+  let uncounted = false;
+  if (ownerLive && (await listingLinkSource(listing.id)) === "firstSend") {
+    try {
+      const { data: own } = await (await createServerClient()).from("listings").select("id").eq("id", listing.id).maybeSingle();
+      uncounted = !!own;
+    } catch { /* count it */ }
+  }
   // An assistant previewing (Nov 11): name the broker, no "Choose a plan".
   let ownerPreviewNote: string | null = null;
   if (ownerPreview) {
@@ -142,6 +152,7 @@ export default async function PublicSlideshowPage({
       bookends={bookends}
       ownerPreview={ownerPreview}
       ownerPreviewNote={ownerPreviewNote}
+      uncounted={uncounted}
     />
   );
 }

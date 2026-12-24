@@ -2,6 +2,7 @@ import { cache } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { getListingAccess } from "@/lib/officeCoverSlots";
+import { firstSendUntil } from "@/lib/firstSendServer";
 import { hasAccess } from "@/lib/subscriptionAccess";
 import { orderPhotos } from "@/lib/photoOrder";
 import { withVideoUrls } from "@/lib/videoUrls";
@@ -95,11 +96,20 @@ export const getYpSharedSlideshow = cache(async (rawToken: string): Promise<{ li
  * a slot of a paying company admin's plan (getListingAccess with no viewer:
  * a boat merely AVAILABLE for the admin stays dark, as without a plan).
  * Cached per request.
+ *
+ * "firstSend" = live only through the boat's 7-day first-send window
+ * (src/lib/firstSendWindow.ts), which is read only when nothing else covers it.
  */
-export const listingLinkLive = cache(async (listingId: string): Promise<boolean> => {
-  const { status } = await getListingAccess(serviceClient(), listingId);
-  return hasAccess(status);
+export const listingLinkSource = cache(async (listingId: string): Promise<"plan" | "firstSend" | null> => {
+  const svc = serviceClient();
+  const { status } = await getListingAccess(svc, listingId);
+  if (hasAccess(status)) return "plan";
+  return (await firstSendUntil(svc, listingId)) ? "firstSend" : null;
 });
+
+export async function listingLinkLive(listingId: string): Promise<boolean> {
+  return (await listingLinkSource(listingId)) !== null;
+}
 
 /** Same answer, from a listing row (id + broker_id). */
 export async function ownerHasAccess(listing: { id: string; broker_id: string }): Promise<boolean> {

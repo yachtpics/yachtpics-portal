@@ -4,7 +4,6 @@ import { useState } from "react";
 import ListingEngagement from "@/components/ListingEngagement";
 import { Badge, Button, Card, Disclosure, MenuButton, buttonClasses, cx } from "@/components/ui";
 import { PLAN_GATE_LINE } from "@/lib/planValue";
-import { hasAccess } from "@/lib/subscriptionAccess";
 import InquiryList from "../InquiryList";
 import SentHistoryList from "../SentHistoryList";
 import SlideshowPlanNotice from "../SlideshowPlanNotice";
@@ -58,19 +57,18 @@ export default function SendSection({ m }: { m: LoadedListing }) {
 
 function Slideshow({ m }: { m: LoadedListing }) {
   const {
-    listing, accessStatus, assistantGate, canSendToClient, visiblePhotos, slideshowWorking, publishSlideshow, unpublishSlideshow,
+    listing, slideshowOpen, assistantGate, canSendToClient, visiblePhotos, slideshowWorking, publishSlideshow, unpublishSlideshow,
     openSendModal, copyLink, slideshowCopied, shareSlideshow, slotGuardedLink, slideshowUrl, slideshowSmsHref, slideshowMailHref,
   } = m;
-  const hasPlan = hasAccess(accessStatus);
   const live = listing.slideshow_published && !!listing.slideshow_slug;
   const action = buttonClasses("secondary", "md", TOUCH);
 
   return (
     <div className="min-w-0 p-5 sm:p-6">
       <div className="flex items-center gap-2.5 min-h-11">
-        <span aria-hidden="true" className={cx("h-2 w-2 shrink-0 rounded-full", live && hasPlan ? "bg-success-600" : "bg-ink-300")} />
+        <span aria-hidden="true" className={cx("h-2 w-2 shrink-0 rounded-full", live && slideshowOpen ? "bg-success-600" : "bg-ink-300")} />
         <p className="text-sm font-semibold text-ink-900">
-          {live ? (hasPlan ? "Slideshow is live" : "Slideshow: preview only") : "Slideshow isn’t published yet"}
+          {live ? (slideshowOpen ? "Slideshow is live" : "Slideshow: preview only") : "Slideshow isn’t published yet"}
         </p>
         {live && (
           <span className="ml-auto flex items-center gap-1">
@@ -80,7 +78,7 @@ function Slideshow({ m }: { m: LoadedListing }) {
         )}
       </div>
 
-      {live && hasPlan && (
+      {live && slideshowOpen && (
         <>
           <p className="mt-2 rounded-ctl border border-hairline bg-ink-50 px-3.5 py-3 text-sm text-ink-700 [overflow-wrap:anywhere]">{slideshowUrl}</p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
@@ -98,7 +96,7 @@ function Slideshow({ m }: { m: LoadedListing }) {
           <p className="mt-1 text-sm text-ink-600">
             {visiblePhotos.length === 0
               ? "Add photos first. The slideshow is made from them."
-              : hasPlan
+              : slideshowOpen
                 ? "Publish it to get a link you can send, text or email."
                 : `Publish it to see how it looks. To send it: ${assistantGate ? `${assistantGate.needs}.` : PLAN_GATE_LINE}`}
           </p>
@@ -106,9 +104,9 @@ function Slideshow({ m }: { m: LoadedListing }) {
             <Button variant="strong" className={TOUCH} disabled={slideshowWorking || visiblePhotos.length === 0} onClick={publishSlideshow}>
               {slideshowWorking ? "Publishing…" : "Publish slideshow"}
             </Button>
-            {hasPlan && <Button variant="secondary" className={TOUCH} disabled={!canSendToClient} onClick={openSendModal}>Send to Client</Button>}
+            {slideshowOpen && <Button variant="secondary" className={TOUCH} disabled={!canSendToClient} onClick={openSendModal}>Send to Client</Button>}
           </div>
-          {hasPlan && (
+          {slideshowOpen && (
             <p className="mt-2 text-sm text-ink-600">
               {canSendToClient ? "Documents and videos can be sent now, without it." : "Send to Client turns on once it’s published."}
             </p>
@@ -136,7 +134,7 @@ function outcome(send: Send, m: LoadedListing): { text: string; className: strin
 }
 
 function WhoHasLooked({ m }: { m: LoadedListing }) {
-  const { id, clientSends, accessStatus } = m;
+  const { id, clientSends, slideshowOpen } = m;
   return (
     <div className="min-w-0 p-5 sm:p-6">
       <h3 className="label-caps text-ink-600">Who has looked</h3>
@@ -156,7 +154,7 @@ function WhoHasLooked({ m }: { m: LoadedListing }) {
         </ul>
       )}
       <a href={`/report/listing/${id}`} target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "md", `mt-4 ${TOUCH}`)}>Seller Report ↗</a>
-      <p className="mt-2 text-sm text-ink-600">{hasAccess(accessStatus) ? "Views and inquiries on one page, for the owner." : "A watermarked preview of the owner’s report."}</p>
+      <p className="mt-2 text-sm text-ink-600">{slideshowOpen ? "Views and inquiries on one page, for the owner." : "A watermarked preview of the owner’s report."}</p>
     </div>
   );
 }

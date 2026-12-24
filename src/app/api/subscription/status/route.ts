@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
-import { trialDaysRemaining } from "@/lib/subscriptionAccess";
+import { hasAccess, trialDaysRemaining } from "@/lib/subscriptionAccess";
+import { firstSendUntil } from "@/lib/firstSendServer";
 import { getEffectiveAccessStatus } from "@/lib/brokerAccess";
 import { canActForBroker } from "@/lib/assertListingAccess";
 import { brokerSlotCover, coverSlotsForAdmin, coverSlotsTableMissing, getListingAccess, adminSlotsSentence, counterLong, overMessage } from "@/lib/officeCoverSlots";
@@ -83,9 +84,14 @@ export async function GET(req: NextRequest) {
     officeName: string | null;
     soft: boolean;
   } | null = null;
+  // This boat's open first-send window (src/lib/firstSendWindow.ts): set only
+  // when nothing else covers the boat. `status` stays "no plan", so the page
+  // opens the slideshow, Send to Client and Seller Report and nothing else.
+  let firstSendEnds: string | null = null;
   if (listingId) {
     const la = await getListingAccess(supabaseAdmin, listingId, user.id);
     status = la.status;
+    if (!hasAccess(status)) firstSendEnds = await firstSendUntil(supabaseAdmin, listingId);
     listingAccess = {
       reason: la.reason,
       canTakeSlot: la.canTakeSlot,
@@ -138,6 +144,7 @@ export async function GET(req: NextRequest) {
     officeAdminName: officeAdminCover?.adminName ?? null,
     officeName: officeAdminCover?.officeName ?? null,
     listingAccess,
+    firstSendUntil: firstSendEnds,
     adminSlots,
     coveredBoats,
   });

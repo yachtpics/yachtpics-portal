@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 import { assertListingAccess } from "@/lib/assertListingAccess";
-import { claimListingTool } from "@/lib/officeCoverSlots";
+import { claimFirstSendTool } from "@/lib/firstSendServer";
 import { logEmail } from "@/lib/logEmail";
 import { signVideoUrl } from "@/lib/videoUrls";
 import { demoGuard } from "@/lib/demoServer";
@@ -98,8 +98,9 @@ export async function POST(req: NextRequest) {
     // company admin's plan — src/lib/officeCoverSlots.ts). On a boat that is
     // waiting for a slot, the paying admin's (or her assistant's) send takes
     // it here. Expired brokers can still download delivered photos — that's
-    // always free — but not send to clients.
-    const tool = await claimListingTool(supabaseAdmin, listingId, user.id);
+    // always free — but not send to clients. Exception: a boat in its 7-day
+    // first-send window (src/lib/firstSendWindow.ts).
+    const tool = await claimFirstSendTool(supabaseAdmin, listingId, user.id);
     if (!tool.allowed) {
       return NextResponse.json(
         { error: tool.error ?? "Sending listings to clients is included with every plan, from $29 a month — see Billing. Downloading delivered photos always stays free." },

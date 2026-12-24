@@ -8,6 +8,7 @@ import { withVideoUrls } from "@/lib/videoUrls";
 import { signOriginalPaths } from "@/lib/photoStore";
 import { booksServiceClient, lookupBillingStaff } from "@/lib/books/staff";
 import { ownerHasAccess } from "@/lib/publicSlideshow";
+import { firstSendAdminLine } from "@/lib/firstSendWindow";
 
 type DownloadProfile = { first_name: string | null; last_name: string | null; display_email: string | null };
 type DownloadRecord = {
@@ -255,8 +256,15 @@ export default async function AdminListingPage({ params, searchParams }: { param
     console.warn(`[admin-listing] owner access check failed: ${e instanceof Error ? e.message : String(e)}`);
   }
 
+  // First-send window, one grey line. Read on its own so a missing column
+  // (migration 20261223 not applied yet) can't take the page down.
+  const { data: firstSend, error: firstSendErr } = await serviceSupabase
+    .from("listings").select("first_send_until").eq("id", params.id).maybeSingle();
+  const firstSendLine = firstSendErr ? null : firstSendAdminLine(firstSend?.first_send_until);
+
   return (
     <AdminListingDetail
+      firstSendLine={firstSendLine}
       ownerLinkLive={ownerLinkLive}
       listing={listing as any}
       photos={photosWithUrls}

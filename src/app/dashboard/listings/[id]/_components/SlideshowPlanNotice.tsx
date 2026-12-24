@@ -3,11 +3,24 @@
 import Link from "next/link";
 import { BILLING_PATH, PLAN_GATE_LINE, PLAN_GATE_LINK } from "@/lib/planValue";
 import { hasAccess, noPlanHeadline } from "@/lib/subscriptionAccess";
+import { firstSendEndLabel } from "@/lib/firstSendWindow";
 import type { LoadedListing } from "./useBrokerListing";
 
 /** A published slideshow without a plan: what still works, and what's off. */
 export default function SlideshowPlanNotice({ m }: { m: LoadedListing }) {
-  const { listing, assistantGate, accessStatus } = m;
+  const { listing, assistantGate, accessStatus, slideshowOpen, firstSendUntil } = m;
+  // In the boat's first-send window the slideshow works, so say until when.
+  if (slideshowOpen && firstSendUntil) {
+    if (!listing.slideshow_published) return null;
+    return (
+      <p className="mt-4 text-sm text-ink-600">
+        {listing.vessel_name ? `${listing.vessel_name}’s` : "This boat’s"} slideshow is live through {firstSendEndLabel(firstSendUntil)}. Send it to a buyer today.{" "}
+        {assistantGate
+          ? `${assistantGate.needs} to stay live after that.`
+          : <Link href={BILLING_PATH} className="font-medium text-ink-900 underline underline-offset-4 hover:text-ink-950">Keep it live with a plan.</Link>}
+      </p>
+    );
+  }
   return (
     <>
       {listing.slideshow_published && assistantGate && (
