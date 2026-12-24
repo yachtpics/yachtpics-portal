@@ -1,5 +1,13 @@
 # Where we are — October 6, 2026
 
+## Music: Charlie isn't happy with it; plan is finished tracks, not more tuning — Dec 24, 2026 · NOTHING CHANGED in the code
+
+- He heard "a lot of harpsichord" in **Coastal Drive**. Cause (measured by a subagent): the synth hook in `composeLivelyLayers` (three detuned saws, fast attack, short notes; the nylon doubles it an octave down in the last section), NOT the guitar. A fix was built (Rhodes hook, sparser guitar) and rendered before / after. **He preferred the original**, so the change was discarded (`git checkout`); nothing was committed. Upbeat, Lift and Sail use the same synth hook.
+- His words: "Not really happy with any of the music but some of it works. Just doesn't have the sound I am looking for. I gave several different samples of what we like but nothing comes close to it." Fable told him plainly why: the music is assembled note by note in code and Claude cannot hear audio, so it won't reach a produced track by tuning. **Stop tuning moods by measurement.**
+- **Direction he chose: try AI-generated finished instrumentals first (Stable Audio), then a human producer buyout if none hit.** Eight prompts were given to him in chat (film ~3:30, reels 45 s, calm 60 s; bass forward, no bells / mallets / harpsichord, evolving arrangements). Free plan caps him at 30-second clips, personal use only, about 10 a month; the lowest paid plan (about $12/month per an Oct 2026 review; confirm on the pricing page) gives full length and a commercial license. He will "deal with this later".
+- **When he comes back with keepers**: they must be generated on a paid plan; get Stability's written answer that tracks may ship inside the Portal for brokers to post on their own channels BEFORE anything goes live (draft the email for him to send from Outlook); then build "finished tracks" playback: bar-mapped smart edit to length (keep intro and real ending), trim-and-fade fallback, several lengths for favorites, one long track for the Listing film in place of the chained one-minute pieces. The current composed moods stay until then.
+- Still open from before: the Tom George / Ulysses reference track (needs an audio clip from his computer).
+
 ## Dec 24, 2026: three things shipped in one push · typecheck clean · `next build` passes · all 18 `scripts/*check*.ts` pass · NOTHING here tried in the running Portal yet
 
 ### A. One Portal credit everywhere + photographer credit only on photos YachtPics uploaded + no broker-only boats on yachtpics.com — LIVE · no migration · Help + PDF updated (17 pages)
