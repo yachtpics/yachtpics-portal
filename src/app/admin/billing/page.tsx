@@ -23,6 +23,8 @@ import OnlinePaymentSettings from "./_components/OnlinePaymentSettings";
 import { loadProcessor, processorView } from "@/lib/books/onlinePayments";
 import InvoicesPanel from "./_components/InvoicesPanel";
 import DashboardPanel from "./_components/DashboardPanel";
+import PaymentsToMatchPanel from "./_components/PaymentsToMatchPanel";
+import { countPendingAlerts, loadBankMatchView, loadBankSettings } from "@/lib/books/bankAlerts";
 import NewInvoiceButton from "./_components/NewInvoiceButton";
 import { buildDashboard, listInvoices, type RangePreset } from "@/lib/books/reports";
 import { isMissingColumn } from "@/lib/books/invoices";
@@ -39,13 +41,15 @@ export const dynamic = "force-dynamic";
  * "not switched on yet" and the rest keeps working.
  */
 
-type Tab = "overview" | "invoices" | "dashboard" | "clients" | "catalog" | "settings";
+type Tab = "overview" | "invoices" | "payments" | "dashboard" | "clients" | "catalog" | "settings";
 // Settings is open to every login since payment reminders (20261108): each
 // login sets its own reminder schedule and online payments there. Everything else on that tab
 // (brands, logins, backups, Zoho re-pull) is still rendered for the owner only.
 const TABS: { key: Tab; label: string; ownerOnly?: boolean }[] = [
   { key: "overview", label: "Overview" },
   { key: "invoices", label: "Invoices" },
+  // Shown only to logins with it switched on (billing_bank_alert_settings, 20261224).
+  { key: "payments", label: "Payments to match" },
   { key: "dashboard", label: "Dashboard" },
   { key: "clients", label: "Clients" },
   { key: "catalog", label: "Catalog" },
@@ -101,10 +105,14 @@ export default async function BillingPage({ searchParams }: { searchParams: { ta
 
   const staff: BillingStaff = found.staff;
   const view: StaffView = { ...staff };
-  const tabs = TABS.filter((t) => !t.ownerOnly || staff.isOwner);
+  // Null before migration 20261224, or for a login without it: the tab stays hidden.
+  const bank = await loadBankSettings(admin, staff.profileId);
+  const bankOn = !!bank && bank.enabled;
+  const waiting = bankOn ? await countPendingAlerts(admin, staff.profileId) : 0;
+  const tabs = TABS.filter((t) => (!t.ownerOnly || staff.isOwner) && (t.key !== "payments" || bankOn));
   const tab: Tab = tabs.some((t) => t.key === searchParams.tab) ? (searchParams.tab as Tab) : "invoices";
   const brand: BrandKey = staff.brands.indexOf(searchParams.brand as BrandKey) !== -1 ? (searchParams.brand as BrandKey) : staff.brands[0] ?? "yachtpics";
-  const qs = (t: Tab) => `/admin/billing?tab=${t}${staff.brands.length > 1 && t !== "invoices" && t !== "dashboard" ? `&brand=${brand}` : ""}`;
+  const qs = (t: Tab) => `/admin/billing?tab=${t}${staff.brands.length > 1 && t !== "invoices" && t !== "payments" && t !== "dashboard" ? `&brand=${brand}` : ""}`;
 
   let content: React.ReactNode = null;
 
@@ -205,6 +213,14 @@ export default async function BillingPage({ searchParams }: { searchParams: { ta
     ) : (
       <InvoicesPanel rows={rows} staff={view} defaultBrand={brand} />
     );
+  }
+
+  if (tab === "payments" && bank) {
+    try {
+      content = <PaymentsToMatchPanel view={await loadBankMatchView(admin, staff, bank)} />;
+    } catch (e) {
+      content = <Card><CardBody><p className="text-sm text-ink-600">Payments to match couldn&apos;t load: {e instanceof Error ? e.message : "unknown error"}</p></CardBody></Card>;
+    }
   }
 
   if (tab === "dashboard") {
@@ -341,10 +357,13 @@ export default async function BillingPage({ searchParams }: { searchParams: { ta
               }`}
             >
               {t.label}
+              {t.key === "payments" && waiting > 0 && (
+                <span className="ml-1.5 inline-flex min-w-[1.25rem] justify-center rounded-full bg-accent-500 px-1.5 text-xs font-semibold tabular-nums text-ink-950" aria-label={`${waiting} waiting`}>{waiting}</span>
+              )}
             </Link>
           ))}
         </nav>
-        {staff.brands.length > 1 && tab !== "settings" && tab !== "invoices" && tab !== "dashboard" && (
+        {staff.brands.length > 1 && tab !== "settings" && tab !== "invoices" && tab !== "payments" && tab !== "dashboard" && (
           <div className="inline-flex rounded-ctl border border-hairline-strong bg-white p-0.5 self-start" role="group" aria-label="Brand">
             {staff.brands.map((k) => (
               <Link

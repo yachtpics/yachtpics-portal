@@ -1,5 +1,9 @@
 import { CANONICAL_PHOTO_ORDER, categoryRank, orderPhotos } from "@/lib/photoOrder";
-import { FILM_CAP, FILM_DISSOLVE, FILM_HOLD, FILM_TITLE_SEC, type FilmMode } from "./config";
+import {
+  FILM_CAP, FILM_CARD_SEC, FILM_CREDIT_SEC, FILM_DISSOLVE, FILM_HOLD, FILM_TITLE_SEC, TRANSITION_SEC, type FilmMode, type FilmTransitions, type Transition,
+} from "./config";
+import { chooseMoves, type MoveKind } from "./motion";
+import { chooseTransitions } from "./transitions";
 
 /**
  * Which photos a listing film plays, in what order and for how long. Pure, so
@@ -24,10 +28,15 @@ export type FilmItem = {
   id: string;
   area: string;
   section: FilmSection;
-  /** Seconds from the start of the film; the dissolve into this photo begins here. */
+  /** Seconds from the start of the film; the transition into this photo begins here. */
   start: number;
-  /** Seconds until the next photo starts (or the film ends). They add up to the total. */
+  /** Seconds until the next photo (or the closing card, or the end) starts. They add up to `photosSec`. */
   duration: number;
+  /** How the film gets to this photo from the one before; null for the first. */
+  into: Transition | null;
+  move: MoveKind;
+  /** Seconds from `start` until it is gone, the transition out included: how long its move takes. */
+  onScreen: number;
 };
 
 export type LeftOutReason = "hidden" | "crew" | "length" | "removed";
@@ -35,6 +44,9 @@ export type LeftOut = { id: string; area: string; reason: LeftOutReason };
 
 export type FilmPlan = {
   items: FilmItem[];
+  /** Where the photos end. A closing card starts here. */
+  photosSec: number;
+  /** The whole film, closing card included. */
   totalSec: number;
   /** Photos per area, in the order the areas first appear. */
   areas: { area: string; count: number }[];
@@ -50,6 +62,12 @@ export type FilmPlanOptions = {
   manual?: boolean;
   /** Photos taken out of this film by hand. Nothing takes their place. */
   removed?: string[];
+  /** From the listing: the same listing and settings always give the same moves and transitions. */
+  seed?: number;
+  transitions?: FilmTransitions;
+  /** Branded: a small credit after the opening title, a card after the last photo. */
+  credit?: boolean;
+  card?: boolean;
 };
 
 /** Off-the-boat shots, best first: the reel's own list (UNDERWAY_LEAD, src/lib/reelService.ts). */
@@ -189,7 +207,7 @@ function arrange(body: FilmPhoto[], queue: FilmPhoto[]): FilmPhoto[] {
 }
 
 export function planListingFilm(photos: FilmPhoto[], opts: FilmPlanOptions): FilmPlan {
-  const { mode, heroId = null, manual = false, removed = [] } = opts;
+  const { mode, heroId = null, manual = false, removed = [], seed = 0, transitions = "mixed", credit = false, card = false } = opts;
   const cap = FILM_CAP[mode];
   const leftOut: LeftOut[] = [];
   const drop = (p: FilmPhoto, reason: LeftOutReason) => leftOut.push({ id: p.id, area: areaName(p.category), reason });
@@ -232,18 +250,26 @@ export function planListingFilm(photos: FilmPhoto[], opts: FilmPlanOptions): Fil
   };
   const sequence = arrange(pickedBody.filter(kept), pickedRuns.filter(kept));
 
-  // ── For how long ──
+  // ── For how long, and how one becomes the next ──
+  // Photos change at the same moments whatever the transitions: a longer one
+  // takes its time from the hold, so the length and the music never move.
+  const shots = sequence.map((p) => ({ id: p.id, area: areaName(p.category), section: sectionOf(p.category) }));
+  const into = chooseTransitions(shots, transitions, seed);
+  const moves = chooseMoves(shots, seed);
   let at = 0;
-  const items = sequence.map((p, i): FilmItem => {
-    const duration = i === 0 || i === sequence.length - 1 ? FILM_TITLE_SEC : FILM_HOLD + FILM_DISSOLVE;
-    const item = { id: p.id, area: areaName(p.category), section: sectionOf(p.category), start: round3(at), duration };
+  const items = shots.map((shot, i): FilmItem => {
+    const last = i === shots.length - 1;
+    const duration = (i === 0 || last ? FILM_TITLE_SEC : FILM_HOLD + FILM_DISSOLVE) + (i === 0 && credit ? FILM_CREDIT_SEC : 0);
+    const out = last ? (card ? FILM_DISSOLVE : 0) : TRANSITION_SEC[into[i + 1] ?? "crossfade"];
+    const item = { ...shot, start: round3(at), duration, into: into[i], move: moves[i], onScreen: duration + out };
     at += duration;
     return item;
   });
 
   return {
     items,
-    totalSec: round3(at),
+    photosSec: round3(at),
+    totalSec: round3(at + (card && items.length > 0 ? FILM_CARD_SEC : 0)),
     areas: groupByArea(sequence).map((g) => ({ area: g.area, count: g.photos.length })),
     leftOut,
     capNote: mode === "every" && cut.length > 0
@@ -253,6 +279,11 @@ export function planListingFilm(photos: FilmPhoto[], opts: FilmPlanOptions): Fil
 }
 
 function round3(n: number): number { return Math.round(n * 1000) / 1000; }
+
+/** When the picture changes: every photo after the first, and the closing card. The music lands on these. */
+export function filmCuts(p: FilmPlan): number[] {
+  return p.items.slice(1).map((i) => i.start).concat(p.totalSec > p.photosSec ? [p.photosSec] : []);
+}
 
 /** "3:30" */
 export function clock(sec: number): string {

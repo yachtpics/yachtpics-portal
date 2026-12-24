@@ -154,7 +154,7 @@ eq("nobody to name: no block over a bare number", creditBlock({ ...pat, name: ""
 eq("no card: no block", creditBlock(null), null);
 eq("our contact line", [yachtpicsContact("charlie"), yachtpicsContact("samantha")], [["561-602-9710", "yachtpics.com"], ["561-252-1488", "yachtpics.com"]]);
 eq("branded caption credits the broker, then the Portal", draftCaption(full, pat, true),
-  "Family Tradition\n2019 Viking 72 Convertible \u00b7 72\u2032\nPalm Beach, Florida\n\nPresented by Pat Kelly, HMY Yachts.\nDelivered through the YachtPics Portal.");
+  "Family Tradition\n2019 Viking 72 Convertible \u00b7 72\u2032\nPalm Beach, Florida\n\nPresented by Pat Kelly, HMY Yachts.\nPowered by the YachtPics Portal.");
 ok("a broker's own caption has no Portal line", draftCaption(full, pat).indexOf("Portal") < 0);
 
 const two = [{ id: "o", name: "Pat Kelly", isOwner: true }, { id: "c", name: "John Varga", isOwner: false }];

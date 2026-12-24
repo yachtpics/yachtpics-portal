@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createServerClient } from "@/lib/supabase/server";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 type Ok = { admin: SupabaseClient; userId: string; brokerageId: string; error?: undefined };
 type Err = { error: NextResponse; admin?: undefined; userId?: undefined; brokerageId?: undefined };
@@ -57,7 +58,7 @@ export function inviteEmailHtml(opts: { firstName: string; brokerageName: string
         <a href="https://portal.yachtpics.com/auth/login" style="display:inline-block;background:#c39e4e;color:#050b14;text-decoration:none;font-weight:600;font-size:15px;padding:14px 28px;border-radius:8px;">Log In to Your Portal &rarr;</a>
         <p style="margin:24px 0 0;font-size:13px;color:#9ca3af;line-height:1.6;">Once logged in you can update your password from your profile settings.</p>
       </div>
-      <div style="padding:24px 40px;border-top:1px solid #f3f4f6;"><p style="margin:0;font-size:11px;color:#d1d5db;">&copy; ${new Date().getFullYear()} YachtPics. All rights reserved.</p></div>
+      <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">${portalCreditHtml(6)}<p style="margin:0;font-size:11px;color:#d1d5db;">&copy; ${new Date().getFullYear()} YachtPics. All rights reserved.</p></div>
     </div>
   </body></html>`;
 }

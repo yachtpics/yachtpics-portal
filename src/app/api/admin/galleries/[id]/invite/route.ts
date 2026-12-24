@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { logEmail } from "@/lib/logEmail";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 export const runtime = "nodejs";
 
@@ -38,6 +39,7 @@ function inviteHtml(opts: { firstName: string; galleryTitle: string; email: stri
         <p style="margin:24px 0 0;font-size:13px;color:#9ca3af;line-height:1.6;">From your gallery you can watch the slideshow, share it, and download the photos and videos.</p>
       </div>
       <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
+        ${portalCreditHtml(6)}
         <p style="margin:0;font-size:11px;color:#d1d5db;">&copy; ${new Date().getFullYear()} YachtPics. All rights reserved.</p>
       </div>
     </div>

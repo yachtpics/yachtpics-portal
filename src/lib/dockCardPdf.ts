@@ -9,7 +9,7 @@
 // an ivory panel with the broker's logo, name, brokerage and contact on the
 // left and the QR code on the right (ivory keeps any logo legible and gives
 // the code a clean quiet zone); a thin footer with the show and a discreet
-// "YachtPics Portal".
+// "Powered by the YachtPics Portal".
 //
 // Everyday ("evergreen") variant (Nov 1): no show. Leave showName/showShort/
 // showDates out and the card is not tied to a date — the QR caption moves
@@ -24,6 +24,7 @@ import {
   rectangle, setCharacterSpacing, type PDFFont, type PDFImage, type PDFPage, type RGB,
 } from "pdf-lib";
 import QRCode from "qrcode";
+import { PORTAL_CREDIT } from "@/lib/yachtpicsBrand";
 
 export type DockCardSize = "5x7" | "letter";
 
@@ -62,7 +63,7 @@ const TEXT_MUTED = rgb(91 / 255, 101 / 255, 115 / 255); // #5b6573
 const ON_DARK = rgb(1, 1, 1);
 const ON_DARK_SOFT = rgb(201 / 255, 206 / 255, 214 / 255); // #c9ced6
 const FOOTER_TEXT = rgb(138 / 255, 147 / 255, 160 / 255);  // #8a93a0
-const FOOTER_MARK = rgb(91 / 255, 101 / 255, 115 / 255);   // #5b6573
+const FOOTER_MARK = rgb(122 / 255, 132 / 255, 146 / 255);  // #7a8492 (reads on a broker's own ground too)
 
 function hexToRgb(hex: string | null | undefined): { c: RGB; lum: number } | null {
   if (!hex) return null;
@@ -252,26 +253,29 @@ export async function buildDockCardPdf(input: DockCardInput): Promise<Uint8Array
   }
 
   // Footer: the show, small; the Portal mark, smaller.
-  const mark = "YachtPics Portal";
+  const mark = PORTAL_CREDIT;
+  const markTrack = 0.2 * u;
   const markSize = 6 * u;
-  const markW = widthOf(mark, sans, markSize, 0.6 * u);
+  const markW = widthOf(mark, sans, markSize, markTrack);
   const footY = footerH / 2 - 2.2 * u;
   if (evergreen) {
     // The call to action, right-aligned under the code, in the accent; the
     // Portal mark quietly on the left.
-    drawTracked(page, mark, { x: m, y: footY, size: markSize, font: sans, color: FOOTER_MARK, tracking: 0.6 * u });
+    drawTracked(page, mark, { x: m, y: footY, size: markSize, font: sans, color: FOOTER_MARK, tracking: markTrack });
     const ctaMax = W - 2 * m - markW - 12 * u;
     const cta = fitText("SCAN FOR EVERY PHOTO AND THE VIDEO", sansBold, ctaMax, 6.5 * u, 5 * u, 1.2 * u);
     drawTracked(page, cta.text, { x: W - m - widthOf(cta.text, sansBold, cta.size, 1.2 * u), y: footY, size: cta.size, font: sansBold, color: accent, tracking: 1.2 * u });
     return doc.save();
   }
-  drawTracked(page, mark, { x: W - m - markW, y: footY, size: markSize, font: sans, color: FOOTER_MARK, tracking: 0.6 * u });
+  drawTracked(page, mark, { x: W - m - markW, y: footY, size: markSize, font: sans, color: FOOTER_MARK, tracking: markTrack });
   const showMax = W - 2 * m - markW - 12 * u;
   const longShow = `${pdfSafe(input.showName)}  ·  ${pdfSafe(input.showDates)}`.toUpperCase();
   const shortShow = `${pdfSafe(input.showShort)}  ·  ${pdfSafe(input.showDates)}`.toUpperCase();
   const showText = widthOf(longShow, sans, 6.5 * u, 1 * u) <= showMax ? longShow : shortShow;
-  const sf = fitText(showText, sans, showMax, 6.5 * u, 5 * u, 1 * u);
-  drawTracked(page, sf.text, { x: m, y: footY, size: sf.size, font: sans, color: FOOTER_TEXT, tracking: 1 * u });
+  // The dates are never cut short: a long show name closes up its letters first.
+  const showTrack = widthOf(showText, sans, 5 * u, 1 * u) <= showMax ? 1 * u : 0.3 * u;
+  const sf = fitText(showText, sans, showMax, 6.5 * u, 5 * u, showTrack);
+  drawTracked(page, sf.text, { x: m, y: footY, size: sf.size, font: sans, color: FOOTER_TEXT, tracking: showTrack });
 
   return doc.save();
 }

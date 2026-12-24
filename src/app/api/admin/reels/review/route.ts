@@ -5,6 +5,8 @@ import { signReviewPhotos } from "@/lib/reviewReelServer";
 import {
   etMidnightUtc, isTestBroker, isYmd, nextDay, pickProfilePhoto, type ReviewBoat,
 } from "@/lib/reviewReel";
+import { isYachtPicsUpload } from "@/lib/photoCredit";
+import { yachtPicsUploaderIds } from "@/lib/photoCreditServer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +19,7 @@ type ListingRow = {
 };
 type PhotoRow = {
   id: string; listing_id: string; storage_path: string; category: string | null; display_order: number | null;
-  filename: string | null; derivatives_at: string | null; thumb_at: string | null; storage_backend: string | null;
+  filename: string | null; derivatives_at: string | null; thumb_at: string | null; storage_backend: string | null; uploaded_by: string | null;
 };
 type BrokerRow = { id: string; first_name: string | null; last_name: string | null; display_email: string | null };
 
@@ -65,7 +67,7 @@ export async function GET(req: NextRequest) {
     ((data ?? []) as BrokerRow[]).forEach((b) => { brokers[b.id] = b; });
   }
 
-  let pocket = 0, test = 0, noPhotos = 0;
+  let pocket = 0, test = 0, noPhotos = 0, notOurs = 0;
   const listings = all.filter((l) => {
     if (l.showcase_opt_out) { pocket++; return false; }
     const b = brokers[l.broker_id];
@@ -74,18 +76,29 @@ export async function GET(req: NextRequest) {
   });
 
   // Visible photos for those listings, a page at a time (a year is ~20k rows).
+  // Only YachtPics' own uploads count: the reel says "photographed by YachtPics"
+  // (src/lib/photoCredit.ts). A boat with only the broker's photos is left out.
+  let admins: string[];
+  try { admins = await yachtPicsUploaderIds(svc); } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Couldn’t read who uploaded the photos." }, { status: 500 });
+  }
+  const hasPhotos: Record<string, true> = {};
   const photosBy: Record<string, PhotoRow[]> = {};
   const ids = listings.map((l) => l.id);
   for (let i = 0; i < ids.length; i += 40) {
     const chunk = ids.slice(i, i + 40);
     for (let page = 0; ; page++) {
       const { data, error } = await svc.from("photos")
-        .select("id, listing_id, storage_path, category, display_order, filename, derivatives_at, thumb_at, storage_backend")
+        .select("id, listing_id, storage_path, category, display_order, filename, derivatives_at, thumb_at, storage_backend, uploaded_by")
         .in("listing_id", chunk).eq("is_visible", true)
         .order("id").range(page * 1000, page * 1000 + 999);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       const rows = (data ?? []) as PhotoRow[];
-      rows.forEach((p) => { (photosBy[p.listing_id] = photosBy[p.listing_id] ?? []).push(p); });
+      rows.forEach((p) => {
+        hasPhotos[p.listing_id] = true;
+        if (!isYachtPicsUpload(p.uploaded_by, admins)) return;
+        (photosBy[p.listing_id] = photosBy[p.listing_id] ?? []).push(p);
+      });
       if (rows.length < 1000) break;
     }
   }
@@ -93,7 +106,7 @@ export async function GET(req: NextRequest) {
   const picked: { l: ListingRow; photo: PhotoRow | null; count: number }[] = [];
   listings.forEach((l) => {
     const ordered = orderPhotos(photosBy[l.id] ?? [], { manual: l.photo_order_manual === true, heroId: l.hero_photo_id });
-    if (ordered.length === 0) { noPhotos++; return; }
+    if (ordered.length === 0) { if (hasPhotos[l.id]) notOurs++; else noPhotos++; return; }
     picked.push({ l, photo: pickProfilePhoto(ordered, l.hero_photo_id), count: ordered.length });
   });
 
@@ -121,8 +134,8 @@ export async function GET(req: NextRequest) {
   // The period's real total: every boat shot (pocket listings included —
   // they were photographed too), minus test accounts. The opening card and
   // caption say this number, not how many made the cut for the reel.
-  const totalShot = all.length - test;
-  return NextResponse.json({ boats, noProfile, totalShot, excluded: { pocket, test, noPhotos, noProfile: noProfile.length } });
+  const totalShot = all.length - test - notOurs;
+  return NextResponse.json({ boats, noProfile, totalShot, excluded: { pocket, test, noPhotos, notOurs, noProfile: noProfile.length } });
 }
 
 // No fetch made while answering this route is ever served from the Next.js

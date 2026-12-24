@@ -6,6 +6,7 @@ import { safeNextPath } from "@/lib/safeNext";
 import { demoUserIds } from "@/lib/demoServer";
 import { continueUrl } from "@/lib/authLinks";
 import { rateLimited } from "@/lib/simpleRateLimit";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 /**
  * Passwordless sign-in. The broker types their email, we generate a one-time
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
       "      <p style=\"margin:0;font-size:13px;color:#9ca3af;line-height:1.6;\">If you didn&apos;t request this, you can safely ignore this email — nobody can access your account without clicking the link above.</p>",
       "    </div>",
       "    <div style=\"padding:24px 40px;border-top:1px solid #f3f4f6;\">",
-      "      <p style=\"margin:0;font-size:12px;color:#c5cbd2;\">Powered by <a href=\"https://yachtpics.com\" style=\"color:#c5cbd2;text-decoration:none;\">YachtPics</a></p>",
+      "      " + portalCreditHtml(),
       "    </div>",
       "  </div>",
       "</body>",

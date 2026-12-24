@@ -29,7 +29,7 @@ import {
   type BlurScrollOptions, type ScrollLayout,
 } from "@/lib/reelBlurScroll";
 import {
-  YACHTPICS_CARD, YACHTPICS_COLORS, YACHTPICS_PHONES,
+  PORTAL_CREDIT, YACHTPICS_CARD, YACHTPICS_COLORS, YACHTPICS_PHONES,
   type BrokerCard, type YpPhone,
 } from "@/lib/yachtpicsBrand";
 import { reelPromoActive, reelPromoCountdown, reelPromoEndsOn } from "@/lib/reelPromo";
@@ -51,6 +51,7 @@ import {
 // render(), and only when a Walkthrough render starts.
 import type { DepthMotion } from "@/lib/depthMotion";
 import { fitSelectionToCap, liveMemory, type TrimMemory } from "@/lib/reelSelection";
+import { chosenAreOurs, notOursNote, type MediaCredit } from "@/lib/photoCredit";
 
 export type { ClipSource, ClipLength } from "@/lib/reelClips";
 
@@ -251,7 +252,7 @@ function socialCaption(listing: ListingData, broker: BrokerCard | null): string 
   if (specLine) lines.push(specLine);
   if (listing.location) lines.push(listing.location);
   if (broker?.name) lines.push(`Presented by ${broker.name}${broker.brokerage ? `, ${broker.brokerage}` : ""}.`);
-  return (lines.length ? lines.join("\n") + "\n\n" : "") + "Delivered through the YachtPics Portal.";
+  return (lines.length ? lines.join("\n") + "\n\n" : "") + `${PORTAL_CREDIT}.`;
 }
 
 
@@ -366,6 +367,13 @@ export type ReelSource = {
    * size each photograph is decoded at. It can only ever lower them.
    */
   budget?: { maxPhotos: number; longEdgeScale: number; maxClips?: number };
+  /**
+   * Who uploaded the listing's media (admins only; src/lib/photoCredit.ts): a
+   * reel branded as YachtPics says "Photographed by" only over our own photos.
+   * Null = couldn't be read, so it doesn't. Left out (the Studio: files off
+   * the admin's own device) = ours.
+   */
+  mediaCredit?: MediaCredit | null;
   /** The listing's videos, offered as clips. Absent or empty: no listing clips. */
   videos?: ReelVideo[];
   /** The Studio: offer "Add clip" from a video file on this device. */
@@ -801,6 +809,12 @@ export default function ReelMaker({
   }, [photos, clipItems, chosen, clipsBlocked, auto?.videoFirst]);
 
   const photoCount = useMemo(() => selectedPhotos.filter((p) => !p.clip).length, [selectedPhotos]);
+  /** Everything in this reel is a YachtPics upload, so our own ad may say we photographed her. */
+  const photographedByUs = source.mediaCredit === undefined || chosenAreOurs(
+    source.mediaCredit,
+    selectedPhotos.filter((p) => !p.clip).map((p) => p.id),
+    selectedPhotos.map((p) => p.clip?.videoId).filter((v): v is string => !!v)
+  );
   const clipSeconds = useMemo(
     () => selectedPhotos.reduce((a, p) => a + (p.clip ? p.clip.lengthSec : 0), 0),
     [selectedPhotos],
@@ -1916,7 +1930,7 @@ export default function ReelMaker({
       // screen either way.
       // A YachtPics ad with no headline of its own leads with the byline.
       const usingHeadline = useHeadline && headline.trim().length > 0;
-      const lead = usingHeadline ? headline.trim() : yp ? "Photographed by YachtPics" : null;
+      const lead = usingHeadline ? headline.trim() : yp && photographedByUs ? "Photographed by YachtPics" : null;
       const maker = lead ?? builder;
       const specBits = (free ? [
         // The second line sits where the builder would, the detail where the
@@ -2529,7 +2543,7 @@ export default function ReelMaker({
 
       const drawEndCard = (alpha: number) => {
         // Shared with the admin In Review reel (src/lib/reelEndCard.ts).
-        drawReelEndCard(ctx, { W, H, sc, alpha, st, serifFamily, sans, name, builder, logo, yp, broker, card });
+        drawReelEndCard(ctx, { W, H, sc, alpha, st, serifFamily, sans, name, builder, logo, yp, photographed: photographedByUs, broker, card });
       };
 
       /**
@@ -3927,8 +3941,11 @@ export default function ReelMaker({
             )}
           </div>
           <p className="text-xs text-ink-400 mt-1.5">
-            Our logo and colors; &ldquo;Photographed by YachtPics&rdquo; over the opening frame unless you write a headline. The end card credits the broker first — name, brokerage, phone, email — then &ldquo;Powered by the YachtPics Portal&rdquo;, the number you pick, and &ldquo;Your listings, delivered like this.&rdquo; For our own Instagram and Facebook — download it or send it to your phone; it can&rsquo;t be added to the listing.
+            Our logo and colors; &ldquo;Photographed by YachtPics&rdquo; over the opening frame when the photos are ours, unless you write a headline. The end card credits the broker first — name, brokerage, phone, email — then &ldquo;{PORTAL_CREDIT}&rdquo;, the number you pick, and &ldquo;Your listings, delivered like this.&rdquo; For our own Instagram and Facebook — download it or send it to your phone; it can&rsquo;t be added to the listing.
           </p>
+          {ypBrand && !photographedByUs && selectedPhotos.length > 0 && (
+            <p className="text-xs text-warn-800 mt-1.5">{notOursNote(source.mediaCredit ?? null)}</p>
+          )}
         </div>
       )}
 

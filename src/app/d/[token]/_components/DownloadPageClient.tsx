@@ -42,11 +42,14 @@ export default function DownloadPageClient({
   vesselName,
   photos,
   videos = [],
+  mediaByYachtPics,
 }: {
   token: string;
   vesselName: string;
   photos: Photo[];
   videos?: Video[];
+  /** Everything behind the link is a YachtPics upload: only then is ownership claimed. */
+  mediaByYachtPics: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -355,10 +358,9 @@ export default function DownloadPageClient({
         {/* Copyright notice */}
         <div className="mt-8 border-t border-hairline pt-5">
           <p className="text-xs text-ink-500 leading-relaxed max-w-2xl">
-            All photos are the intellectual property of YachtPics and are licensed solely to
-            advertise this specific vessel. They may not be transferred, resold, sublicensed, or
-            used by any other party without written permission from YachtPics. © {new Date().getFullYear()} YachtPics.
-            All rights reserved.
+            {mediaByYachtPics
+              ? `All photos are the intellectual property of YachtPics and are licensed solely to advertise this specific vessel. They may not be transferred, resold, sublicensed, or used by any other party without written permission from YachtPics. © ${new Date().getFullYear()} YachtPics. All rights reserved.`
+              : "Photos and videos are provided for your use. Please don\u2019t share or redistribute them without permission."}
           </p>
         </div>
         <PresentedThrough className="mt-6 pb-2" />

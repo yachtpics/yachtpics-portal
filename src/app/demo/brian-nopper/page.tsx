@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 import { signOriginalPaths } from "@/lib/photoStore";
+import { PORTAL_CREDIT, PORTAL_CREDIT_URL } from "@/lib/yachtpicsBrand";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -158,7 +159,7 @@ export default async function BrianNopperDemoSite() {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={hero.cover}
-              alt={`${hero.vessel_name ?? "Yacht"} — yacht photography by YachtPics`}
+              alt={`${hero.vessel_name ?? "Yacht"} — yacht photography`}
               className="absolute inset-0 h-full w-full object-cover opacity-90"
             />
           )}
@@ -233,7 +234,7 @@ export default async function BrianNopperDemoSite() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={b.cover}
-                    alt={`${b.vessel_name ?? "Yacht"} — ${fmtTitle(b)} yacht photography by YachtPics`}
+                    alt={`${b.vessel_name ?? "Yacht"} — ${fmtTitle(b)} yacht photography`}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-slow ease-quiet group-hover:scale-[1.03]"
                   />
@@ -345,10 +346,7 @@ export default async function BrianNopperDemoSite() {
             <p className="text-xs mt-1">HMY Yachts</p>
           </div>
           <p className="text-xs">
-            Photography &amp; site by{" "}
-            <a href="https://yachtpics.com" className="text-accent-300 hover:underline">
-              YachtPics
-            </a>
+            <a href={PORTAL_CREDIT_URL} className="hover:text-white/80">{PORTAL_CREDIT}</a>
           </p>
         </div>
       </footer>

@@ -57,16 +57,17 @@ const LOG_KEEP = 200;
 
 const REPUBLISH_PAGE = 25;
 
-async function republishOne(svc: SupabaseClient, listingId: string): Promise<string | null> {
+/** "skipped" = only the broker's own photos: nothing touched, what is live stays as it is. */
+async function republishOne(svc: SupabaseClient, listingId: string): Promise<{ error: string; skipped?: boolean } | null> {
   await svc.from("listings").update({ publish_to_site: true }).eq("id", listingId);
   const built = await buildListingFiles(listingId);
-  if ("error" in built) return built.error;
+  if ("error" in built) return { error: built.error, skipped: built.brokerOnly === true };
   if (built.photosBackend !== "r2") await markSitePhotosBackend(listingId, "supabase");
   const res = await uploadFiles(built.files);
   if (!res.error && built.photosBackend === "r2") await markSitePhotosBackend(listingId, "r2");
   if (res.error) {
     await svc.from("listings").update({ publish_to_site: false, published_at: null }).eq("id", listingId);
-    return res.error;
+    return { error: res.error };
   }
   return null;
 }
@@ -82,7 +83,7 @@ function liveBoatsQuery(svc: SupabaseClient, head = false) {
 
 const republishSite: JobHandler = async (job, { svc, deadlineMs }) => {
   if (!ftpConfigured()) throw new JobFatalError("FTP is not configured — nothing can be published.");
-  const cur = (job.cursor ?? {}) as { lastId?: string };
+  const cur = (job.cursor ?? {}) as { lastId?: string; skipped?: number };
 
   let total: number | undefined;
   if (job.total == null) {
@@ -99,6 +100,7 @@ const republishSite: JobHandler = async (job, { svc, deadlineMs }) => {
   let lastId = cur.lastId;
   let done = 0;
   let failed = 0;
+  let skipped = cur.skipped ?? 0;
   const log: string[] = [];
   let slowest = 10_000;
   let processed = 0;
@@ -108,15 +110,18 @@ const republishSite: JobHandler = async (job, { svc, deadlineMs }) => {
     if (processed > 0 && Date.now() + slowest * 1.2 > deadlineMs) break;
     const t0 = Date.now();
     const name = boat.vessel_name || "Untitled";
-    let err: string | null;
+    let err: { error: string; skipped?: boolean } | null;
     try {
       err = await republishOne(svc, boat.id);
     } catch (e) {
-      err = e instanceof Error ? e.message : String(e);
+      err = { error: e instanceof Error ? e.message : String(e) };
     }
-    if (err) {
+    if (err?.skipped) {
+      skipped++;
+      log.push(`${name} — skipped, its live page was left as it is: ${err.error}`);
+    } else if (err) {
       failed++;
-      log.push(`${name} — failed: ${err}`);
+      log.push(`${name} — failed: ${err.error}`);
     } else {
       done++;
       log.push(`${name} — published`);
@@ -127,8 +132,8 @@ const republishSite: JobHandler = async (job, { svc, deadlineMs }) => {
   }
 
   const finished = boats.length < REPUBLISH_PAGE && processed === boats.length;
-  if (finished) log.push(`Finished — ${job.done + done} published${job.failed + failed ? `, ${job.failed + failed} failed` : ""}.`);
-  return { cursor: { lastId }, done, failed, total, log, finished };
+  if (finished) log.push(`Finished — ${job.done + done} published${job.failed + failed ? `, ${job.failed + failed} failed` : ""}${skipped ? `, ${skipped} skipped (only the broker’s own photos; still live, for you to decide)` : ""}.`);
+  return { cursor: { lastId, skipped }, done, failed, total, log, finished };
 };
 
 // ─── derivatives_backfill ───────────────────────────────────────────────────

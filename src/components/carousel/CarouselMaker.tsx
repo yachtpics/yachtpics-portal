@@ -27,6 +27,7 @@ import type { CarouselSource } from "@/lib/carousel/source";
 import PhotoPicker from "./PhotoPicker";
 import SlidePreview from "./SlidePreview";
 import { usePhotoBitmaps } from "./usePhotoBitmaps";
+import { chosenAreOurs, fetchMediaCredit, notOursNote, type MediaCredit } from "@/lib/photoCredit";
 
 /**
  * Carousel: the listing's photos as a set of finished Instagram slides and a
@@ -154,14 +155,23 @@ export default function CarouselMaker({ listingId, source, viewer, onCreditChang
     }
     return { kind: "photo", image, label: slideLabel(photos.filter((p) => p.id === id)[0]?.category) };
   }), [ids, status, bitmap, cover, focus, listing, photos, yp, marks, look]);
+  // Our own ad says "Photographed for" only when every photo in it is ours.
+  const [media, setMedia] = useState<MediaCredit | null | undefined>(undefined);
+  useEffect(() => {
+    if (!viewer.isAdmin) return;
+    let live = true;
+    void fetchMediaCredit(listingId).then((m) => { if (live) setMedia(m); });
+    return () => { live = false; };
+  }, [viewer.isAdmin, listingId]);
+  const photographed = chosenAreOurs(media ?? null, ids);
   const contactSlide = useMemo<CarouselSlide>(
     () => (yp && marks
-      ? { kind: "yachtpics", logo: marks[yachtpicsMark(CAROUSEL_PALETTE[look].ground)].card, contact: yachtpicsContact(ypPhone), credit: creditBlock(broker) }
+      ? { kind: "yachtpics", logo: marks[yachtpicsMark(CAROUSEL_PALETTE[look].ground)].card, contact: yachtpicsContact(ypPhone), credit: creditBlock(broker), photographed }
       : { kind: "contact", card: broker, logo: logo.image, logoPlate: logo.plate[look] }),
-    [broker, logo, look, yp, marks, ypPhone]);
+    [broker, logo, look, yp, marks, ypPhone, photographed]);
 
   const failedCount = ids.filter((id) => status[id] === "error").length;
-  const loading = !fonts || (yp ? !marks : contactOn && !logo.settled) || slides.some((s, i) => !s && status[ids[i]] !== "error");
+  const loading = !fonts || (yp ? !marks || media === undefined : contactOn && !logo.settled) || slides.some((s, i) => !s && status[ids[i]] !== "error");
 
   // ── Who may take it away: the reel maker's rule ─────────────────────────
   const allowance = useReelAllowance(listingId);
@@ -414,6 +424,9 @@ export default function CarouselMaker({ listingId, source, viewer, onCreditChang
             )}
           </div>
           <p className="text-xs text-ink-500 mt-1.5">Our logo on the cover, and our card at the end with the broker credited first. For our own Instagram and Facebook.</p>
+          {yp && contactOn && media !== undefined && !photographed && ids.length > 0 && (
+            <p className="text-xs text-warn-800 mt-1.5">{notOursNote(media)}</p>
+          )}
         </div>
       )}
 

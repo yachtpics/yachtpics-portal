@@ -5,13 +5,16 @@ import DownloadPageClient from "./_components/DownloadPageClient";
 import { signVideoUrl, withVideoPosters } from "@/lib/videoUrls";
 import { OG_TRANSFORM, signGridThumbs, signOneTransformed } from "@/lib/publicPhotoUrls";
 import { signOriginalPaths } from "@/lib/photoStore";
+import { allYachtPics } from "@/lib/photoCredit";
+import { loadMediaCredit } from "@/lib/photoCreditServer";
+import { PORTAL_CREDIT } from "@/lib/yachtpicsBrand";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const NEUTRAL_METADATA: Metadata = {
   title: "YachtPics Portal",
-  description: "Yacht photography presented by YachtPics.",
+  description: `${PORTAL_CREDIT}.`,
 };
 const OG_TTL = 60 * 60 * 24 * 7;
 
@@ -28,6 +31,14 @@ const getLink = cache(async (token: string) => {
     .maybeSingle();
   return data as { id: string; listing_id: string; revoked: boolean | null; expires_at: string | null; scope?: string | null } | null;
 });
+
+/** Who uploaded what this link hands over (page + link preview share it): the credit is ours only when all of it is. */
+const linkMediaCredit = cache((listingId: string, scope: string) =>
+  loadMediaCredit(service(), {
+    listingId,
+    photoIds: scope === "videos" ? [] : undefined,
+    videoIds: scope === "photos" ? [] : undefined,
+  }));
 
 /**
  * Rich link preview: vessel name (+ year/length/make), what's inside, and the
@@ -60,7 +71,8 @@ export async function generateMetadata({ params }: { params: { token: string } }
     const extras = [listing?.year, listing?.length_ft ? `${listing.length_ft}′` : null, listing?.make].filter(Boolean).join(" ");
     const title = name && extras ? `${name} — ${extras}` : name || extras || "Yacht media";
     const what = scope === "photos" ? "Photos" : scope === "videos" ? "Videos" : "Photos and video";
-    const description = `${what} to download, from YachtPics.`;
+    const ours = allYachtPics(await linkMediaCredit(link.listing_id, scope));
+    const description = ours ? `${what} to download, from YachtPics.` : `${what} to download.`;
     const image = firstPhoto?.storage_path
       ? await signOneTransformed(supabase, firstPhoto.storage_path, OG_TRANSFORM, OG_TTL)
       : null;
@@ -211,6 +223,7 @@ export default async function PublicDownloadPage({ params }: { params: { token: 
   const videosWithUrls = signedVideos.map((v, i) => ({ ...v, posterUrl: videoPosters[i]?.posterUrl ?? null }));
 
   const vesselName = listing?.vessel_name ?? "Vessel";
+  const mediaByYachtPics = allYachtPics(await linkMediaCredit(link.listing_id, scope));
 
   return (
     <DownloadPageClient
@@ -218,6 +231,7 @@ export default async function PublicDownloadPage({ params }: { params: { token: 
       vesselName={vesselName}
       photos={photosWithUrls}
       videos={videosWithUrls}
+      mediaByYachtPics={mediaByYachtPics}
     />
   );
 }

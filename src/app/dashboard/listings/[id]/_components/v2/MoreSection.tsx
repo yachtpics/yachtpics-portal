@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import BoatShowCard from "@/components/BoatShowCard";
 import DockCardButton from "@/components/DockCardButton";
-import { listingDescriptionLine } from "@/components/ListingReadyStrip";
+import { useDescriptionLine } from "@/components/ListingReadyStrip";
 import { Button, Card, cx } from "@/components/ui";
 import { BILLING_PATH } from "@/lib/planValue";
 import { hasAccess } from "@/lib/subscriptionAccess";
@@ -25,7 +25,7 @@ export default function MoreSection({ m }: { m: LoadedListing }) {
   const youtube = listing.youtube_url || null;
   // A video already on the page may carry the same link, with its own copy button.
   const youtubeOnVideo = !!youtube && videos.some((v) => youtubeLinks[v.id] === youtube);
-  const line = listingDescriptionLine(youtube, videos.length > 0);
+  const line = useDescriptionLine(id, youtube);
   const onCopyFailed = (text: string) => flash(`Couldn't copy automatically. Here it is: ${text}`, "error", 8000);
 
   /** What stands where a slideshow tool would be. */
@@ -59,9 +59,11 @@ export default function MoreSection({ m }: { m: LoadedListing }) {
             : <div className={TOUCH_INSIDE}><ListingQRCode bare url={`https://portal.yachtpics.com/s/${listing.slideshow_slug}?src=qr`} vesselName={listing.vessel_name} /></div>)}
         </Row>
 
-        <Row name="Description line" line={<span className="whitespace-pre-line [overflow-wrap:anywhere]">{`To paste into other listing sites:\n${line}`}</span>}>
-          <CopyButton text={line} label="Copy line" onFailed={onCopyFailed} />
-        </Row>
+        {line && (
+          <Row name="Description line" line={<span className="whitespace-pre-line [overflow-wrap:anywhere]">{`To paste into other listing sites:\n${line}`}</span>}>
+            <CopyButton text={line} label="Copy line" onFailed={onCopyFailed} />
+          </Row>
+        )}
 
         {youtube && !youtubeOnVideo && (
           <Row name="YouTube link" line={<span className="[overflow-wrap:anywhere]">{youtube}</span>}>

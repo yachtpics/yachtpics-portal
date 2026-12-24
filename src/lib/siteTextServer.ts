@@ -21,14 +21,16 @@ import { readOriginal, signResizedPath } from "@/lib/photoStore";
 import { loadSharp } from "@/lib/photoSharp";
 import { locationFromMetadata } from "@/lib/photoLocation";
 import { displayMake } from "@/lib/siteTemplates";
+import { loadSiteGate } from "@/lib/photoCreditServer";
 
 type PickRow = { id: string; storage_path: string; storage_backend?: string | null; category: string | null; display_order: number | null; filename?: string | null };
 
-/** Visible photos in show order (manual order / hero honoured). */
+/** Visible photos in show order (manual order / hero honoured). `only`: just these. */
 async function orderedVisiblePhotos(
   svc: SupabaseClient,
   listingId: string,
-  order: { photo_order_manual: boolean | null; hero_photo_id: string | null }
+  order: { photo_order_manual: boolean | null; hero_photo_id: string | null },
+  only?: string[]
 ): Promise<PickRow[]> {
   const { data: photos } = await svc
     .from("photos")
@@ -36,7 +38,7 @@ async function orderedVisiblePhotos(
     .eq("listing_id", listingId)
     .eq("is_visible", true)
     .order("display_order");
-  return orderPhotos((photos ?? []) as PickRow[], { manual: order.photo_order_manual === true, heroId: order.hero_photo_id });
+  return orderPhotos(((photos ?? []) as PickRow[]).filter((p) => !only || only.indexOf(p.id) >= 0), { manual: order.photo_order_manual === true, heroId: order.hero_photo_id });
 }
 
 /**
@@ -48,9 +50,10 @@ async function orderedVisiblePhotos(
 export async function pickDescribePhotoUrls(
   svc: SupabaseClient,
   listingId: string,
-  order: { photo_order_manual: boolean | null; hero_photo_id: string | null }
+  order: { photo_order_manual: boolean | null; hero_photo_id: string | null },
+  only?: string[]
 ): Promise<string[]> {
-  const ordered = await orderedVisiblePhotos(svc, listingId, order);
+  const ordered = await orderedVisiblePhotos(svc, listingId, order, only);
   const picked: PickRow[] = [];
   const seen: Record<string, true> = {};
   for (let i = 0; i < ordered.length; i++) {
@@ -79,10 +82,14 @@ export async function draftSiteTextForListing(svc: SupabaseClient, listingId: st
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Listing not found");
   const l = data as unknown as ListingFacts;
-  const urls = await pickDescribePhotoUrls(svc, l.id, l);
+  // Written from what the page shows: our own photos (sitePublish.ts). A boat
+  // that can't go up gets a text that says nothing about who photographed her.
+  const gate = await loadSiteGate(svc, l.id);
+  const only = gate.ok ? gate.photoIds : undefined;
+  const urls = await pickDescribePhotoUrls(svc, l.id, l, only);
   if (urls.length === 0) throw new Error("No visible photos to draft from.");
   // The gallery's own areas, in show order, so the text follows the shoot.
-  const all = await orderedVisiblePhotos(svc, l.id, l);
+  const all = await orderedVisiblePhotos(svc, l.id, l, only);
   const areas: string[] = [];
   for (let i = 0; i < all.length; i++) {
     const c = (all[i].category ?? "").trim();
@@ -101,6 +108,7 @@ export async function draftSiteTextForListing(svc: SupabaseClient, listingId: st
       location: l.location,
       areas: areas.slice(0, 24),
       photoCount: all.length,
+      photographedByUs: gate.ok,
     },
     urls
   );

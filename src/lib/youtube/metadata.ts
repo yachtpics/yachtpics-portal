@@ -5,11 +5,13 @@
  * Rules (Charlie): only fields that exist, never invent. The title is the
  * boat line (year, builder, model, length) plus the vessel name in quotes.
  * The description is that line, then "Offered by {broker}, {brokerage}"
- * (only the parts that exist), a blank line, and the YachtPics credit.
+ * (only the parts that exist), a blank line, and the YachtPics credit when
+ * the video and the photos are ours (src/lib/photoCredit.ts).
  * Never a location, a price, the broker's own listing description, a phone
  * number or an email. The admin can edit both before uploading.
  */
 import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX } from "./config";
+import { chosenAreOurs, photographerCredit, type MediaCredit } from "@/lib/photoCredit";
 
 export type YouTubeListingFacts = {
   vessel_name?: string | null;
@@ -26,6 +28,38 @@ export type YouTubeBrokerFacts = {
 };
 
 export const YACHTPICS_CREDIT = "Photos and video by YachtPics · yachtpics.com";
+
+/**
+ * The credit under a listing video, or null. The video itself must be a
+ * YachtPics upload, and so must every photo buyers see on the listing.
+ */
+export function youtubeCredit(media: MediaCredit | null, videoId: string): string | null {
+  if (!chosenAreOurs(media, [], [videoId]) || !media) return null;
+  const words = photographerCredit({ photos: media.photos, videos: "ours" });
+  return words ? `${words} · yachtpics.com` : null;
+}
+
+/** "Clean description": nothing of YachtPics in it (credit, site, "Every photo:" link). For YachtWorld and YATCO. */
+export function cleanYouTubeDescription(text: string): string {
+  return text.split("\n").filter((l) => !/yacht\s*pics/i.test(l) && !/^\s*every photo:/i.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** The draft's own credit line, if it has one. */
+export function creditLineOf(draft: string): string | null {
+  return draft.split("\n").filter((l) => /by YachtPics/.test(l))[0] ?? null;
+}
+
+/** The tick, on or off: what the description box should now say. `draft` is the server's prefill. */
+export function descriptionForTick(text: string, clean: boolean, draft: string): string {
+  if (clean) return cleanYouTubeDescription(text);
+  if (text === cleanYouTubeDescription(draft)) return draft;
+  const credit = creditLineOf(draft);
+  if (!credit || text.indexOf(credit) >= 0) return text;
+  return text.trim() ? `${text.trim()}\n\n${credit}` : credit;
+}
+
+export const CLEAN_DESCRIPTION_LABEL = "Clean description (no YachtPics credit)";
+export const CLEAN_DESCRIPTION_HELP = "For videos you will link on YachtWorld or YATCO.";
 
 /** YouTube refuses "<" and ">" in titles and descriptions. */
 function clean(s: string | null | undefined): string {
@@ -90,14 +124,16 @@ export function offeredByLine(b: YouTubeBrokerFacts | null | undefined): string 
   return parts.length ? `Offered by ${parts.join(", ")}` : null;
 }
 
-export function youtubeDescription(l: YouTubeListingFacts, b: YouTubeBrokerFacts | null | undefined): string {
+export function youtubeDescription(l: YouTubeListingFacts, b: YouTubeBrokerFacts | null | undefined, credit: string | null): string {
   const lines: string[] = [];
   const first = youtubeTitle(l);
   if (first !== "Listing video") lines.push(first);
   const offered = offeredByLine(b);
   if (offered) lines.push(offered);
-  if (lines.length) lines.push("");
-  lines.push(YACHTPICS_CREDIT);
+  if (credit) {
+    if (lines.length) lines.push("");
+    lines.push(credit);
+  }
   return trimTo(lines.join("\n"), YOUTUBE_DESCRIPTION_MAX);
 }
 

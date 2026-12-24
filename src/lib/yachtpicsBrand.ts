@@ -35,10 +35,20 @@ export const YACHTPICS_CARD: BrokerCard = {
 
 export const YACHTPICS_COLORS: BrandColors = { accent: "#c39e4e", ground: "#050b14" };
 
+/**
+ * The Portal credit: the one spelling of it, everywhere the Portal signs its
+ * work (scripts/portal_credit_check.ts looks for any other). It credits the
+ * software, so it never depends on who took the photos; the photographer's
+ * credit does (src/lib/photoCredit.ts). In emails use src/lib/portalCredit.ts.
+ */
+export const PORTAL_CREDIT = "Powered by the YachtPics Portal";
+/** Where the credit leads when it can be tapped: the public tour. */
+export const PORTAL_CREDIT_URL = "https://portal.yachtpics.com/see";
+
 /** The lines on a YachtPics-branded closing card: the reel's (reelEndCard.ts) and the carousel's. */
 export const YACHTPICS_CARD_LINES = {
   photographedFor: "Photographed for",
-  poweredBy: "Powered by the YachtPics Portal",
+  poweredBy: PORTAL_CREDIT,
   hook: "Your listings, delivered like this.",
 } as const;
 

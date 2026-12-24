@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { PORTAL_CREDIT } from "@/lib/yachtpicsBrand";
 
 /**
- * The quiet YachtPics credit on buyer-facing pages (/s, /g, /d). Always placed
+ * The quiet Portal credit on buyer-facing pages (/s, /g, /d). Always placed
  * BELOW the broker's own brand or credit, never above it, and low contrast so
  * it never competes with the broker.
  */
@@ -10,7 +11,7 @@ export default function PresentedThrough({ tone = "light", className = "" }: { t
   return (
     <p className={`text-center text-[0.6875rem] leading-none ${className}`}>
       <Link href="/see" rel="noopener" className={`${color} transition-colors duration-fast`}>
-        Presented through the YachtPics Portal
+        {PORTAL_CREDIT}
       </Link>
     </p>
   );

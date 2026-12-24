@@ -6,6 +6,7 @@ import { PLAN_BENEFITS_SENTENCE } from "@/lib/planValue";
 import { escapeSignupHtml, isSelfSignup } from "@/lib/signupNotice";
 import { SELF_SIGNUP_WELCOME_SUBJECT, selfSignupWelcomeHtml } from "@/lib/signupWelcome";
 import { saveSignupDetails, sendSignupNotice } from "@/lib/signupNoticeServer";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 export async function POST(req: NextRequest) {
   // Internal-only: called from the dashboard layout on first login.
@@ -138,7 +139,7 @@ export async function POST(req: NextRequest) {
       <p style="margin:0;font-size:13px;color:#9ca3af;line-height:1.6;">Questions? Just reply to this email — we&rsquo;re here.</p>
     </div>
     <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-      <p style="margin:0;font-size:12px;color:#c5cbd2;">Powered by <a href="https://yachtpics.com" style="color:#c5cbd2;text-decoration:none;">YachtPics</a></p>
+      ${portalCreditHtml()}
     </div>
   </div>
 </body>
@@ -206,7 +207,7 @@ export async function POST(req: NextRequest) {
       <p style="margin:0;font-size:13px;color:#9ca3af;line-height:1.6;">Questions or need anything adjusted? Just reply to this email — we're here.</p>
     </div>
     <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-      <p style="margin:0;font-size:12px;color:#c5cbd2;">Powered by <a href="https://yachtpics.com" style="color:#c5cbd2;text-decoration:none;">YachtPics</a></p>
+      ${portalCreditHtml()}
     </div>
   </div>
 </body>

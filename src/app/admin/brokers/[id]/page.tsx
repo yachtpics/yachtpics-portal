@@ -23,6 +23,7 @@ import { officeCoverEnforceOn } from "@/lib/brokerAccess";
 import CoverSlotsPanel from "./_components/CoverSlotsPanel";
 import { serviceClient } from "@/lib/brokerSiteServer";
 import { WEBSITE_PRICE } from "@/lib/plans";
+import { loadSiteGates } from "@/lib/photoCreditServer";
 
 export default async function AdminBrokerDetailPage({ params, searchParams }: { params: { id: string }; searchParams: { invited?: string; from?: string; listing?: string } }) {
   // Role check lives in the page, not only the layout — see requireAdminPage.
@@ -48,6 +49,11 @@ export default async function AdminBrokerDetailPage({ params, searchParams }: { 
     ]);
 
   if (!profile) notFound();
+
+  // Boats that can't go on yachtpics.com: only the broker's own photos.
+  const siteGates = await loadSiteGates(serviceClient(), (listings ?? []).filter((l) => l.status === "active").map((l) => l.id));
+  const siteBlocks: Record<string, string> = {};
+  Object.keys(siteGates).forEach((id) => { const g = siteGates[id]; if (!g.ok) siteBlocks[id] = g.message; });
 
   // Broker website (Oct 26). Before 20261026_broker_sites.sql is applied the
   // table doesn't exist; the read errors and the card says so.
@@ -382,7 +388,7 @@ export default async function AdminBrokerDetailPage({ params, searchParams }: { 
         {!listings || listings.length === 0 ? (
           <div className="py-10 text-center text-ink-400 text-sm">No listings yet.</div>
         ) : (
-          <BrokerListingsPublisher listings={listings} sitePages={sitePages ?? []} />
+          <BrokerListingsPublisher listings={listings} sitePages={sitePages ?? []} siteBlocks={siteBlocks} />
         )}
       </div>
 

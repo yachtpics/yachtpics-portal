@@ -4,6 +4,7 @@
 // end of TIPS over time — order is the send order.
 
 import { unsubscribeFooterHtml } from "@/lib/unsubscribe";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 const PORTAL = "https://portal.yachtpics.com";
 
@@ -335,6 +336,7 @@ export function tipEmailHtml(
     </div>
     <div style="padding:20px 40px;border-top:1px solid #f3f4f6;">
       <p style="margin:0 0 6px;font-size:12px;color:#9ca3af;line-height:1.5;"><a href="${PORTAL}/dashboard/tips" style="color:#84662a;text-decoration:none;font-weight:600;">Browse all tips &rarr;</a></p>
+      ${portalCreditHtml(6)}
       <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;">YachtPics &middot; Professional yacht photography &amp; delivery<br>Questions? Just reply to this email.</p>
     </div>${unsubFooter}
   </div>

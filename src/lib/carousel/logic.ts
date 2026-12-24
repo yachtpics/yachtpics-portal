@@ -2,7 +2,7 @@ import { roomLabel } from "@/lib/reelStyles";
 import {
   LOGO_PLATE_COLOR, analyseLogoContrast, downsampleRgba, hexToRgb, isDarkBackground, relLuminance,
 } from "@/lib/logoContrast";
-import { YACHTPICS_CARD, YACHTPICS_PHONES, type BrokerCard, type YpPhone } from "@/lib/yachtpicsBrand";
+import { PORTAL_CREDIT, YACHTPICS_CARD, YACHTPICS_PHONES, type BrokerCard, type YpPhone } from "@/lib/yachtpicsBrand";
 import { YP_LOGO_DARK, YP_LOGO_WHITE, plateIsLight } from "@/lib/reelLogoStack";
 import { CAROUSEL_DEFAULT_PHOTOS } from "./config";
 
@@ -82,7 +82,7 @@ export function draftCaption(l: CarouselListing, broker: Pick<BrokerCard, "name"
   if (where) lines.push(where);
   const who = [clean(broker?.name), clean(broker?.brokerage)].filter(Boolean).join(", ");
   const offered = who ? `Presented by ${who}.` : "";
-  return [lines.join("\n"), [offered, branded ? "Delivered through the YachtPics Portal." : ""].filter(Boolean).join("\n")].filter(Boolean).join("\n\n");
+  return [lines.join("\n"), [offered, branded ? `${PORTAL_CREDIT}.` : ""].filter(Boolean).join("\n")].filter(Boolean).join("\n\n");
 }
 
 /** The broker as the YachtPics card credits them; null when there is nobody to name. */

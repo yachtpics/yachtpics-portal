@@ -6,6 +6,7 @@ import { isDemoBroker } from "@/lib/demoServer";
 import { websiteEntitlement } from "@/lib/websiteAddon";
 import { getSiteBySlug, serviceClient, boatLabel } from "@/lib/brokerSiteServer";
 import { CONTACT_PREFS, INQUIRY_TYPES, LEAD_KINDS, type LeadKind } from "@/lib/brokerSite";
+import { portalCreditFooterHtml } from "@/lib/portalCredit";
 
 export const runtime = "nodejs";
 
@@ -171,6 +172,7 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
       <table style="width:100%;border-collapse:collapse;margin:0 0 24px;">${rows}</table>
       <a href="${PORTAL}/dashboard/website#inquiries" style="display:inline-block;background:#c39e4e;color:#050b14;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:8px;">See your inquiries</a>
     </div>
+    ${portalCreditFooterHtml()}
   </div>
 </body></html>`;
         const res = await fetch("https://api.resend.com/emails", {

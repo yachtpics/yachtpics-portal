@@ -1,34 +1,43 @@
-import { ease, fillTrackedCentered, trackedWidth } from "@/lib/canvasText";
-import { REEL_STYLES, isExterior, rgba } from "@/lib/reelStyles";
+import { ease } from "@/lib/canvasText";
 import { MUSIC_SAMPLE_RATE, musicCanCompose } from "@/lib/reelMusic";
 import { BlobSink } from "./blobSink";
-import { FILM_DISSOLVE, FILM_FADE_OUT, FILM_FPS, FILM_H, FILM_PUSH, FILM_W } from "./config";
+import { drawCredit, drawTitle, paintCard, type FilmFonts } from "./cards";
+import { FILM_CREDIT_SEC, FILM_DISSOLVE, FILM_FADE_OUT, FILM_FPS, FILM_H, FILM_W, TRANSITION_SEC, type FilmMotion, type Transition } from "./config";
+import { photoAt } from "./motion";
 import { composeFilmMusic, type FilmMusicPlan } from "./music";
 import type { FilmItem } from "./plan";
+import type { FilmScreen } from "./words";
 
 /**
  * Makes the listing film in the browser: canvas frames → WebCodecs (mediabunny)
  * → MP4, the way ReelMaker does. The picture is ReelMaker's Film format in the
  * Editorial look, "whole photo": the complete photograph on a blurred, darkened
- * copy of itself, growing very slightly.
+ * copy of itself. How it moves is motion.ts, how one becomes the next is
+ * transitions.ts, the words and cards are cards.ts; this file plays the plan.
  *
  * Built for 150 photos: at most two decoded photos exist at any moment (the one
  * on screen and the next, or the two in a dissolve), and the video leaves the
  * page's memory as it is encoded (BlobSink).
  */
 
-export type FilmTitle = { name: string; line: string };
 export type FilmProgress = { phase: "music" | "film"; pct: number; secondsLeft: number | null };
 export type FilmResult = { blob: Blob; seconds: number; notes: string[]; hasMusic: boolean };
 
 export class FilmCancelled extends Error {}
 
-const LOOK = REEL_STYLES.editorial;
-const MARGIN = 0.055 * FILM_H;
 const TRIES = 3;
+/** The backdrop is painted at a quarter of the frame; it is a blur. */
+const SOFT = 4;
+/** Room around the photo's shadow, in quarter-size pixels. */
+const SHADOW_PAD = 26;
+/** The backdrop is this much larger than the frame, so it can follow the photo a little. */
+const BACK_OVER = 1.06;
+const BACK_FOLLOW = 0.35;
+/** A photo darker than this (0 to 1) is dusk or night: a dip to white next to it would be a flashbulb. */
+const BRIGHT = 0.34;
 
-/** A photo ready to draw, with its backdrop (and the photo's shadow) already painted. */
-type Slide = { bmp: ImageBitmap; back: HTMLCanvasElement; item: FilmItem; w: number; h: number };
+/** A photo ready to draw, with its backdrop and its shadow already painted. */
+type Slide = { bmp: ImageBitmap; back: HTMLCanvasElement; shadow: HTMLCanvasElement; item: FilmItem; bright: number };
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -36,11 +45,20 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
   return c;
 }
 
+/** How bright a picture is, 0 to 1. */
+function brightness(img: CanvasImageSource): number {
+  const c = makeCanvas(16, 9);
+  const x = c.getContext("2d", { willReadFrequently: true })!;
+  x.drawImage(img, 0, 0, 16, 9);
+  const d = x.getImageData(0, 0, 16, 9).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+  c.width = 0; c.height = 0;
+  return sum / (d.length / 4) / 255;
+}
+
 function makeSlide(bmp: ImageBitmap, item: FilmItem): Slide {
-  const fit = Math.min((FILM_W - MARGIN * 2) / bmp.width, (FILM_H - MARGIN * 2) / bmp.height);
-  // The push stays inside the margin: the whole photo is always on screen.
-  const w = bmp.width * fit, h = bmp.height * fit;
-  const back = makeCanvas(FILM_W / 4, FILM_H / 4);
+  const back = makeCanvas(FILM_W / SOFT, FILM_H / SOFT);
   const b = back.getContext("2d")!;
   const cover = (ctx: CanvasRenderingContext2D, cw: number, ch: number, img: CanvasImageSource, iw: number, ih: number, over: number) => {
     const s = Math.max(cw / iw, ch / ih) * over;
@@ -61,69 +79,69 @@ function makeSlide(bmp: ImageBitmap, item: FilmItem): Slide {
     b.fillRect(0, 0, back.width, back.height);
     tiny.width = 0; tiny.height = 0;
   }
-  b.shadowColor = "rgba(0,0,0,0.45)";
-  b.shadowBlur = 10;
-  b.shadowOffsetY = 3;
-  b.fillStyle = "#000";
-  b.fillRect((back.width - w / 4) / 2 + 1, (back.height - h / 4) / 2 + 1, w / 4 - 2, h / 4 - 2);
-  return { bmp, back, item, w, h };
+  // The shadow moves with the photo, so it is its own small picture.
+  const rest = photoAt("in", "still", bmp.width, bmp.height, 1, 0);
+  const sw = rest.w / SOFT, sh = rest.h / SOFT;
+  const shadow = makeCanvas(Math.ceil(sw) + SHADOW_PAD * 2, Math.ceil(sh) + SHADOW_PAD * 2);
+  const s = shadow.getContext("2d")!;
+  s.shadowColor = "rgba(0,0,0,0.45)";
+  s.shadowBlur = 10;
+  s.shadowOffsetY = 3;
+  s.fillStyle = "#000";
+  s.fillRect(SHADOW_PAD + 1, SHADOW_PAD + 1, sw - 2, sh - 2);
+  return { bmp, back, shadow, item, bright: brightness(bmp) };
 }
 
 function release(s: Slide | null) {
   if (!s) return;
   try { s.bmp.close(); } catch { /* already released */ }
-  s.back.width = 0; s.back.height = 0;
+  [s.back, s.shadow].forEach((c) => { c.width = 0; c.height = 0; });
 }
 
-function drawSlide(ctx: CanvasRenderingContext2D, s: Slide, t: number) {
-  // One slow move from the start of its dissolve in to the end of its dissolve out.
-  const p = ease((t - s.item.start) / (s.item.duration + FILM_DISSOLVE));
-  // Outside she settles back, inside the camera eases in, as in the Film format.
-  const k = 1 + FILM_PUSH * (isExterior(s.item.area) ? 1 - p : p);
-  ctx.drawImage(s.back, 0, 0, FILM_W, FILM_H);
-  const w = s.w * k, h = s.h * k;
-  ctx.drawImage(s.bmp, (FILM_W - w) / 2, (FILM_H - h) / 2, w, h);
+function drawSlide(ctx: CanvasRenderingContext2D, s: Slide, t: number, motion: FilmMotion) {
+  // One slow move, from the start of its transition in to the end of its transition out.
+  const r = photoAt(s.item.move, motion, s.bmp.width, s.bmp.height, s.item.onScreen, (t - s.item.start) / s.item.onScreen);
+  // The backdrop comes along, but less: it sits farther away.
+  const over = BACK_OVER * (1 + (r.k - 1) * BACK_FOLLOW);
+  const bw = FILM_W * over, bh = FILM_H * over;
+  ctx.drawImage(s.back, (FILM_W - bw) / 2 + r.dx * BACK_FOLLOW, (FILM_H - bh) / 2 + r.dy * BACK_FOLLOW, bw, bh);
+  const q = SOFT * r.k;
+  ctx.drawImage(s.shadow, r.x - SHADOW_PAD * q, r.y - SHADOW_PAD * q, s.shadow.width * q, s.shadow.height * q);
+  ctx.drawImage(s.bmp, r.x, r.y, r.w, r.h);
 }
 
-/** Loaded faces, as CSS font-family lists. */
-export type FilmFonts = { serif: string; sans: string };
-
-/**
- * The boat's name with her facts under it, over a soft gradient at the foot of
- * the photo: the Editorial look's two faces. The facts are in the sans because
- * the serif's "1" reads as an "I" ("I35′").
- */
-function drawTitle(ctx: CanvasRenderingContext2D, title: FilmTitle, fonts: FilmFonts, alpha: number) {
-  if (alpha <= 0 || (!title.name && !title.line)) return;
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  const g = ctx.createLinearGradient(0, FILM_H * 0.42, 0, FILM_H);
-  g.addColorStop(0, rgba(LOOK.ground, 0));
-  g.addColorStop(1, rgba(LOOK.ground, 0.84));
-  ctx.fillStyle = g;
+function cover(ctx: CanvasRenderingContext2D, color: string, alpha: number) {
+  if (alpha <= 0) return;
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.fillStyle = color;
   ctx.fillRect(0, 0, FILM_W, FILM_H);
-  ctx.textBaseline = "alphabetic";
-  // One line each, however long: the type steps down until it fits.
-  const line = (text: string, face: string, size: number, track: number, y: number, color: string) => {
-    const room = FILM_W - 280;
-    ctx.font = `600 ${size}px ${face}`;
-    const k = Math.min(1, room / Math.max(1, trackedWidth(ctx, text, track)));
-    ctx.font = `600 ${size * k}px ${face}`;
-    ctx.fillStyle = color;
-    fillTrackedCentered(ctx, text, FILM_W / 2, y, track * k);
-  };
-  const nameY = title.line ? FILM_H - 208 : FILM_H - 150;
-  if (title.name) line(title.name.toUpperCase(), fonts.serif, 116, LOOK.headTrack, nameY, LOOK.text);
-  if (title.line) {
-    if (title.name) {
-      ctx.globalAlpha = alpha * 0.7;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(FILM_W / 2 - 48, nameY + 40, 96, 2);
-      ctx.globalAlpha = alpha;
-    }
-    line(title.line.toUpperCase(), fonts.sans, 30, 6, FILM_H - 116, LOOK.soft);
+  ctx.globalAlpha = 1;
+}
+
+/** `x` (0 to 1) of the way from one photo to the next. Only a dissolve draws both. */
+function drawChange(
+  ctx: CanvasRenderingContext2D, kind: Transition, from: Slide, to: Slide, x: number, t: number, motion: FilmMotion,
+  scratch: HTMLCanvasElement, sctx: CanvasRenderingContext2D,
+) {
+  if (kind === "black" || kind === "white") {
+    drawSlide(ctx, x < 0.5 ? from : to, t, motion);
+    // Solid at the very middle, where the photo changes.
+    cover(ctx, kind === "black" ? "#000" : "#fff", ease(1 - Math.abs(x - 0.5) * 2));
+    return;
   }
-  ctx.restore();
+  drawSlide(ctx, from, t, motion);
+  drawSlide(sctx, to, t, motion);
+  ctx.globalAlpha = ease(x);
+  ctx.drawImage(scratch, 0, 0);
+  if (kind === "film") {
+    // Two exposures build up on film: the picture lifts a little while both are
+    // there. "screen", so a bright sky glows and never clips to a flat color.
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = 0.3 * Math.pow(Math.sin(Math.PI * x), 2);
+    ctx.drawImage(scratch, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** Lets the page breathe between frames. Unlike a timer, this isn't slowed down in a background tab. */
@@ -146,8 +164,13 @@ async function loadSlide(item: FilmItem, load: (id: string) => Promise<ImageBitm
 
 export async function renderListingFilm(opts: {
   items: FilmItem[];
+  /** Where the photos end and a closing card (if `screen` has one) begins. */
+  photosSec: number;
   totalSec: number;
-  title: FilmTitle;
+  motion: FilmMotion;
+  screen: FilmScreen;
+  /** The logo for the credit and the card: ours, or the brokerage's. */
+  logo: { small: CanvasImageSource & { width: number; height: number }; large: CanvasImageSource & { width: number; height: number } } | null;
   fonts: FilmFonts;
   /** The photo at about the size of the frame. */
   loadPhoto: (id: string) => Promise<ImageBitmap>;
@@ -155,7 +178,7 @@ export async function renderListingFilm(opts: {
   onProgress: (p: FilmProgress) => void;
   cancelled: () => boolean;
 }): Promise<FilmResult> {
-  const { items, totalSec, title, fonts, loadPhoto, music, onProgress, cancelled } = opts;
+  const { items, photosSec, totalSec, motion, screen, logo, fonts, loadPhoto, music, onProgress, cancelled } = opts;
   if (items.length === 0) throw new Error("There are no photos in this film.");
   const notes: string[] = [];
   const stop = () => { if (cancelled()) throw new FilmCancelled("Cancelled."); };
@@ -171,6 +194,8 @@ export async function renderListingFilm(opts: {
   ctx.imageSmoothingQuality = "high";
   sctx.imageSmoothingQuality = "high";
   const frames = Math.ceil(totalSec * FILM_FPS);
+  const card = screen.card ? makeCanvas(FILM_W, FILM_H) : null;
+  if (card && screen.card) paintCard(card.getContext("2d", { alpha: false })!, screen.card, logo?.large ?? null, fonts);
 
   const makeOutput = async (withAudio: boolean) => {
     const sink = new BlobSink();
@@ -236,37 +261,41 @@ export async function renderListingFilm(opts: {
         // A photo that won't load leaves the one before it up a little longer.
         else missing++;
       }
-      const into = (t - items[k].start) / FILM_DISSOLVE;
-      if (into >= 1 || k === 0 || !prev) {
+      let kind = items[k].into ?? "crossfade";
+      if (kind === "white" && prev && Math.min(prev.bright, cur.bright) < BRIGHT) kind = "crossfade";
+      const x = (t - items[k].start) / TRANSITION_SEC[kind];
+      if (x >= 1 || k === 0 || !prev) {
         if (prev) { release(prev); prev = null; }
         // Only now, with one photo in memory, is the next one fetched.
         if (!next && k + 1 < items.length) next = loadSlide(items[k + 1], loadPhoto, cancelled);
       }
 
+      const last = k === items.length - 1;
+      const toCard = card ? ease((t - photosSec) / FILM_DISSOLVE) : 0;
       ctx.globalAlpha = 1;
-      if (prev) {
-        drawSlide(ctx, prev, t);
-        drawSlide(sctx, cur, t);
-        ctx.globalAlpha = ease(into);
-        ctx.drawImage(scratch, 0, 0);
-        ctx.globalAlpha = 1;
-      } else {
-        drawSlide(ctx, cur, t);
+      if (toCard < 1) {
+        if (prev) drawChange(ctx, kind, prev, cur, x, t, motion, scratch, sctx);
+        else drawSlide(ctx, cur, t, motion);
       }
 
+      // The title is gone before the photo starts to change; the closing one goes out with the picture, or before the card.
+      const up = (from: number, to: number) => Math.min(ease((t - from) / 0.8), 1 - ease((t - to + 0.8) / 0.8));
       if (k === 0) {
-        // Gone before the first dissolve begins.
-        drawTitle(ctx, title, fonts, Math.min(ease((t - 0.4) / 0.8), 1 - ease((t - (items[0].duration - 1)) / 0.8)));
-      } else if (k === items.length - 1) {
-        drawTitle(ctx, title, fonts, Math.min(ease((t - items[k].start - FILM_DISSOLVE) / 0.8), 1 - ease((t - (totalSec - FILM_FADE_OUT)) / FILM_FADE_OUT)));
+        const end = items[0].duration - 0.2;
+        const creditAt = end - FILM_CREDIT_SEC - 0.9;
+        drawTitle(ctx, screen.title, fonts, up(0.4, screen.credit ? creditAt : end));
+        if (screen.credit) drawCredit(ctx, screen.credit, logo?.small ?? null, fonts, up(creditAt - 0.3, end));
       }
-      const dark = ease((t - (totalSec - FILM_FADE_OUT)) / (FILM_FADE_OUT - 1 / FILM_FPS));
-      if (dark > 0) {
-        ctx.globalAlpha = dark;
-        ctx.fillStyle = "#000";
-        ctx.fillRect(0, 0, FILM_W, FILM_H);
+      if (last && toCard < 1) {
+        const from = k === 0 ? Infinity : items[k].start + TRANSITION_SEC[kind] - 0.4;
+        drawTitle(ctx, screen.title, fonts, card ? up(from, photosSec) : Math.min(ease((t - from) / 0.8), 1 - ease((t - (totalSec - FILM_FADE_OUT)) / FILM_FADE_OUT)));
+      }
+      if (card && toCard > 0) {
+        ctx.globalAlpha = toCard;
+        ctx.drawImage(card, 0, 0);
         ctx.globalAlpha = 1;
       }
+      cover(ctx, "#000", ease((t - (totalSec - FILM_FADE_OUT)) / (FILM_FADE_OUT - 1 / FILM_FPS)));
 
       await made.video.add(t, 1 / FILM_FPS);
       if (f % 10 === 0) {
@@ -286,6 +315,6 @@ export async function renderListingFilm(opts: {
     release(cur);
     release(prev);
     if (next) void next.then(release, () => { /* nothing to release */ });
-    [canvas, scratch].forEach((c) => { c.width = 0; c.height = 0; });
+    [canvas, scratch, card].forEach((c) => { if (c) { c.width = 0; c.height = 0; } });
   }
 }

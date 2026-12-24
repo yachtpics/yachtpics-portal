@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import crypto from "crypto";
 import { logEmail } from "@/lib/logEmail";
+import { verifyResendSignature } from "@/lib/resendSignature";
 import { isDemoBroker, isDemoListing } from "@/lib/demoServer";
 import { bounceNoticeHtml, bounceNoticeSubject, plainBounceReason, type ResendBounceInfo } from "@/lib/clientSendBounce";
 
@@ -12,27 +12,6 @@ export const dynamic = "force-dynamic";
 // Resend webhook receiver. We subscribe to email.bounced + email.complained and
 // flag the matching broker/assistant so admins see "email bouncing" and can fix
 // the address. Signature is verified with the Svix scheme Resend uses.
-
-function verifySignature(rawBody: string, headers: Headers, secret: string): boolean {
-  const id = headers.get("svix-id");
-  const ts = headers.get("svix-timestamp");
-  const sigHeader = headers.get("svix-signature");
-  if (!id || !ts || !sigHeader) return false;
-  try {
-    const secretBytes = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
-    const expected = crypto.createHmac("sha256", secretBytes).update(`${id}.${ts}.${rawBody}`).digest("base64");
-    const expectedBuf = Buffer.from(expected);
-    // Header is a space-separated list of "v1,<signature>" entries.
-    return sigHeader.split(" ").some((entry) => {
-      const sig = entry.split(",")[1];
-      if (!sig) return false;
-      const sigBuf = Buffer.from(sig);
-      return sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf);
-    });
-  } catch {
-    return false;
-  }
-}
 
 /**
  * A Send to Client email bounced: mark its client_sends row and tell the
@@ -150,7 +129,7 @@ export async function POST(req: NextRequest) {
 
   const secret = process.env.RESEND_WEBHOOK_SECRET;
   if (secret) {
-    if (!verifySignature(rawBody, req.headers, secret)) {
+    if (!verifyResendSignature(rawBody, req.headers, secret)) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
   } else {

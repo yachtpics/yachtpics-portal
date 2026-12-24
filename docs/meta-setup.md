@@ -102,7 +102,7 @@ Open a listing → **Reel** → make a **Reel (9:16)** → next to **Download MP
 **Publish** (shown only to admins, once Meta is configured
 and a Page is connected). The dialog is the same one Reel Service uses; the
 caption is drafted from the listing (name, year / make / model / length,
-location, broker and brokerage) and ends "Delivered through the YachtPics
+location, broker and brokerage) and ends "Powered by the YachtPics
 Portal." — edit it before posting. On **Post now / Schedule** the MP4 uploads
 first (progress shown) to the private video bucket at
 `social-uploads/{listing_id}/{uuid}.mp4` (key chosen by the server, admin only);

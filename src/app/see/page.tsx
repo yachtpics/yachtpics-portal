@@ -10,6 +10,7 @@ import TourVideo from "./_components/TourVideo";
 import ToolClips from "./_components/ToolClips";
 import TrackedAccessLink from "./_components/TrackedAccessLink";
 import { SEE_TOOLS, SEE_TOUR, posterSrc, videoKey, videoSrc } from "./_components/seeVideos";
+import { PORTAL_CREDIT } from "@/lib/yachtpicsBrand";
 
 /**
  * /see — the Portal's public showcase. One real listing (Short Story) shown
@@ -29,7 +30,7 @@ const DESCRIPTION = "Photographs, reels and client galleries for yacht brokers, 
 export async function generateMetadata(): Promise<Metadata> {
   const showcase = await getSeeShowcase().catch(() => null);
   const image = showcase?.og ?? null;
-  const alt = showcase?.vessel ? `${showcase.vessel}, delivered through the YachtPics Portal` : "YachtPics Portal";
+  const alt = showcase?.vessel ? `${showcase.vessel}. ${PORTAL_CREDIT}` : "YachtPics Portal";
   return {
     title: TITLE,
     description: DESCRIPTION,

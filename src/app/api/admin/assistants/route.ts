@@ -3,6 +3,7 @@ import { findExistingUser } from "@/lib/findExistingUser";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { continueUrl } from "@/lib/authLinks";
 import { esc } from "@/lib/siteTemplates";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 // POST /api/admin/assistants — invite a standalone assistant (admin only, no broker required)
 export async function POST(req: NextRequest) {
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
       </p>
     </div>
     <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-      <p style="margin:0;font-size:12px;color:#c5cbd2;">Powered by <a href="https://yachtpics.com" style="color:#c5cbd2;text-decoration:none;">YachtPics</a></p>
+      ${portalCreditHtml()}
     </div>
   </div>
 </body>

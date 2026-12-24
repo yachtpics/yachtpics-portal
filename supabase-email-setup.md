@@ -63,7 +63,7 @@ Go to **Authentication** → **Email Templates** and paste each template below.
       <p style="margin:0 0 8px;font-size:13px;color:#9ca3af;line-height:1.6;">This link works once. If you didn't request a password reset, you can safely ignore this email — your account remains secure.</p>
     </div>
     <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-      <p style="margin:0;font-size:12px;color:#c4c9d4;">Powered by <a href="https://yachtpics.com" style="color:#c4c9d4;text-decoration:none;">YachtPics</a> &middot; <a href="mailto:hello@yachtpics.com" style="color:#c4c9d4;text-decoration:none;">hello@yachtpics.com</a></p>
+      <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;"><a href="https://portal.yachtpics.com/see" style="color:#9ca3af;text-decoration:none;">Powered by the YachtPics Portal</a> &middot; <a href="mailto:hello@yachtpics.com" style="color:#9ca3af;text-decoration:none;">hello@yachtpics.com</a></p>
     </div>
   </div>
 </body>
@@ -94,7 +94,7 @@ Go to **Authentication** → **Email Templates** and paste each template below.
       <p style="margin:0;font-size:13px;color:#9ca3af;line-height:1.6;">If you didn't create a YachtPics Portal account, you can safely ignore this email.</p>
     </div>
     <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-      <p style="margin:0;font-size:12px;color:#c4c9d4;">Powered by <a href="https://yachtpics.com" style="color:#c4c9d4;text-decoration:none;">YachtPics</a> &middot; <a href="mailto:hello@yachtpics.com" style="color:#c4c9d4;text-decoration:none;">hello@yachtpics.com</a></p>
+      <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;"><a href="https://portal.yachtpics.com/see" style="color:#9ca3af;text-decoration:none;">Powered by the YachtPics Portal</a> &middot; <a href="mailto:hello@yachtpics.com" style="color:#9ca3af;text-decoration:none;">hello@yachtpics.com</a></p>
     </div>
   </div>
 </body>
@@ -125,7 +125,7 @@ Go to **Authentication** → **Email Templates** and paste each template below.
       <p style="margin:0;font-size:13px;color:#9ca3af;line-height:1.6;">If you didn't request this change, please contact us immediately at <a href="mailto:hello@yachtpics.com" style="color:#9ca3af;">hello@yachtpics.com</a>.</p>
     </div>
     <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-      <p style="margin:0;font-size:12px;color:#c4c9d4;">Powered by <a href="https://yachtpics.com" style="color:#c4c9d4;text-decoration:none;">YachtPics</a> &middot; <a href="mailto:hello@yachtpics.com" style="color:#c4c9d4;text-decoration:none;">hello@yachtpics.com</a></p>
+      <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;"><a href="https://portal.yachtpics.com/see" style="color:#9ca3af;text-decoration:none;">Powered by the YachtPics Portal</a> &middot; <a href="mailto:hello@yachtpics.com" style="color:#9ca3af;text-decoration:none;">hello@yachtpics.com</a></p>
     </div>
   </div>
 </body>
@@ -156,7 +156,7 @@ Go to **Authentication** → **Email Templates** and paste each template below.
       <p style="margin:0;font-size:13px;color:#9ca3af;line-height:1.6;">If you didn't request this, you can safely ignore this email.</p>
     </div>
     <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-      <p style="margin:0;font-size:12px;color:#c4c9d4;">Powered by <a href="https://yachtpics.com" style="color:#c4c9d4;text-decoration:none;">YachtPics</a> &middot; <a href="mailto:hello@yachtpics.com" style="color:#c4c9d4;text-decoration:none;">hello@yachtpics.com</a></p>
+      <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;"><a href="https://portal.yachtpics.com/see" style="color:#9ca3af;text-decoration:none;">Powered by the YachtPics Portal</a> &middot; <a href="mailto:hello@yachtpics.com" style="color:#9ca3af;text-decoration:none;">hello@yachtpics.com</a></p>
     </div>
   </div>
 </body>

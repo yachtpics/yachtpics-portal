@@ -1,6 +1,6 @@
 import { fillTrackedCentered, trackedWidth } from "@/lib/canvasText";
 import { fitLogoOnPlate, logoPlateBox } from "@/lib/logoContrast";
-import { YACHTPICS_CARD_LINES, type BrokerCard } from "@/lib/yachtpicsBrand";
+import { PORTAL_CREDIT, YACHTPICS_CARD_LINES, type BrokerCard } from "@/lib/yachtpicsBrand";
 import { CAROUSEL_PALETTE, SLIDE_H, SLIDE_W, type CarouselCover, type CarouselLook } from "./config";
 import { emailParts, type CreditBlock } from "./logic";
 
@@ -40,6 +40,8 @@ export type CarouselSlide =
       /** The number and the site. */
       contact: string[];
       credit: CreditBlock | null;
+      /** May it say "Photographed for"? Only when every photo is ours. Default yes. */
+      photographed?: boolean;
     };
 
 type Ctx = CanvasRenderingContext2D;
@@ -50,7 +52,7 @@ const H = SLIDE_H;
 const MARGIN = 88;
 const TEXT_W = W - MARGIN * 2;
 const ELLIPSIS = "\u2026";
-export const PORTAL_CREDIT = "Delivered through the YachtPics Portal";
+export { PORTAL_CREDIT };
 
 /**
  * A copy of `img` halved until it is no wider than twice `width`. The logo
@@ -384,7 +386,7 @@ function drawYachtpics(ctx: Ctx, s: Extract<CarouselSlide, { kind: "yachtpics" }
   c.logo(s.logo, null, 92);
   const b = s.credit;
   if (b) {
-    c.caps(YACHTPICS_CARD_LINES.photographedFor, 26, p.quiet, 40);
+    if (s.photographed !== false) c.caps(YACHTPICS_CARD_LINES.photographedFor, 26, p.quiet, 40);
     if (b.name) c.name(words(b.name), 84, p.text, b.brokerage ? 44 : 46);
     if (b.brokerage) c.caps(b.brokerage, 28, p.soft, b.contact.length ? 46 : 70);
     b.contact.forEach((t, i) => {

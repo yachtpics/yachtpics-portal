@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 import { logEmail } from "@/lib/logEmail";
+import { portalCreditHtml } from "@/lib/portalCredit";
+import { allYachtPics } from "@/lib/photoCredit";
+import { loadMediaCredit } from "@/lib/photoCreditServer";
 
 export const runtime = "nodejs";
 
@@ -58,6 +61,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const senderName = prof?.first_name ? `${prof.first_name} ${prof.last_name ?? ""}`.trim() : (prof?.display_email ?? "");
 
   const url = `${SITE_URL}/g/${gallery.slug}`;
+  const oursOnly = allYachtPics(await loadMediaCredit(service, { galleryId: params.id, visibleOnly: true }));
   const messageBlock = message
     ? `<div style="background:#f7f8f9;border-radius:8px;padding:16px 20px;margin-bottom:24px;"><p style="margin:0;font-size:15px;color:#374151;line-height:1.6;white-space:pre-wrap;">${message}</p></div>`
     : "";
@@ -75,7 +79,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         <p style="margin:24px 0 0;font-size:12px;color:#9ca3af;">If the button doesn't work, paste this link into your browser:<br><span style="color:#6b7280;word-break:break-all;">${url}</span></p>
       </div>
       <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-        <p style="margin:0;font-size:11px;color:#d1d5db;">&copy; ${new Date().getFullYear()} YachtPics. All rights reserved.</p>
+        ${portalCreditHtml(6)}
+        ${oursOnly ? `<p style="margin:0;font-size:11px;color:#d1d5db;">&copy; ${new Date().getFullYear()} YachtPics. All rights reserved.</p>` : ""}
       </div>
     </div>
   </body></html>`;

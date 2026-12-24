@@ -422,7 +422,7 @@ export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: {
         });
       }
       if (src.listingId) {
-        const pre = await listingPrefill(v.svc, src.listingId);
+        const pre = await listingPrefill(v.svc, src.listingId, src.kind === "listing_video" ? src.id : null);
         if (pre) {
           youtube = {
             title: pre.title,

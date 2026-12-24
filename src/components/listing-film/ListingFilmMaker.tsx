@@ -1,29 +1,38 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Cormorant_Garamond } from "next/font/google";
 import PublishDialog, { PublishSummary } from "@/components/PublishDialog";
 import { Button, Card, buttonClasses } from "@/components/ui";
-import { FILM_H, FILM_NO_BRANDING_NOTE, FILM_W, type FilmMode } from "@/lib/listingFilm/config";
+import { loadBitmap } from "@/lib/canvasText";
+import { halved, type SlideImage } from "@/lib/carousel/draw";
+import { YACHTPICS_MARK_URL, creditBlock, creditChoices, hasContact } from "@/lib/carousel/logic";
+import { FILM_LOGO_W } from "@/lib/listingFilm/cards";
+import {
+  FILM_BRANDINGS, FILM_H, FILM_HOUSE_CHANNEL_NOTE, FILM_MOTIONS, FILM_TRANSITIONS, FILM_W, brandingNote, filmBrandingsFor,
+  type FilmBranding, type FilmMode, type FilmMotion, type FilmTransitions,
+} from "@/lib/listingFilm/config";
 import { planFilmMusic } from "@/lib/listingFilm/music";
-import { clock, planListingFilm, type FilmItem } from "@/lib/listingFilm/plan";
+import { clock, filmCuts, planListingFilm, type FilmItem } from "@/lib/listingFilm/plan";
 import { FilmCancelled, renderListingFilm, type FilmProgress } from "@/lib/listingFilm/render";
 import type { FilmSource } from "@/lib/listingFilm/source";
-import { filmFileName, filmTitle, filmYouTubeDescription, filmYouTubeTitle } from "@/lib/listingFilm/words";
+import { filmFileName, filmScreen, filmTitle, filmYouTubeDescription, filmYouTubeTitle, type FilmBrand } from "@/lib/listingFilm/words";
+import { chosenAreOurs, fetchMediaCredit, notOursNote, type MediaCredit } from "@/lib/photoCredit";
 import { MUSIC_BLURB, MUSIC_LABEL, MUSIC_MOODS, nextMusicSeed, seedFromString, type MusicMood } from "@/lib/reelMusic";
 import { uploadVideoToPrivateBucket } from "@/lib/uploadListingVideo";
+import { YACHTPICS_PHONES, type YpPhone } from "@/lib/yachtpicsBrand";
 import { useMusicPreview } from "./useMusicPreview";
 
 /**
  * Listing film: a wide walk-through video of the boat for the broker's own
  * YouTube channel. The plan (src/lib/listingFilm/plan.ts) picks and orders the
- * photos; here the admin sees it, takes photos out, picks the music and makes
- * it. Rendered in this browser (src/lib/listingFilm/render.ts); it leaves the
+ * photos; here the admin sees it, takes photos out, picks the music, the motion
+ * and whose branding it carries, and makes it. Rendered in this browser (src/lib/listingFilm/render.ts); it leaves the
  * page only by Download or Publish.
  */
 
-const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["600"], display: "swap" });
+const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "600"], style: ["normal", "italic"], display: "swap" });
 
 export type FilmViewer = {
   isAdmin: boolean;
@@ -38,6 +47,17 @@ const MODES: { key: FilmMode; label: string }[] = [
   { key: "every", label: "Every photo" },
 ];
 
+/** A logo at the two sizes a film uses, shrunk gently so fine lettering holds. */
+async function loadLogo(url: string) {
+  const canvas = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const file = await loadBitmap(url);
+  const large = halved(file, FILM_LOGO_W.large, canvas);
+  if (large !== file) file.close();
+  const small = halved(large, FILM_LOGO_W.small, canvas);
+  type Drawable = SlideImage & CanvasImageSource;
+  return { large: large as Drawable, small: small as Drawable };
+}
+
 /** Neighbors in the same area, as one group in the strip. */
 function groups(items: FilmItem[]): { area: string; items: FilmItem[] }[] {
   const out: { area: string; items: FilmItem[] }[] = [];
@@ -49,18 +69,70 @@ function groups(items: FilmItem[]): { area: string; items: FilmItem[] }[] {
   return out;
 }
 
-export default function ListingFilmMaker({ listingId, source, viewer }: { listingId: string; source: FilmSource; viewer: FilmViewer }) {
-  const { boat, photos, heroId, manual, thumbs } = source;
-  const title = useMemo(() => filmTitle(boat), [boat]);
+export default function ListingFilmMaker({ listingId, source, viewer, onCreditChange }: {
+  listingId: string;
+  source: FilmSource;
+  viewer: FilmViewer;
+  /** Admin's Credit chip; false = it couldn't be changed. */
+  onCreditChange: (brokerId: string) => Promise<boolean>;
+}) {
+  const { boat, photos, heroId, manual, thumbs, broker, creditBrokerId, pageUrl } = source;
+
+  // ── Whose film it is ────────────────────────────────────────────────────
+  // None every time the page opens: the version that is safe to put anywhere.
+  const [branding, setBranding] = useState<FilmBranding>("none");
+  const [creditOff, setCreditOff] = useState(false);
+  const [phone, setPhone] = useState<YpPhone>("charlie");
+  const brokerReady = hasContact(broker);
+  // Our name goes on the photography only when we uploaded every photo in the
+  // film. undefined: still being read; null: couldn't be, so nothing is claimed.
+  const [media, setMedia] = useState<MediaCredit | null | undefined>(undefined);
+  useEffect(() => {
+    if (!viewer.isAdmin) return;
+    let live = true;
+    void fetchMediaCredit(listingId).then((m) => { if (live) setMedia(m); });
+    return () => { live = false; };
+  }, [viewer.isAdmin, listingId]);
+  const brandFor = useCallback((photographed: boolean): FilmBrand => {
+    // The list this viewer may use is the gate, not the button.
+    if (filmBrandingsFor(viewer).indexOf(branding) < 0) return { kind: "none" };
+    if (branding === "broker" && brokerReady) return { kind: "broker", card: broker };
+    if (branding === "yachtpics") return { kind: "yachtpics", photographed, credit: creditOff ? null : broker, phone, pageUrl };
+    return { kind: "none" };
+  }, [viewer, branding, broker, brokerReady, creditOff, phone, pageUrl]);
+  const [crediting, setCrediting] = useState(false);
+  const [creditError, setCreditError] = useState("");
+  async function credit(id: string) {
+    setCreditError("");
+    if (id !== creditBrokerId) {
+      setCrediting(true);
+      const ok = await onCreditChange(id).catch(() => false);
+      setCrediting(false);
+      if (!ok) { setCreditError("Couldn\u2019t change the credit. Try again."); return; }
+    }
+    setCreditOff(false);
+  }
 
   // ── What's in the film ──────────────────────────────────────────────────
   const [mode, setMode] = useState<FilmMode>("tour");
   const [removed, setRemoved] = useState<string[]>([]);
+  const [motion, setMotion] = useState<FilmMotion>("gentle");
+  const [transitions, setTransitions] = useState<FilmTransitions>("mixed");
+  // The listing decides the moves and transitions, so making it again gives the same film.
+  const filmSeed = useMemo(() => seedFromString(listingId), [listingId]);
   const plans = useMemo(() => {
-    const make = (m: FilmMode) => planListingFilm(photos, { mode: m, heroId, manual, removed });
+    const make = (m: FilmMode) => {
+      const picks = { mode: m, heroId, manual, removed, transitions, seed: filmSeed };
+      // Which photos play never depends on the branding; what the branding may say depends on which photos play.
+      const photographed = chosenAreOurs(media ?? null, planListingFilm(photos, picks).items.map((i) => i.id));
+      const brand = brandFor(photographed), screen = filmScreen(boat, brand);
+      return { ...planListingFilm(photos, { ...picks, credit: !!screen.credit, card: !!screen.card }), photographed, brand, screen };
+    };
     return { tour: make("tour"), every: make("every") };
-  }, [photos, heroId, manual, removed]);
+  }, [photos, heroId, manual, removed, transitions, filmSeed, media, brandFor, boat]);
   const plan = plans[mode];
+  const { brand, screen } = plan;
+  const checking = brand.kind === "yachtpics" && media === undefined;
   const strip = useMemo(() => groups(plan.items), [plan]);
   const leftOut = (reason: string) => plan.leftOut.filter((x) => x.reason === reason).length;
 
@@ -69,7 +141,7 @@ export default function ListingFilmMaker({ listingId, source, viewer }: { listin
   const [seed, setSeed] = useState(() => seedFromString(listingId));
   const preview = useMusicPreview();
   const music = useMemo(
-    () => (mood === "off" || plan.items.length === 0 ? null : planFilmMusic(plan.totalSec, plan.items.slice(1).map((i) => i.start), mood, seed)),
+    () => (mood === "off" || plan.items.length === 0 ? null : planFilmMusic(plan.totalSec, filmCuts(plan), mood, seed)),
     [mood, seed, plan]);
 
   // ── Making it ───────────────────────────────────────────────────────────
@@ -89,7 +161,7 @@ export default function ListingFilmMaker({ listingId, source, viewer }: { listin
   const busy = progress !== null;
   useEffect(() => () => { cancel.current = true; }, []);
   // Any change to the film makes the finished one out of date.
-  useEffect(() => { setResult(null); setError(""); }, [plan, mood, seed]);
+  useEffect(() => { setResult(null); setError(""); }, [plan, mood, seed, motion]);
   useEffect(() => {
     const url = result?.url;
     return () => { if (url) URL.revokeObjectURL(url); };
@@ -116,13 +188,18 @@ export default function ListingFilmMaker({ listingId, source, viewer }: { listin
         sans: `${own ? `${own}, ` : ""}-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`,
       };
       // Loaded before anything is drawn: a canvas silently falls back otherwise.
-      await Promise.all([document.fonts.load(`600 100px ${fonts.serif}`), document.fonts.load(`600 30px ${fonts.sans}`)]).catch(() => []);
+      await Promise.all([document.fonts.load(`600 100px ${fonts.serif}`), document.fonts.load(`italic 400 54px ${fonts.serif}`)]
+        .concat([400, 500, 600].map((w) => document.fonts.load(`${w} 34px ${fonts.sans}`)))).catch(() => []);
+      const logoUrl = brand.kind === "yachtpics" ? YACHTPICS_MARK_URL.white : brand.kind === "broker" ? broker.logoUrl : null;
+      const logo = logoUrl ? await loadLogo(logoUrl).catch(() => null) : null;
+      if (cancel.current) return;
+      if (logoUrl && !logo && brand.kind === "yachtpics") throw new Error("Couldn\u2019t load the YachtPics logo. Try again.");
       const r = await renderListingFilm({
-        items: plan.items, totalSec: plan.totalSec, title, fonts, loadPhoto: source.load, music,
+        items: plan.items, photosSec: plan.photosSec, totalSec: plan.totalSec, motion, screen, logo, fonts, loadPhoto: source.load, music,
         onProgress: setProgress, cancelled: () => cancel.current,
       });
       if (cancel.current) return;
-      setResult({ id: `${Date.now()}`, blob: r.blob, url: URL.createObjectURL(r.blob), seconds: r.seconds, notes: r.notes });
+      setResult({ id: `${Date.now()}`, blob: r.blob, url: URL.createObjectURL(r.blob), seconds: r.seconds, notes: logoUrl && !logo ? r.notes.concat("The brokerage\u2019s logo couldn\u2019t be loaded, so the closing card has none.") : r.notes });
     } catch (e) {
       if (!(e instanceof FilmCancelled)) setError(e instanceof Error ? e.message : "Something went wrong while making the film.");
     } finally {
@@ -136,14 +213,15 @@ export default function ListingFilmMaker({ listingId, source, viewer }: { listin
   async function upload(r: Result, onProgress: (pct: number) => void): Promise<string> {
     if (uploaded.current?.id === r.id) { onProgress(100); return uploaded.current.path; }
     const up = await uploadVideoToPrivateBucket({
-      file: new File([r.blob], filmFileName(boat), { type: "video/mp4" }), target: { listingId, socialUpload: true }, onProgress,
+      file: new File([r.blob], filmFileName(boat, brand.kind), { type: "video/mp4" }), target: { listingId, socialUpload: true }, onProgress,
     });
     if (!up.ok) throw new Error(up.error);
     uploaded.current = { id: r.id, path: up.path };
     return up.path;
   }
 
-  const name = title.name || "Listing";
+  const choices = creditChoices(viewer, source.creditOptions);
+  const name = filmTitle(boat).name || "Listing";
   const chip = (on: boolean) =>
     `text-xs font-medium px-3 py-2 rounded-ctl border transition-colors disabled:opacity-40 ${on ? "bg-accent-500 text-ink-950 border-accent-500" : "bg-white text-ink-600 border-hairline-strong hover:border-ink-300"}`;
 
@@ -200,6 +278,69 @@ export default function ListingFilmMaker({ listingId, source, viewer }: { listin
             {preview.note && <p role="status" className="text-xs text-ink-600 mt-1.5">{preview.note}</p>}
           </div>
 
+          <div className="mb-6 flex flex-wrap gap-x-10 gap-y-6">
+            <div>
+              <p className="label-caps text-ink-500 mb-2">Motion</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Motion">
+                {FILM_MOTIONS.map((m) => (
+                  <button key={m.key} type="button" aria-pressed={motion === m.key} disabled={busy} onClick={() => setMotion(m.key)} className={chip(motion === m.key)}>{m.label}</button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="label-caps text-ink-500 mb-2">Transitions</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Transitions">
+                {FILM_TRANSITIONS.map((x) => (
+                  <button key={x.key} type="button" aria-pressed={transitions === x.key} disabled={busy} onClick={() => setTransitions(x.key)} className={chip(transitions === x.key)}>{x.label}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <p className="label-caps text-ink-500 mb-2">Branding</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Branding">
+              {FILM_BRANDINGS.filter((b) => filmBrandingsFor(viewer).indexOf(b.key) >= 0).map((b) => (
+                <button key={b.key} type="button" aria-pressed={branding === b.key} disabled={busy || crediting || (b.key === "broker" && !brokerReady)}
+                  onClick={() => { setCreditError(""); setBranding(b.key); }} className={chip(branding === b.key)}>{b.label}</button>
+              ))}
+            </div>
+            {viewer.isAdmin && branding !== "none" && (branding === "yachtpics" || choices.length > 0) && (
+              <div className="flex flex-wrap items-center gap-2 mt-3" role="group" aria-label="Credit">
+                <span className="text-xs text-ink-500">{branding !== "yachtpics" ? "Whose film:" : plan.photographed || checking ? "Photographed for:" : "Broker on the card:"}</span>
+                {choices.map((o) => {
+                  const on = o.id === creditBrokerId && !(branding === "yachtpics" && creditOff);
+                  return (
+                    <button key={o.id} type="button" aria-pressed={on} disabled={busy || crediting} onClick={() => void credit(o.id)} className={chip(on)}>
+                      {o.name}{o.isOwner ? "" : " \u00b7 co-broker"}
+                    </button>
+                  );
+                })}
+                {branding === "yachtpics" && choices.length === 0 && creditBlock(broker) && (
+                  <button type="button" aria-pressed={!creditOff} disabled={busy} onClick={() => setCreditOff(false)} className={chip(!creditOff)}>{broker.name || broker.brokerage}</button>
+                )}
+                {branding === "yachtpics" && (
+                  <button type="button" aria-pressed={creditOff || !creditBlock(broker)} disabled={busy || crediting} onClick={() => { setCreditError(""); setCreditOff(true); }} className={chip(creditOff || !creditBlock(broker))}>No credit</button>
+                )}
+              </div>
+            )}
+            {branding === "yachtpics" && (
+              <div className="flex flex-wrap items-center gap-2 mt-2" role="group" aria-label="Number on the card">
+                <span className="text-xs text-ink-500">Number on the card:</span>
+                {(Object.keys(YACHTPICS_PHONES) as YpPhone[]).map((k) => (
+                  <button key={k} type="button" aria-pressed={phone === k} disabled={busy} onClick={() => setPhone(k)} className={chip(phone === k)}>
+                    {YACHTPICS_PHONES[k].label} &middot; {YACHTPICS_PHONES[k].phone}
+                  </button>
+                ))}
+              </div>
+            )}
+            {branding === "yachtpics" && !checking && !plan.photographed && <p className="text-xs text-warn-800 mt-2">{notOursNote(media ?? null)}</p>}
+            {creditError && <p role="alert" className="text-xs text-danger-700 mt-1.5">{creditError}</p>}
+            <p className="text-xs text-ink-500 mt-2">
+              {!brokerReady && brand.kind === "none" ? "This broker\u2019s profile has no contact details yet, so there is no broker version. " : ""}{brandingNote(brand.kind)}
+            </p>
+          </div>
+
           <div className="mb-6">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
               <p className="label-caps text-ink-500">The film, in order</p>
@@ -243,7 +384,7 @@ export default function ListingFilmMaker({ listingId, source, viewer }: { listin
           {!result && (
             <div>
               <div className="flex flex-wrap items-center gap-3">
-                <Button disabled={busy || supported !== true || plan.items.length === 0} onClick={() => void make()}>{busy ? "Making the film\u2026" : "Make film"}</Button>
+                <Button disabled={busy || crediting || checking || supported !== true || plan.items.length === 0} onClick={() => void make()}>{busy ? "Making the film\u2026" : "Make film"}</Button>
                 {busy && <Button variant="ghost" onClick={() => { cancel.current = true; }}>Cancel</Button>}
               </div>
               {progress && (
@@ -270,11 +411,12 @@ export default function ListingFilmMaker({ listingId, source, viewer }: { listin
           <div className="flex flex-wrap items-center gap-3 mt-4">
             {viewer.previewOnly
               ? <p className="text-sm text-ink-500">Downloads are off in the demo.</p>
-              : <a href={result.url} download={filmFileName(boat)} className={buttonClasses("primary")}>Download MP4</a>}
+              : <a href={result.url} download={filmFileName(boat, brand.kind)} className={buttonClasses("primary")}>Download MP4</a>}
             {viewer.isAdmin && !viewer.previewOnly && <Button variant="secondary" onClick={() => setPublishing(true)}>Publish</Button>}
             <span className="text-xs text-ink-500 tabular-nums">{clock(result.seconds)} &middot; {Math.max(1, Math.round(result.blob.size / 1048576))} MB</span>
           </div>
-          <p className="text-xs text-ink-500 mt-2">{FILM_NO_BRANDING_NOTE}</p>
+          <p className="text-xs text-ink-500 mt-2">{brandingNote(brand.kind)}</p>
+          {viewer.isAdmin && !viewer.previewOnly && brand.kind !== "yachtpics" && <p className="text-xs text-ink-500 mt-1">{FILM_HOUSE_CHANNEL_NOTE}</p>}
           {result.notes.map((n) => <p key={n} className="text-xs text-warn-800 mt-1">{n}</p>)}
           {viewer.isAdmin && <PublishSummary kind="listing_reel" id={listingId} className="mt-3" />}
         </Card>
@@ -283,14 +425,16 @@ export default function ListingFilmMaker({ listingId, source, viewer }: { listin
       {result && publishing && viewer.isAdmin && (
         <PublishDialog
           source={{
-            kind: "listing_reel", id: listingId, wide: { youtubeTitle: filmYouTubeTitle(boat), unbranded: true },
+            kind: "listing_reel", id: listingId, // Only our own film's description may carry a YachtPics link.
+            wide: { youtubeTitle: filmYouTubeTitle(boat), unbranded: brand.kind !== "yachtpics" },
+            creditBrokerId: brand.kind === "broker" || (brand.kind === "yachtpics" && brand.credit) ? creditBrokerId : undefined,
             upload: (onProgress) => upload(result, onProgress),
             durationSec: result.seconds, width: FILM_W, height: FILM_H, blob: result.blob, renderId: result.id,
             // Only Facebook and Instagram use a cover, and they never take a wide video.
             uploadCover: () => Promise.reject(new Error("A listing film has no cover.")),
           }}
           title={`${name} \u00b7 Listing film \u00b7 ${clock(result.seconds)}`}
-          defaultCaption={filmYouTubeDescription(boat)}
+          defaultCaption={filmYouTubeDescription(boat, brand)}
           onClose={() => setPublishing(false)}
         />
       )}

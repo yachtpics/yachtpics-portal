@@ -22,13 +22,16 @@ function check(label: string, got: unknown, want: unknown) {
 // ─── 1. prompt ───────────────────────────────────────────────────────────────
 const sample = {
   vessel_name: "Midnight Moon", vessel_type: "Motor Yacht", year: 2018, make: "Horizon", model: "FD85",
-  length_ft: 85, engines: "Twin MTU 16V 2000 M86", staterooms: 5, location: "Jupiter, FL",
+  length_ft: 85, engines: "Twin MTU 16V 2000 M86", staterooms: 5, location: "Jupiter, FL", photographedByUs: true,
 };
 const p = buildSiteDescriptionPrompt(sample, ["https://example.invalid/1.jpg", "https://example.invalid/2.jpg"]);
 console.log("=== SYSTEM ===\n" + p.system + "\n");
 console.log("=== USER (text blocks; images shown as [image]) ===");
 p.blocks.forEach((b) => console.log(b.type === "text" ? b.text : "[image]"));
 console.log("");
+check("prompt credits the photographer on our own photos", (p.system.match(/photographed by YachtPics/g) ?? []).length, 5);
+const theirs = buildSiteDescriptionPrompt({ ...sample, photographedByUs: false }, []);
+check("prompt never credits us on a broker's photos", /photographed by YachtPics|YachtPics' photographs/i.test(theirs.system), false);
 check("prompt never carries a broker description", /Broker|notes/i.test(p.blocks.map((b) => (b.type === "text" ? b.text : "")).join("\n")), false);
 
 // ─── 2. post-processing ──────────────────────────────────────────────────────

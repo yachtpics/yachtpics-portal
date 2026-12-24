@@ -1,3 +1,5 @@
+import { portalCreditFooterHtml } from "@/lib/portalCredit";
+
 // A Send to Client email that came back (bounced). Pure helpers: the plain
 // reason a broker sees in Sent History, and the one notice email the broker
 // gets. The webhook (src/app/api/webhooks/resend/route.ts) does the lookup,
@@ -80,6 +82,7 @@ export function bounceNoticeHtml(opts: {
       <p style="margin:0 0 24px;font-size:15px;color:#374151;line-height:1.6;">Check the address, then send it again from the listing.</p>
       <a href="${href}" style="display:inline-block;background:#c39e4e;color:#050b14;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:8px;">Open the listing</a>
     </div>
+    ${portalCreditFooterHtml()}
   </div>
 </body>
 </html>`;

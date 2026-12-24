@@ -9,6 +9,7 @@ import { signOriginalPaths } from "@/lib/photoStore";
 import { booksServiceClient, lookupBillingStaff } from "@/lib/books/staff";
 import { ownerHasAccess } from "@/lib/publicSlideshow";
 import { firstSendAdminLine } from "@/lib/firstSendWindow";
+import { loadSiteGate } from "@/lib/photoCreditServer";
 
 type DownloadProfile = { first_name: string | null; last_name: string | null; display_email: string | null };
 type DownloadRecord = {
@@ -249,6 +250,8 @@ export default async function AdminListingPage({ params, searchParams }: { param
   // Is the broker's own /s/ link live for buyers? (Plan, trial, office cover,
   // Reel Service boat — the same answer the public slideshow page uses.) On any
   // error say yes: a wrong warning is worse than none.
+  // Can she go on yachtpics.com? Not with only the broker's own photos.
+  const siteGate = await loadSiteGate(serviceSupabase, params.id);
   let ownerLinkLive = true;
   try {
     ownerLinkLive = await ownerHasAccess({ id: (listing as any).id, broker_id: (listing as any).broker_id });
@@ -266,6 +269,7 @@ export default async function AdminListingPage({ params, searchParams }: { param
     <AdminListingDetail
       firstSendLine={firstSendLine}
       ownerLinkLive={ownerLinkLive}
+      siteBlock={siteGate.ok ? null : siteGate.message}
       listing={listing as any}
       photos={photosWithUrls}
       videos={videosWithUrls}

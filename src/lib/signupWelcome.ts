@@ -1,3 +1,5 @@
+import { portalCreditHtml } from "@/lib/portalCredit";
+
 /**
  * The welcome email for a broker who signed up on their own and has no boat in
  * the Portal yet (Dec 23, 2026). The standard welcome is written for a broker
@@ -61,7 +63,7 @@ export function selfSignupWelcomeHtml(p: { firstName: string; trialDays: number;
       <p style="margin:0;font-size:13px;color:#111827;line-height:1.6;">Charlie &amp; Samantha</p>
     </div>
     <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-      <p style="margin:0;font-size:12px;color:#c5cbd2;">Powered by <a href="https://yachtpics.com" style="color:#c5cbd2;text-decoration:none;">YachtPics</a></p>
+      ${portalCreditHtml()}
     </div>
   </div>
 </body>

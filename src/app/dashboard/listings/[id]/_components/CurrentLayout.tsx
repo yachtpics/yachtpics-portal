@@ -186,7 +186,6 @@ export default function CurrentLayout({ m }: { m: LoadedListing }) {
         slideshowPublished={!!listing.slideshow_published}
         slideshowSlug={listing.slideshow_slug}
         youtubeUrl={listing.youtube_url ?? null}
-        hasVideo={videos.length > 0}
         allowance={reelAllowance}
         slideshowCopied={slideshowCopied}
         onSend={openSendModal}

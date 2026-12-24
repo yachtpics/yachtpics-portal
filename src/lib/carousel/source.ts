@@ -95,6 +95,22 @@ export async function thumbUrls(supabase: SupabaseClient, rows: Row[]): Promise<
   return out;
 }
 
+/** The listing's own broker, read directly (as the reel page does), for when the credit lookup failed. Shared with the listing film. */
+export async function listingBrokerCard(supabase: SupabaseClient, brokerId: string): Promise<BrokerCard> {
+  const [{ data: prof }, { data: det }] = await Promise.all([
+    supabase.from("profiles").select("first_name, last_name, phone, display_email").eq("id", brokerId).maybeSingle(),
+    supabase.from("broker_details").select("brokerage_name, brokerage_website, logo_url").eq("id", brokerId).maybeSingle(),
+  ]);
+  return {
+    name: [prof?.first_name, prof?.last_name].filter(Boolean).join(" "),
+    brokerage: det?.brokerage_name ?? null,
+    phone: prof?.phone ?? null,
+    email: prof?.display_email ?? null,
+    website: det?.brokerage_website ?? null,
+    logoUrl: det?.logo_url ?? null,
+  };
+}
+
 /** null = no such listing, or not theirs to see. */
 export async function loadCarouselSource(supabase: SupabaseClient, listingId: string): Promise<CarouselSource | null> {
   const [{ data: l }, { data: ph }, credit] = await Promise.all([
@@ -108,24 +124,7 @@ export async function loadCarouselSource(supabase: SupabaseClient, listingId: st
   ]);
   if (!l) return null;
 
-  let broker: BrokerCard;
-  if (credit) {
-    broker = credit.card;
-  } else {
-    // The credit lookup failed: the listing's own broker, read directly (as the reel page does).
-    const [{ data: prof }, { data: det }] = await Promise.all([
-      supabase.from("profiles").select("first_name, last_name, phone, display_email").eq("id", l.broker_id).maybeSingle(),
-      supabase.from("broker_details").select("brokerage_name, brokerage_website, logo_url").eq("id", l.broker_id).maybeSingle(),
-    ]);
-    broker = {
-      name: [prof?.first_name, prof?.last_name].filter(Boolean).join(" "),
-      brokerage: det?.brokerage_name ?? null,
-      phone: prof?.phone ?? null,
-      email: prof?.display_email ?? null,
-      website: det?.brokerage_website ?? null,
-      logoUrl: det?.logo_url ?? null,
-    };
-  }
+  const broker = credit ? credit.card : await listingBrokerCard(supabase, l.broker_id);
 
   const rows = orderPhotos(((ph ?? []) as Row[]).filter((p) => p.storage_path), { manual: l.photo_order_manual === true, heroId: l.hero_photo_id });
   const thumbs = await thumbUrls(supabase, rows);

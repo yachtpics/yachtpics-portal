@@ -7,6 +7,7 @@ import { FIRST_SEND_WINDOW_DAYS } from "@/lib/firstSendConfig";
 import { firstSendEndLabel } from "@/lib/firstSendWindow";
 import { unsubscribeFooterHtml } from "@/lib/unsubscribe";
 import { isYpSource } from "@/lib/ypShare";
+import { portalCreditFooterHtml } from "@/lib/portalCredit";
 
 export const FIRST_SEND_ENDING_TYPE = "first_send_ending";
 const PORTAL = "https://portal.yachtpics.com";
@@ -103,7 +104,8 @@ export function firstSendEndingEmail(p: {
       <p style="margin:0 0 26px;font-size:14px;line-height:1.6;"><a href="${PORTAL}/dashboard/billing" style="color:#84662a;">Keep it live with a plan</a></p>
       <p style="margin:0 0 18px;font-size:13px;color:#6b7280;line-height:1.6;">Her photos stay free to download either way.</p>
       <p style="margin:0;font-size:14px;color:#374151;line-height:1.6;">Charlie &amp; Samantha<br><span style="color:#9ca3af;">YachtPics</span></p>
-    </div>${p.unsubToken ? unsubscribeFooterHtml(p.unsubToken) : ""}
+    </div>
+    ${portalCreditFooterHtml()}${p.unsubToken ? unsubscribeFooterHtml(p.unsubToken) : ""}
   </div>
 </body>
 </html>`;

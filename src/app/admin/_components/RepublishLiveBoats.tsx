@@ -87,8 +87,9 @@ export default function RepublishLiveBoats() {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error ?? "failed");
         }
-      } catch {
-        fails.push(boat.name);
+      } catch (e) {
+        // The reason matters: a boat with only the broker's photos is left as it is.
+        fails.push(e instanceof Error && e.message !== "failed" ? `${boat.name} (${e.message})` : boat.name);
       }
       setDone(i + 1);
     }

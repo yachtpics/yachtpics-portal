@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import DockCardButton from "@/components/DockCardButton";
 import { BILLING_PATH, type AssistantPlanCopy } from "@/lib/planValue";
+import { fetchMediaCredit, photographerCredit, type MediaCredit } from "@/lib/photoCredit";
 
 /**
  * "Ready for this boat" (Nov 3) — the strip under the listing title on the
@@ -68,10 +69,26 @@ export function reelAllowanceLine(a: ReelAllowance | null): { text: string; more
   return { text: "2 of 2 made", more: true };
 }
 
-/** The credit to paste into another listing site, plus the YouTube link (never the slideshow link). */
-export function listingDescriptionLine(youtubeUrl: string | null, hasVideo: boolean): string {
-  const credit = hasVideo || youtubeUrl ? "Photos and video by YachtPics" : "Photos by YachtPics";
+/**
+ * The photographer's credit to paste into another listing site, plus the
+ * YouTube link (never the slideshow link). Null when the photos aren't all
+ * YachtPics uploads: then there is no credit to give (src/lib/photoCredit.ts).
+ */
+export function listingDescriptionLine(youtubeUrl: string | null, media: Pick<MediaCredit, "photos" | "videos"> | null): string | null {
+  const credit = media ? photographerCredit(media) : null;
+  if (!credit) return null;
   return youtubeUrl ? `${credit}\n${youtubeUrl}` : credit;
+}
+
+/** The line for this listing. Null until it is known, and when there is no credit to give. */
+export function useDescriptionLine(listingId: string, youtubeUrl: string | null): string | null {
+  const [media, setMedia] = useState<MediaCredit | null>(null);
+  useEffect(() => {
+    let live = true;
+    void fetchMediaCredit(listingId).then((m) => { if (live) setMedia(m); });
+    return () => { live = false; };
+  }, [listingId]);
+  return listingDescriptionLine(youtubeUrl, media);
 }
 
 const BTN_PRIMARY = "inline-flex items-center bg-accent-500 hover:bg-accent-400 text-ink-950 text-xs font-semibold px-3 py-1.5 rounded-ctl transition-colors duration-fast ease-quiet";
@@ -117,14 +134,13 @@ export default function ListingReadyStrip(props: {
   slideshowPublished: boolean;
   slideshowSlug: string | null;
   youtubeUrl: string | null;
-  hasVideo: boolean;
   allowance: ReelAllowance | null;
   slideshowCopied: boolean;
   onSend: () => void;
   onCopySlideshowLink: () => void;
   onMessage: (text: string, tone: "success" | "error") => void;
 }) {
-  const { listingId, hasPlan, slideshowOpen, slideshowPublished, slideshowSlug, youtubeUrl, hasVideo, allowance: a } = props;
+  const { listingId, hasPlan, slideshowOpen, slideshowPublished, slideshowSlug, youtubeUrl, allowance: a } = props;
   const [copied, setCopied] = useState<"yt" | "line" | null>(null);
   const reelHref = `/dashboard/listings/${listingId}/reel`;
   const live = slideshowPublished && !!slideshowSlug;
@@ -148,7 +164,7 @@ export default function ListingReadyStrip(props: {
   const reelDone = !!a && a.made > 0;
 
   // ── Description line: the credit plus the YouTube link (never the slideshow link)
-  const descriptionLine = listingDescriptionLine(youtubeUrl, hasVideo);
+  const descriptionLine = useDescriptionLine(listingId, youtubeUrl);
 
   return (
     <section aria-label="Ready for this boat" className="mb-6 rounded-card border border-hairline bg-white shadow-elev-1 overflow-hidden">
@@ -202,9 +218,11 @@ export default function ListingReadyStrip(props: {
           {youtubeUrl
             ? <button type="button" onClick={() => copy(youtubeUrl, "yt")} className={BTN_SECONDARY}>{copied === "yt" ? "✓ Copied" : "Copy link"}</button>
             : <Link href={`/dashboard/listings/${listingId}/edit`} className={BTN_SECONDARY}>Add link</Link>}
-          <button type="button" onClick={() => copy(descriptionLine, "line")} className={LINK} title={descriptionLine}>
-            {copied === "line" ? "✓ Copied" : "Copy description line"}
-          </button>
+          {descriptionLine && (
+            <button type="button" onClick={() => copy(descriptionLine, "line")} className={LINK} title={descriptionLine}>
+              {copied === "line" ? "✓ Copied" : "Copy description line"}
+            </button>
+          )}
         </Tile>
       </ul>
     </section>

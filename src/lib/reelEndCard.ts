@@ -1,6 +1,6 @@
 import { fillTrackedCentered, wrapTracked } from "@/lib/canvasText";
 import type { ReelStyle } from "@/lib/reelStyles";
-import { YACHTPICS_CARD_LINES, type BrokerCard } from "@/lib/yachtpicsBrand";
+import { PORTAL_CREDIT, YACHTPICS_CARD_LINES, type BrokerCard } from "@/lib/yachtpicsBrand";
 import { fitLogoOnPlate, logoPlateBox } from "@/lib/logoContrast";
 import { drawLogoPlate, logoNeedsPlateOn } from "@/lib/logoPlateCanvas";
 
@@ -32,9 +32,14 @@ export type ReelEndCardOpts = {
   yp: boolean;
   /** The listing broker, credited first on our card. Null: nobody to credit. */
   broker: BrokerCard | null;
+  /** Our card: may it say "Photographed for"? Only when every photo is ours (src/lib/photoCredit.ts). Default yes. */
+  photographed?: boolean;
   /** The card whose contact line closes it (ours when yp). */
   card: BrokerCard;
 };
+
+/** The invitation that closes a broker's own card; the listing film's broker card says the same. */
+export const REEL_SHOWING_LINE = "REQUEST A PRIVATE SHOWING";
 
 export function drawReelEndCard(ctx: CanvasRenderingContext2D, o: ReelEndCardOpts) {
   const { W, H, sc, alpha, st, serifFamily, sans, name, builder, logo, yp, broker, card } = o;
@@ -150,7 +155,7 @@ export function drawReelEndCard(ctx: CanvasRenderingContext2D, o: ReelEndCardOpt
     // A Studio reel may have no broker behind it — photographs off the
     // phone, nobody to credit. Then the card goes straight to the portal.
     if (broker) {
-      items.push(capsLine(YACHTPICS_CARD_LINES.photographedFor, st.quiet, 22 * sc, 14 * sc));
+      if (o.photographed !== false) items.push(capsLine(YACHTPICS_CARD_LINES.photographedFor, st.quiet, 22 * sc, 14 * sc));
       items.push(personLine(broker.name));
       if (broker.brokerage) items.push(capsLine(broker.brokerage, st.soft));
       const brokerContact = [broker.phone, broker.email].filter(Boolean).join("   ·   ");
@@ -181,7 +186,7 @@ export function drawReelEndCard(ctx: CanvasRenderingContext2D, o: ReelEndCardOpt
     // doesn't crowd the contact line.
     items.push({ h: capSize + 44 * sc, draw: (y) => {
       ctx.fillStyle = st.quiet; ctx.font = `500 ${22 * sc}px ${sans}`;
-      fillTrackedCentered(ctx, "REQUEST A PRIVATE SHOWING", cx, y + capSize + 40 * sc, 7 * sc);
+      fillTrackedCentered(ctx, REEL_SHOWING_LINE, cx, y + capSize + 40 * sc, 7 * sc);
     } });
   }
 
@@ -193,8 +198,8 @@ export function drawReelEndCard(ctx: CanvasRenderingContext2D, o: ReelEndCardOpt
   // signs its work. Redundant on our own card.
   if (!yp) {
     ctx.fillStyle = st.light ? "rgba(20,26,33,0.32)" : "rgba(255,255,255,0.30)";
-    ctx.font = `500 ${18 * sc}px ${sans}`;
-    fillTrackedCentered(ctx, "MADE WITH THE YACHTPICS PORTAL", cx, H - 60 * sc, 6 * sc);
+    ctx.font = `500 ${23 * sc}px ${sans}`;
+    fillTrackedCentered(ctx, PORTAL_CREDIT, cx, H - 60 * sc, 0.5 * sc);
   }
   ctx.restore();
 }

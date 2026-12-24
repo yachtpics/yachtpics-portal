@@ -188,6 +188,12 @@ export type BoatPageData = {
    * slideshow — "View the full slideshow →" near the top. Null = no button.
    */
   slideshowUrl?: string | null;
+  /**
+   * False when any photo or video on the page is the broker's own upload: no
+   * photographer credit, no copyright claim. A safety net: the publisher only
+   * puts YachtPics uploads on a page (sitePublish.ts, loadSiteGate).
+   */
+  photographedByUs?: boolean;
 };
 
 /** One video on a boat page, already copied to the public media host. */
@@ -208,6 +214,7 @@ export type SiteVideo = {
 
 /** One boat: the portal slideshow, rendered static, inside the website's chrome. */
 export function boatPage(d: BoatPageData): string {
+  const ours = d.photographedByUs !== false;
   const make = displayMake(d.make);
   const specs = [
     d.year ? String(d.year) : null,
@@ -244,8 +251,9 @@ export function boatPage(d: BoatPageData): string {
   const bodyText =
     (nameish ? `${nameish} ` : "") + `"${d.vesselName}"` +
     (d.lengthFt ? `, ${d.lengthFt} feet` : "") +
-    (d.location ? `, photographed in ${d.location}` : ", photographed") +
-    ` for ${d.brokerageName}. ` +
+    (ours
+      ? `${d.location ? `, photographed in ${d.location}` : ", photographed"} for ${d.brokerageName}. `
+      : `${d.location ? `, in ${d.location}` : ""}, listed for sale with ${d.brokerageName}. `) +
     `${nPhotos} image${nPhotos !== 1 ? "s" : ""} ${coverage}.`;
 
   // Video is worth saying out loud in the page text — it's a differentiator for
@@ -261,7 +269,7 @@ export function boatPage(d: BoatPageData): string {
       ? `This page includes ${videoTitles.length === 1 ? "" : "video: "}${videoTitles.join(", ").toLowerCase()}${videoTitles.length === 1 ? " video" : ""} of ${d.vesselName}.`
       : `Video of ${d.vesselName} is included on this page.`;
   const pageText = hasPhotos ? (hasVideo ? `${bodyText} ${videoLine}` : bodyText) : videoLine
-    ? `YachtPics produced professional video of ${d.vesselName}` +
+    ? `${ours ? "YachtPics produced professional video" : "Video"} of ${d.vesselName}` +
       (nameish ? `, ${nameish}` : "") +
       (d.location ? ` based in ${d.location}` : "") +
       `, listed for sale with ${d.brokerageName}. ${videoLine}`
@@ -270,7 +278,9 @@ export function boatPage(d: BoatPageData): string {
   // YachtPics' website text (listings.site_description — NOT the broker's
   // listing description), when there is one: the intro paragraph(s) and the
   // Google description. The generated sentence above stays as the fallback.
-  const custom = (d.siteDescription ?? "").trim();
+  // Text written when she was thought to be our shoot says so: not used over a broker's own photos.
+  const written = (d.siteDescription ?? "").trim();
+  const custom = !ours && /by YachtPics/i.test(written) ? "" : written;
   const customLine = custom ? oneLine(custom) : "";
   const introHtml = custom
     ? descriptionParagraphs(custom)
@@ -302,9 +312,9 @@ export function boatPage(d: BoatPageData): string {
       contentUrl: url,
       name: alts[i],
       caption: alts[i],
-      creator: { "@type": "Organization", name: "YachtPics", url: SITE },
-      creditText: "YachtPics",
-      copyrightNotice: "© YachtPics",
+      ...(ours
+        ? { creator: { "@type": "Organization", name: "YachtPics", url: SITE }, creditText: "YachtPics", copyrightNotice: "© YachtPics" }
+        : {}),
     })),
   };
 

@@ -9,6 +9,9 @@ import HeroImage from "./HeroImage";
 import { claimListingTool } from "@/lib/officeCoverSlots";
 import { signOriginalUrl } from "@/lib/photoStore";
 import { logoPlateInfo, logoPlateStyle } from "@/lib/logoPlateServer";
+import { photographerCredit } from "@/lib/photoCredit";
+import { loadMediaCredit } from "@/lib/photoCreditServer";
+import { PORTAL_CREDIT, PORTAL_CREDIT_URL } from "@/lib/yachtpicsBrand";
 
 export const dynamic = "force-dynamic";
 
@@ -90,16 +93,16 @@ export default async function ListingFlyerPage({ params }: { params: { id: strin
 
   // Hero photo: the broker-chosen cover if set & still visible, otherwise the
   // first visible photo by display order.
-  let heroPhoto: { storage_path: string; uploaded_by: string | null } | null = null;
+  let heroPhoto: { id: string; storage_path: string } | null = null;
   if (listing.hero_photo_id) {
     const { data: chosen } = await service.from("photos")
-      .select("storage_path, uploaded_by, is_visible")
+      .select("id, storage_path, is_visible")
       .eq("id", listing.hero_photo_id).maybeSingle();
-    if (chosen && chosen.is_visible) heroPhoto = { storage_path: chosen.storage_path, uploaded_by: chosen.uploaded_by };
+    if (chosen && chosen.is_visible) heroPhoto = { id: chosen.id, storage_path: chosen.storage_path };
   }
   if (!heroPhoto) {
     const { data: first } = await service.from("photos")
-      .select("storage_path, uploaded_by")
+      .select("id, storage_path")
       .eq("listing_id", params.id).eq("is_visible", true).order("display_order").limit(1).maybeSingle();
     heroPhoto = first ?? null;
   }
@@ -109,17 +112,11 @@ export default async function ListingFlyerPage({ params }: { params: { id: strin
     heroUrl = await signOriginalUrl(service, heroPhoto.storage_path, 3600);
   }
 
-  // Only credit YachtPics when the hero photo is ours — delivered (no uploader)
-  // or uploaded by an admin. A broker's own upload gets no credit.
-  let heroByYachtPics = false;
-  if (heroPhoto) {
-    if (!heroPhoto.uploaded_by) {
-      heroByYachtPics = true;
-    } else {
-      const { data: up } = await service.from("profiles").select("role").eq("id", heroPhoto.uploaded_by).single();
-      heroByYachtPics = up?.role === "admin";
-    }
-  }
+  // Only credit YachtPics when the hero photo (the one photo on the sheet) is
+  // ours. A broker's own upload gets no credit (src/lib/photoCredit.ts).
+  const heroCredit = heroPhoto
+    ? photographerCredit(await loadMediaCredit(service, { listingId: params.id, photoIds: [heroPhoto.id], videoIds: [] }))
+    : null;
 
   let qrDataUrl: string | null = null;
   if (listing.slideshow_published && listing.slideshow_slug) {
@@ -233,11 +230,11 @@ export default async function ListingFlyerPage({ params }: { params: { id: strin
             )}
           </div>
 
-          {heroByYachtPics && (
-            <div style={{ background: INK, padding: "8px 32px", textAlign: "center" }}>
-              <span style={{ color: "#c5cbd2", fontSize: 10 }}>Photography by YachtPics</span>
-            </div>
-          )}
+          {/* Two credits, two lines: who took the photo (when it was us), and the Portal (always). */}
+          <div style={{ background: INK, padding: "8px 32px", textAlign: "center", fontSize: 10, lineHeight: 1.6 }}>
+            {heroCredit && <div style={{ color: "#c5cbd2" }}>Photography by YachtPics</div>}
+            <div><a href={PORTAL_CREDIT_URL} style={{ color: heroCredit ? "#8a93a0" : "#c5cbd2", textDecoration: "none" }}>{PORTAL_CREDIT}</a></div>
+          </div>
         </div>
       </div>
 

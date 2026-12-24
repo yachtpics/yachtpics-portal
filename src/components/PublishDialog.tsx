@@ -9,6 +9,7 @@ import {
   type ChannelType, type PublishState, type PublishStatus, type PublishTarget,
 } from "@/lib/publish/config";
 import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_PRIVATE_UNTIL_AUDIT_NOTE, YOUTUBE_TITLE_MAX, type YouTubePrivacy } from "@/lib/youtube/config";
+import { CLEAN_DESCRIPTION_HELP, CLEAN_DESCRIPTION_LABEL, cleanYouTubeDescription, descriptionForTick } from "@/lib/youtube/metadata";
 
 /**
  * The Publish panel (Dec 1, 2026) — ONE dialog for a reel or a listing video:
@@ -274,6 +275,8 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
   const [caption, setCaption] = useState(defaultCaption);
   const [each, setEach] = useState(false);
   const [captions, setCaptions] = useState<Record<string, string>>({});
+  // Listing videos: no YachtPics credit, for YachtWorld / YATCO. Off every time.
+  const [clean, setClean] = useState(false);
   const [ytTitle, setYtTitle] = useState("");
   const [privacy, setPrivacy] = useState<YouTubePrivacy>("public");
   const [setLink, setSetLink] = useState(false);
@@ -488,6 +491,17 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
     }
   }
 
+  function toggleClean(on: boolean) {
+    const draft = t?.youtube?.description ?? "";
+    setClean(on);
+    setCaption((c) => descriptionForTick(c, on, draft));
+    setCaptions((all) => {
+      const next: Record<string, string> = {};
+      Object.keys(all).forEach((k) => { next[k] = descriptionForTick(all[k], on, draft); });
+      return next;
+    });
+  }
+
   /**
    * Listing reels: put the MP4 (and the chosen cover) in the private bucket
    * first — the browser holds the only copy — and return what the server
@@ -521,14 +535,16 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
   async function send(list: PublishTarget[], opts: { scheduled: boolean }) {
     const withMeta = list.some((x) => x.type !== "youtube");
     const reel = await reelPayload(withMeta);
+    // Ticked: also whatever was typed after the tick.
+    const words = (s: string) => (clean ? cleanYouTubeDescription(s) : s);
     setBusy("post");
     const res = await fetch("/api/publish", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         source: { kind: source.kind, id: sourceId },
-        caption,
-        targets: list.map((x) => ({ type: x.type, connectionId: x.connectionId, caption: perChannel ? captionOf(x) : undefined })),
+        caption: words(caption),
+        targets: list.map((x) => ({ type: x.type, connectionId: x.connectionId, caption: perChannel ? words(captionOf(x)) : undefined })),
         youtube: list.some((x) => x.type === "youtube") ? { title: ytTitle, privacy, setListingLink: setLink } : undefined,
         reel,
         scheduledFor: opts.scheduled ? new Date(at).toISOString() : undefined,
@@ -760,6 +776,12 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
               </div>
               <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={5} className={box + " resize-y"} />
               <p className={`text-xs mt-1 ${caption.length > captionMax ? "text-danger-700" : "text-ink-400"}`}>{caption.length} / {captionMax}</p>
+              {source.kind === "listing_video" && (
+                <label className="mt-2 flex items-start gap-2 text-sm text-ink-800">
+                  <input type="checkbox" className="mt-0.5 accent-accent-500" checked={clean} disabled={posting} onChange={(e) => toggleClean(e.target.checked)} />
+                  <span>{CLEAN_DESCRIPTION_LABEL}<span className="block text-xs text-ink-500">{CLEAN_DESCRIPTION_HELP}</span></span>
+                </label>
+              )}
               {perChannel && (
                 <div className="space-y-3 mt-2">
                   {chosen.map((x) => {

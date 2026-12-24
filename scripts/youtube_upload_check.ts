@@ -50,16 +50,16 @@ const longName = youtubeTitle({ vessel_name: "X".repeat(140) });
 check("title: very long name trimmed", longName.length <= YOUTUBE_TITLE_MAX, String(longName.length));
 
 const broker = { first_name: "Kelly", last_name: "Sprigg", brokerage_name: "SYC Yachts" };
-const desc = youtubeDescription(everglade, broker);
+const desc = youtubeDescription(everglade, broker, YACHTPICS_CREDIT);
 eq("description: full", desc, `2021 Everglades 365CC — "Everglade"\nOffered by Kelly Sprigg, SYC Yachts\n\n${YACHTPICS_CREDIT}`);
 eq("description: broker without brokerage", offeredByLine({ first_name: "Wes", last_name: null }), "Offered by Wes");
 eq("description: brokerage only", offeredByLine({ brokerage_name: "HMY Yachts" }), "Offered by HMY Yachts");
-eq("description: no broker", youtubeDescription(everglade, null), `2021 Everglades 365CC — "Everglade"\n\n${YACHTPICS_CREDIT}`);
-eq("description: nothing known", youtubeDescription({}, null), YACHTPICS_CREDIT);
+eq("description: no broker", youtubeDescription(everglade, null, YACHTPICS_CREDIT), `2021 Everglades 365CC — "Everglade"\n\n${YACHTPICS_CREDIT}`);
+eq("description: nothing known", youtubeDescription({}, null, YACHTPICS_CREDIT), YACHTPICS_CREDIT);
 // The builders never see location / price / description / contact, but a
 // listing object carrying them must not leak them through.
 const leaky = { ...everglade, location: "Palm Beach, FL", asking_price: 1250000, description: "Call 561-555-0100", email: "x@y.com" } as unknown as typeof everglade;
-const leakyText = youtubeTitle(leaky) + "\n" + youtubeDescription(leaky, { ...broker, phone: "561-555-0100", display_email: "k@syc.com" } as unknown as typeof broker);
+const leakyText = youtubeTitle(leaky) + "\n" + youtubeDescription(leaky, { ...broker, phone: "561-555-0100", display_email: "k@syc.com" } as unknown as typeof broker, YACHTPICS_CREDIT);
 ["Palm Beach", "1250000", "1,250,000", "$", "561", "@", "Call"].forEach((bad) => check(`no "${bad}" in the prefill`, leakyText.indexOf(bad) < 0, leakyText));
 eq("sanitizeTitle: trims and caps", sanitizeTitle(`  ${"a".repeat(150)} `).length, 100);
 eq("sanitizeTitle: non-string", sanitizeTitle(42), "");

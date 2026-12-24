@@ -123,7 +123,7 @@ const EMAIL_TYPE_LABELS: Record<string, string> = {
 
 type Lead = { id: string; name: string | null; email: string | null; phone: string | null; message: string | null; status: string; created_at: string };
 
-export default function AdminListingDetail({ listing, photos: initialPhotos, videos: initialVideos = [], globalCustomCategories = [], downloads = [], sentEmails = [], canShare = false, brokerOptions = [], sitePages = [], coBrokers = [], leads = [], fromBroker = false, pocketSetBy = null, canBill = false, ownerLinkLive = true, firstSendLine = null }: { listing: Listing; photos: Photo[]; videos?: Video[]; globalCustomCategories?: string[]; downloads?: DownloadRecord[]; sentEmails?: SentEmail[]; canShare?: boolean; brokerOptions?: { id: string; name: string }[]; sitePages?: { label: string; filename: string }[]; coBrokers?: { id: string; name: string }[]; leads?: Lead[]; fromBroker?: boolean; pocketSetBy?: string | null; canBill?: boolean; ownerLinkLive?: boolean; firstSendLine?: string | null }) {
+export default function AdminListingDetail({ listing, photos: initialPhotos, videos: initialVideos = [], globalCustomCategories = [], downloads = [], sentEmails = [], canShare = false, brokerOptions = [], sitePages = [], coBrokers = [], leads = [], fromBroker = false, pocketSetBy = null, canBill = false, ownerLinkLive = true, siteBlock = null, firstSendLine = null }: { listing: Listing; photos: Photo[]; videos?: Video[]; globalCustomCategories?: string[]; downloads?: DownloadRecord[]; sentEmails?: SentEmail[]; canShare?: boolean; brokerOptions?: { id: string; name: string }[]; sitePages?: { label: string; filename: string }[]; coBrokers?: { id: string; name: string }[]; leads?: Lead[]; fromBroker?: boolean; pocketSetBy?: string | null; canBill?: boolean; ownerLinkLive?: boolean; /** Why she can't go on yachtpics.com (only the broker's own photos). */ siteBlock?: string | null; firstSendLine?: string | null }) {
   const supabase = createClient();
   const [status, setStatus] = useState(listing.status);
   const [isShared, setIsShared] = useState(listing.is_shared === true);
@@ -200,6 +200,9 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
     initialCustomCategories: globalCustomCategories,
   });
   const { photos, thumbs, heroPhotoId } = photoState;
+  // A photo added here since the page loaded is an admin's, so ours: let the
+  // switch try, the server decides.
+  const siteBlocked = !!siteBlock && photos.every((p) => initialPhotos.some((q) => q.id === p.id)) ? siteBlock : null;
   const onPhotoMessage = (m: PhotoMessage) => {
     setMessage(m.text, m.kind, m.action);
     if (m.kind !== "error" && m.ms) {
@@ -861,12 +864,14 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
             // one DOWN. Disabling both directions locked the switch on boats
             // that were published before the broker marked them private —
             // exactly when it needs to work.
-            disabled={siteBusy || (optOut && !onSite) || !sitePage}
+            disabled={siteBusy || ((optOut || !!siteBlocked) && !onSite) || !sitePage}
             title={
               optOut && onSite
                 ? "Pocket listing — take it off the website"
                 : optOut
                   ? "Pocket listing — it can’t go up"
+                  : siteBlocked && !onSite
+                    ? siteBlocked
                   : !sitePage
                     ? "Pick a website page first"
                     : onSite
@@ -884,6 +889,9 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
             </span>
             {siteBusy ? "Publishing…" : onSite ? "On yachtpics.com" : "Publish to website"}
           </button>
+          {siteBlocked && (
+            <p className="mt-1.5 text-xs text-warn-700">{siteBlocked}{onSite ? " Her page is still up; switch it off to take it down." : ""}</p>
+          )}
           {pages.length > 0 && (
             <div className="mt-2 flex items-center gap-2 flex-wrap">
               <label htmlFor="sitePage" className="text-xs text-ink-400">Website page:</label>

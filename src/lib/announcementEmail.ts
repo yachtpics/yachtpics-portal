@@ -18,6 +18,7 @@
 import { unsubscribeFooterHtml } from "@/lib/unsubscribe";
 import { DEPTH_LOOKS_OPEN_AT, DEPTH_LOOKS_SUBSCRIBER_OPEN_AT } from "@/lib/depthLooksRelease";
 import { PLAN_BENEFITS, PLAN_FROM_LINE } from "@/lib/planValue";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 /**
  * Stable type used for email_log dedup. Bump the suffix for the next campaign —
@@ -87,6 +88,7 @@ function announcementShell(opts: { eyebrow: string; headline: string; body: stri
       <p style="margin:0;font-size:14px;color:#374151;line-height:1.6;">${signature}</p>
     </div>
     <div style="padding:20px 40px;border-top:1px solid #f3f4f6;">
+      ${portalCreditHtml(6)}
       <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;">YachtPics &middot; Professional yacht photography &amp; delivery<br>Questions? Just reply to this email.</p>
     </div>${unsubFooter}
   </div>

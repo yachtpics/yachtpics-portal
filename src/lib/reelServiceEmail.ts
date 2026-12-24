@@ -3,6 +3,7 @@ import { logEmail } from "@/lib/logEmail";
 import { sendResendBatch, type BatchEmail } from "@/lib/sendEmailBatch";
 import { unsubscribeFooterHtml, unsubscribeHeaders } from "@/lib/unsubscribe";
 import { ANGLE_LABEL, type ReelServiceAngle } from "@/lib/reelService";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 /**
  * Reel Service delivery: mark ready reels delivered and tell the broker (and
@@ -85,6 +86,7 @@ export function reelServiceEmailHtml(opts: { firstName: string; jobs: JobForEmai
       <p style="margin:20px 0 0;font-size:14px;color:#6b7280;line-height:1.6;">On your phone, open the link and tap <strong>Share from my phone</strong> to open your phone&rsquo;s share menu for Instagram, Facebook or Save Video. The caption is copied for you.</p>
     </div>
     <div style="padding:20px 40px;border-top:1px solid #f3f4f6;">
+      ${portalCreditHtml(6)}
       <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;">YachtPics &middot; Reel Service<br>Questions? Just reply to this email.</p>
     </div>${unsubToken ? unsubscribeFooterHtml(unsubToken) : ""}
   </div>

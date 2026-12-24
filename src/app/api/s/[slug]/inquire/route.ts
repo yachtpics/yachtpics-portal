@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { logEmail } from "@/lib/logEmail";
 import { isDemoBroker, isDemoListing } from "@/lib/demoServer";
+import { portalCreditFooterHtml } from "@/lib/portalCredit";
 
 export const runtime = "nodejs";
 
@@ -96,6 +97,7 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
       </table>
       <a href="${PORTAL}/dashboard/listings/${listing.id}" style="display:inline-block;background:#c39e4e;color:#050b14;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:8px;">View the listing</a>
     </div>
+    ${portalCreditFooterHtml()}
   </div>
 </body></html>`;
         const res = await fetch("https://api.resend.com/emails", {

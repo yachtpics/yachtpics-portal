@@ -10,6 +10,7 @@ import { signPhotosAtSize, signOneTransformed, OG_TRANSFORM, type PhotoSize } fr
 import { cleanYpToken, ypShareLive } from "@/lib/ypShare";
 import type { Metadata } from "next";
 import { resolveLogoBookends } from "@/lib/logoBookendsServer";
+import { PORTAL_CREDIT } from "@/lib/yachtpicsBrand";
 
 /**
  * Shared by the buyer slideshow page (/s/[slug]), its link preview
@@ -296,7 +297,7 @@ export function vesselHeadline(l: { vessel_name: string | null; year: number | n
 /** Neutral link preview for anything not showable. */
 export const NEUTRAL_SLIDESHOW_METADATA: Metadata = {
   title: "YachtPics Portal",
-  description: "Yacht photography presented by YachtPics.",
+  description: `${PORTAL_CREDIT}.`,
 };
 
 /** Seven days: link-preview crawlers (iMessage, WhatsApp, Facebook) re-fetch lazily. */
@@ -329,7 +330,7 @@ export async function slideshowMetadata(listing: SlideshowListing): Promise<Meta
     const presented = brokerName
       ? `Presented by ${brokerName}${brokerDetails?.brokerage_name ? `, ${brokerDetails.brokerage_name}` : ""}.`
       : brokerDetails?.brokerage_name ? `Presented by ${brokerDetails.brokerage_name}.` : "";
-    const description = [specs ? `${specs}.` : "", presented].filter(Boolean).join(" ") || "Photos and video on YachtPics.";
+    const description = [specs ? `${specs}.` : "", presented].filter(Boolean).join(" ") || "Photos and video.";
 
     return {
       title,

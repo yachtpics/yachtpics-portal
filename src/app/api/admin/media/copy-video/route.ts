@@ -5,6 +5,8 @@ import { R2_BUCKET, r2Configured, r2Exists } from "@/lib/r2";
 import { startCopy, copyPart, finishCopy, abortCopy, partCount, partRange, type PartRef } from "@/lib/r2ChunkedCopy";
 import { boatSlug } from "@/lib/siteTemplates";
 import { signVideoUrl } from "@/lib/videoUrls";
+import { isYachtPicsUpload } from "@/lib/photoCredit";
+import { yachtPicsUploaderIds } from "@/lib/photoCreditServer";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -41,7 +43,7 @@ export async function POST(req: NextRequest) {
 
   const { data: video } = await svc
     .from("videos")
-    .select("id, storage_path, storage_host, filename, listing_id")
+    .select("id, storage_path, storage_host, filename, listing_id, uploaded_by")
     .eq("id", videoId)
     .maybeSingle();
   if (!video?.listing_id) return NextResponse.json({ error: "Video not found" }, { status: 404 });
@@ -77,6 +79,15 @@ export async function POST(req: NextRequest) {
 
   // ── start ────────────────────────────────────────────────────────────────
   if (action === "start") {
+    // The public website shows only what YachtPics shot (sitePublish.ts).
+    let admins: string[];
+    try { admins = await yachtPicsUploaderIds(svc); } catch {
+      return NextResponse.json({ error: "Couldn’t check who uploaded this video. Try again in a minute." }, { status: 500 });
+    }
+    if (!isYachtPicsUpload(video.uploaded_by as string | null, admins)) {
+      return NextResponse.json({ error: "This video is the broker’s own, so it can’t go on yachtpics.com." }, { status: 400 });
+    }
+
     // Already copied by an earlier publish. The key is the video's id, so the
     // bytes can't be stale — nothing to redo.
     if (await r2Exists(key)) {

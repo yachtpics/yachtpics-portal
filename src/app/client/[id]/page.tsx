@@ -5,6 +5,8 @@ import ClientGalleryView from "./_components/ClientGalleryView";
 import { withVideoUrls } from "@/lib/videoUrls";
 import { signGridThumbs } from "@/lib/publicPhotoUrls";
 import { signOriginalPaths } from "@/lib/photoStore";
+import { allYachtPics } from "@/lib/photoCredit";
+import { loadMediaCredit } from "@/lib/photoCreditServer";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +38,7 @@ export default async function ClientGalleryPage({ params }: { params: { id: stri
 
   const { data: photos } = await service
     .from("photos")
-    .select("id, storage_path, filename, category, display_order, is_visible, uploaded_by, derivatives_at")
+    .select("id, storage_path, filename, category, display_order, is_visible, derivatives_at")
     .eq("gallery_id", params.id)
     .order("display_order");
   const photoPaths = (photos ?? []).map((p) => p.storage_path);
@@ -61,23 +63,14 @@ export default async function ClientGalleryPage({ params }: { params: { id: stri
 
   const { data: videos } = await service
     .from("videos")
-    .select("id, storage_path, storage_host, filename, created_at, uploaded_by")
+    .select("id, storage_path, storage_host, filename, created_at")
     .eq("gallery_id", params.id)
     .order("display_order", { ascending: true, nullsFirst: false })
     .order("created_at");
 
   // Only claim YachtPics ownership in the footer when ALL media is ours
-  // (delivered/no uploader, or uploaded by an admin) — not broker uploads.
-  const uploaderIds = Array.from(new Set([
-    ...(photos ?? []).map((p) => p.uploaded_by),
-    ...(videos ?? []).map((v) => v.uploaded_by),
-  ].filter(Boolean) as string[]));
-  let mediaByYachtPics = true;
-  if (uploaderIds.length > 0) {
-    const { data: uploaders } = await service.from("profiles").select("id, role").in("id", uploaderIds);
-    const adminIds = new Set((uploaders ?? []).filter((u) => u.role === "admin").map((u) => u.id));
-    mediaByYachtPics = uploaderIds.every((id) => adminIds.has(id));
-  }
+  // (src/lib/photoCredit.ts) — not broker uploads.
+  const mediaByYachtPics = allYachtPics(await loadMediaCredit(service, { galleryId: params.id }));
   // Signed by whichever store actually holds each file — Supabase or the
   // private Cloudflare bucket — so this page doesn't care where the migration
   // has got to.

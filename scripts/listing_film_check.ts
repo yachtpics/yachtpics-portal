@@ -3,10 +3,16 @@
  * Run: npx tsx scripts/listing_film_check.ts
  */
 import { BlobSink } from "../src/lib/listingFilm/blobSink";
-import { FILM_CAP, FILM_MUSIC_FADE, LISTING_FILM_FOR_BROKERS, listingFilmOpenFor } from "../src/lib/listingFilm/config";
+import {
+  FILM_CAP, FILM_CARD_SEC, FILM_CREDIT_SEC, FILM_MOTIONS, FILM_MUSIC_FADE, LISTING_FILM_FOR_BROKERS, MOTION_AMOUNT, TRANSITION_SEC,
+  brandingNote, filmBrandingsFor, listingFilmOpenFor, type FilmMotion,
+} from "../src/lib/listingFilm/config";
+import { chooseMoves, isDrift, lostShare, photoAt, type MoveKind } from "../src/lib/listingFilm/motion";
+import { BLACK_EVERY, WHITE_EVERY, WHITE_MAX, openAir } from "../src/lib/listingFilm/transitions";
 import { OVERLAP_SEC, joinPiece, planFilmMusic } from "../src/lib/listingFilm/music";
-import { clock, planListingFilm, sectionOf, type FilmPhoto, type FilmPlan } from "../src/lib/listingFilm/plan";
-import { filmFileName, filmTitle, filmYouTubeDescription, filmYouTubeTitle } from "../src/lib/listingFilm/words";
+import { clock, filmCuts, planListingFilm, sectionOf, type FilmPhoto, type FilmPlan } from "../src/lib/listingFilm/plan";
+import { boatPageUrl, filmFileName, filmScreen, filmTitle, filmYouTubeDescription, filmYouTubeTitle, type FilmBrand } from "../src/lib/listingFilm/words";
+import { YACHTPICS_CARD_LINES, YACHTPICS_PHONES } from "../src/lib/yachtpicsBrand";
 import { MUSIC_MOODS, musicKey } from "../src/lib/reelMusic";
 
 let passed = 0, failed = 0;
@@ -28,7 +34,7 @@ const meets = (p: FilmPlan) => p.items.some((it, i) => i >= 2 && it.section === 
 function sound(name: string, p: FilmPlan, input: number) {
   let at = 0;
   ok(`${name}: starts line up`, p.items.every((it) => { const hit = Math.abs(it.start - at) < 0.002; at += it.duration; return hit; }));
-  ok(`${name}: durations add up`, Math.abs(at - p.totalSec) < 0.002, [at, p.totalSec]);
+  ok(`${name}: durations add up`, Math.abs(at - p.photosSec) < 0.002 && p.totalSec >= p.photosSec, [at, p.photosSec, p.totalSec]);
   eq(`${name}: nothing repeated`, Array.from(new Set(ids(p))).length, p.items.length);
   eq(`${name}: every photo is in or accounted for`, p.items.length + p.leftOut.length, input);
   eq(`${name}: area counts`, p.areas.reduce((n, a) => n + a.count, 0), p.items.length);
@@ -130,9 +136,132 @@ const row = { ...chaos, location: "Palm Beach", asking_price: 21900000, broker: 
 const said = [filmTitle(row).name, filmTitle(row).line, filmYouTubeTitle(row), filmYouTubeDescription(row), filmFileName(row)].join(" | ");
 ok("no branding, broker, price, place or link", !/yachtpics|portal|powered|presented|offered|whitfield|palm beach|21,?900|\$|@|https?:|\.com|\d{3}-\d{4}/i.test(said), said);
 
+// ── motion ──
+const SHAPES: [string, number, number][] = [["3:2", 2000, 1333], ["4:3", 2000, 1500], ["portrait", 1333, 2000], ["tall", 1125, 2000], ["16:9", 2000, 1125], ["panorama", 2000, 700], ["wide panorama", 2000, 450], ["square", 1500, 1500]];
+const MOVES: MoveKind[] = ["in", "out", "left", "right", "left-up", "left-down", "right-up", "right-down"];
+const LIMIT: Record<FilmMotion, number> = { gentle: 0.08, more: 0.12, still: 0 };
+FILM_MOTIONS.forEach(({ key: motion }) => SHAPES.forEach(([shape, w, h]) => MOVES.forEach((move) => [4.8, 5.2, 5.9, 7.6, 9.4].forEach((sec) => {
+  const name = `motion ${motion} ${shape} ${move} ${sec}`;
+  const path = Array.from({ length: 41 }, (_, i) => photoAt(move, motion, w, h, sec, i / 40));
+  const lost = path.map(lostShare);
+  ok(`${name}: whole photo at one end`, Math.min(lost[0], lost[40]) < 1e-9, [lost[0], lost[40]]);
+  ok(`${name}: never loses more than the limit`, lost.every((x) => x <= LIMIT[motion] + 1e-9), Math.max(...lost));
+  ok(`${name}: size change within the limit`, path.every((r) => r.k >= 1 - 1e-9 && r.k <= 1 + MOTION_AMOUNT[motion].zoom + 1e-9));
+  ok(`${name}: shape kept`, path.every((r) => Math.abs(r.w / r.h - w / h) < 1e-6));
+  // One way only: no bounce.
+  const oneWay = (v: number[]) => v.every((x, i) => i === 0 || x >= v[i - 1] - 1e-9) || v.every((x, i) => i === 0 || x <= v[i - 1] + 1e-9);
+  ok(`${name}: never turns back`, oneWay(path.map((r) => r.k)) && oneWay(path.map((r) => r.dx)) && oneWay(path.map((r) => r.dy)));
+  if (motion === "still") { ok(`${name}: still is still`, path.every((r) => JSON.stringify(r) === JSON.stringify(path[0]))); return; }
+  ok(`${name}: it moves`, Math.abs(path[40].k - path[0].k) > 0.02 && (!isDrift(move) || Math.abs(path[40].dx - path[0].dx) > 30));
+  ok(`${name}: too slow to be a pan`, Math.abs(path[40].dx - path[0].dx) <= MOTION_AMOUNT[motion].speed * sec + 1e-6);
+}))));
+
+// ── moves and transitions, on every kind of film ──
+const films: [string, FilmPlan][] = [["tour", tour], ["every", every], ["cut", cut], ["dry", planListingFilm(dry, { mode: "tour" })]];
+for (let r = 0; r < 60; r++) {
+  const b = boat([["Profiles Running", r % 9], ["Aerial", (r * 3) % 7], ["Bow", 1 + (r % 5)], ["Flybridge", r % 11], ["Aft Deck", r % 6], ["Engine Room", r % 6], ["Salon", (r * 5) % 40], ["VIP Stateroom", (r * 7) % 30], [null, r % 4]]);
+  films.push([`shape ${r}`, planListingFilm(b, { mode: r % 2 ? "tour" : "every", seed: r * 104729 })]);
+  // Sorted by hand into a jumble: the sections come and go.
+  films.push([`jumble ${r}`, planListingFilm(b.map((p, i) => ({ ...p, display_order: (i * 37) % 101 })), { mode: "every", manual: true, seed: r * 7919 })]);
+}
+films.forEach(([name, p]) => {
+  const n = p.items.length, cuts = n - 1;
+  const into = p.items.map((i) => i.into), moves = p.items.map((i) => i.move);
+  ok(`${name}: title photos push in`, moves[0] === "in" && moves[n - 1] === "in");
+  ok(`${name}: never the same move twice, or two drifts together`, moves.every((m, i) => i === 0 || i === n - 1 || (m !== moves[i - 1] && !(isDrift(m) && isDrift(moves[i - 1])))), moves);
+  ok(`${name}: the first photo has no way in, the rest do`, into[0] === null && into.slice(1).every((x) => x !== null));
+  ok(`${name}: no two alike in a row but crossfades`, into.every((x, i) => i < 2 || x === "crossfade" || x !== into[i - 1]), into);
+  const tally = (k: string) => into.filter((x) => x === k).length;
+  ok(`${name}: dips to black, one in ${BLACK_EVERY} at most`, tally("black") <= cuts / BLACK_EVERY, [tally("black"), cuts]);
+  ok(`${name}: dips to white are rare`, tally("white") <= Math.min(WHITE_MAX, cuts / WHITE_EVERY), [tally("white"), cuts]);
+  ok(`${name}: closes on a film dissolve`, cuts < 1 || into[n - 1] === "film");
+  ok(`${name}: opens on one`, cuts < 3 || into[1] === "film");
+  p.items.forEach((it, i) => {
+    if (it.into === "white") ok(`${name}: white only in daylight`, openAir(it) && openAir(p.items[i - 1]), [p.items[i - 1].area, it.area]);
+    if (it.into === "black") ok(`${name}: black only into a new part of the boat`, it.section !== "running" && it.section !== "rest" && !p.items.slice(0, i).some((x) => x.section === it.section), it);
+    if (it.into === "film" && i > 1 && i < cuts) ok(`${name}: film only around a running shot`, it.section === "running" || p.items[i - 1].section === "running");
+    // Its transitions fit inside its time, with the photo standing on its own in between.
+    ok(`${name}: time to be seen`, it.duration - (it.into ? TRANSITION_SEC[it.into] : 0) >= 2.6, it);
+    const out = i < cuts ? TRANSITION_SEC[p.items[i + 1].into ?? "crossfade"] : 0;
+    ok(`${name}: it moves until it is gone`, Math.abs(it.onScreen - it.duration - out) < 1e-9);
+  });
+});
+const mix = tour.items.map((i) => i.into);
+ok("tour: a real mix", ["film", "black", "white"].every((k) => mix.some((x) => x === k)), mix);
+ok("tour: mostly crossfades", mix.filter((x) => x === "crossfade").length > mix.length * 0.6);
+ok("tour: every mid-film running shot gets a film dissolve", tour.items.every((it, i) => it.section !== "running" || i < 2 || i > tour.items.length - 2 || it.into === "film" || tour.items[i + 1].into === "film"));
+ok("tour: a mix of moves", MOVES.slice(0, 4).every((m) => tour.items.some((i) => i.move === m)));
+const seeded = (seed: number, transitions: "mixed" | "crossfades" = "mixed") => planListingFilm(westport, { mode: "tour", seed, transitions });
+eq("same listing, same film", seeded(1234), seeded(1234));
+ok("another listing, another film", JSON.stringify(seeded(1234)) !== JSON.stringify(seeded(4321)));
+eq("moves come from the listing alone", chooseMoves(tour.items, 5), chooseMoves(tour.items, 5));
+ok("Crossfades only is all crossfades", seeded(1234, "crossfades").items.slice(1).every((i) => i.into === "crossfade"));
+eq("transitions never change the timing", seeded(1234, "crossfades").items.map((i) => [i.start, i.duration]), seeded(1234).items.map((i) => [i.start, i.duration]));
+
+// ── branding ──
+const eleanor = { name: "Eleanor Whitfield", brokerage: "Harbor & Company", phone: "555-010-4477", email: "eleanor@harborandco.com", website: "harborandco.com", logoUrl: "https://x/logo.png" };
+const PAGE = "https://www.yachtpics.com/motoryachts/135-westport-chaos/index.html";
+const words = (brand: FilmBrand) => {
+  const screen = filmScreen(row, brand);
+  return { screen, all: [JSON.stringify(screen), filmYouTubeTitle(row), filmYouTubeDescription(row, brand), filmFileName(row, brand.kind)].join(" | ") };
+};
+const PLACE_PRICE = /palm beach|21,?900|\$/i;
+const none = words({ kind: "none" });
+eq("None: the title and nothing else", none.screen, { title: filmTitle(row), credit: null, card: null });
+ok("None: says nothing of anyone", !/yachtpics|portal|powered|presented|photographed|showing|whitfield|harbor|@|https?:|\.com|\d{3}-\d{4}/i.test(none.all) && !PLACE_PRICE.test(none.all), none.all);
+eq("None: description as it was", filmYouTubeDescription(row, { kind: "none" }), "A walk-through of Chaos.\n2024 \u00b7 135\u2032 \u00b7 Westport");
+eq("None: file name as it was", filmFileName(row, "none"), "2024 Westport 135 Chaos - Listing film.mp4");
+const br = words({ kind: "broker", card: eleanor });
+ok("Broker: no price or place", !PLACE_PRICE.test(br.all), br.all);
+eq("Broker: the Portal's line, once, and nothing else of ours", [br.all.split(YACHTPICS_CARD_LINES.poweredBy).length - 1, /yachtpics|portal/i.test(br.all.split(YACHTPICS_CARD_LINES.poweredBy).join(""))], [1, false]);
+eq("the Portal's line, as Charlie wants it", YACHTPICS_CARD_LINES.poweredBy, "Powered by the YachtPics Portal");
+ok("Broker: nothing of ours on the opening credit or on YouTube", !/yachtpics|portal/i.test(JSON.stringify(br.screen.credit) + filmYouTubeDescription(row, { kind: "broker", card: eleanor }) + filmFileName(row, "broker")));
+eq("Broker: the card", br.screen.card, { kind: "broker", name: "Eleanor Whitfield", brokerage: "Harbor & Company", phone: "555-010-4477", email: "eleanor@harborandco.com", ask: "REQUEST A PRIVATE SHOWING", poweredBy: YACHTPICS_CARD_LINES.poweredBy });
+eq("Broker: the credit", br.screen.credit, { kind: "broker", name: "Eleanor Whitfield", brokerage: "Harbor & Company" });
+eq("Broker: description", filmYouTubeDescription(row, { kind: "broker", card: eleanor }).split("\n\n")[1], "Eleanor Whitfield, Harbor & Company\n555-010-4477\neleanor@harborandco.com");
+eq("Broker: file name", filmFileName(row, "broker"), "2024 Westport 135 Chaos - Listing film (broker).mp4");
+const blank = { name: "", brokerage: null, phone: null, email: null, website: null, logoUrl: null };
+eq("Broker with an empty profile: no card", filmScreen(row, { kind: "broker", card: blank }).card, null);
+const yp = words({ kind: "yachtpics", photographed: true, credit: eleanor, phone: "samantha", pageUrl: PAGE });
+ok("YachtPics: no price or place", !PLACE_PRICE.test(yp.all.split(PAGE).join("")), yp.all);
+const card = yp.screen.card;
+ok("YachtPics: the card's lines are the reel's", card?.kind === "yachtpics" && card.poweredBy === YACHTPICS_CARD_LINES.poweredBy && card.hook === YACHTPICS_CARD_LINES.hook && card.photographedFor === YACHTPICS_CARD_LINES.photographedFor);
+ok("YachtPics: our number and site", card?.kind === "yachtpics" && card.contact.join() === [YACHTPICS_PHONES.samantha.phone, "yachtpics.com"].join(), card);
+ok("YachtPics: credits the broker", card?.kind === "yachtpics" && card.credit?.name === "Eleanor Whitfield" && card.credit?.brokerage === "Harbor & Company");
+eq("YachtPics: the opening credit", yp.screen.credit, { kind: "yachtpics", line: "Photographed by YachtPics" });
+eq("YachtPics: description", filmYouTubeDescription(row, { kind: "yachtpics", photographed: true, credit: eleanor, phone: "charlie", pageUrl: PAGE }).split("\n\n")[1],
+  `Photographed for Eleanor Whitfield, Harbor & Company\nPhotography by YachtPics \u00b7 yachtpics.com\nSee her on our site: ${PAGE}`);
+const uncredited = words({ kind: "yachtpics", photographed: true, credit: null, phone: "charlie", pageUrl: null });
+ok("YachtPics, credit off: nobody is named", !/whitfield|harbor|photographed for /i.test([JSON.stringify(uncredited.screen.credit), filmYouTubeDescription(row, { kind: "yachtpics", photographed: true, credit: null, phone: "charlie", pageUrl: null })].join()) && uncredited.screen.card?.kind === "yachtpics" && uncredited.screen.card.credit === null);
+ok("YachtPics, not on the site: no link", !/https?:/.test(uncredited.all));
+eq("YachtPics: file name", filmFileName(row, "yachtpics"), "2024 Westport 135 Chaos - Listing film (YachtPics).mp4");
+eq("only admins may brand as YachtPics", [filmBrandingsFor({ isAdmin: true }), filmBrandingsFor({ isAdmin: false })], [["none", "broker", "yachtpics"], ["none", "broker"]]);
+ok("only None says YachtWorld is fine", /can go on YachtWorld/.test(brandingNote("none")) && ["broker", "yachtpics"].every((b) => /not for YachtWorld or YATCO/.test(brandingNote(b as "broker"))));
+const theirs: FilmBrand = { kind: "yachtpics", photographed: false, credit: eleanor, phone: "charlie", pageUrl: PAGE };
+const notOurs = words(theirs), notOursCard = notOurs.screen.card;
+ok("YachtPics, not all our photos: never says we took them", !/photograph|photos? by/i.test(notOurs.all.replace("\"photographedFor\":\"\"", "")), notOurs.all);
+eq("YachtPics, not all our photos: the Portal's line, once", notOurs.all.split(YACHTPICS_CARD_LINES.poweredBy).length - 1, 1);
+eq("YachtPics, not all our photos: no opening credit", notOurs.screen.credit, null);
+ok("YachtPics, not all our photos: the rest of the card stays", notOursCard?.kind === "yachtpics" && notOursCard.credit?.name === "Eleanor Whitfield" && notOursCard.contact.length === 2 && notOursCard.hook === YACHTPICS_CARD_LINES.hook);
+eq("YachtPics, not all our photos: description names the broker plainly", filmYouTubeDescription(row, theirs).split("\n\n")[1], `Eleanor Whitfield, Harbor & Company\nSee her on our site: ${PAGE}`);
+eq("nothing about who took them reaches the other versions", [none.all, br.all].some((t) => /photograph/i.test(t)), false);
+const live = { publish_to_site: true, status: "active", showcase_opt_out: false, site_page: "motoryachts", site_slug: "135-westport-chaos" };
+eq("her page on the site", boatPageUrl(live), PAGE);
+eq("no page unless she is live on it", [{ ...live, publish_to_site: false }, { ...live, status: "sold" }, { ...live, showcase_opt_out: true }, { ...live, site_slug: null }, { ...live, site_page: null }, null].map(boatPageUrl), [null, null, null, null, null, null]);
+
+const branded = planListingFilm(westport, { mode: "tour", credit: true, card: true });
+sound("branded", branded, westport.length);
+eq("a card adds its seconds after the photos", Math.round((branded.totalSec - branded.photosSec) * 1000), FILM_CARD_SEC * 1000);
+eq("unbranded, the film ends with the photos", tour.totalSec, tour.photosSec);
+eq("the opening photo waits for the credit, and nothing else changes", branded.items.map((i, n) => i.duration - tour.items[n].duration), tour.items.map((_, n) => (n === 0 ? FILM_CREDIT_SEC : 0)));
+eq("same photos, moves and transitions whatever the branding", branded.items.map((i) => [i.id, i.move, i.into]), tour.items.map((i) => [i.id, i.move, i.into]));
+eq("the card is a cut for the music", filmCuts(branded).slice(-1)[0], branded.photosSec);
+eq("no card, no extra cut", filmCuts(tour), tour.items.slice(1).map((i) => i.start));
+eq("no photos, no card", planListingFilm([], { mode: "tour", credit: true, card: true }).totalSec, 0);
+
 // ── music ──
-MUSIC_MOODS.forEach((mood) => [tour, every, cut].forEach((p, n) => {
-  const cuts = p.items.slice(1).map((i) => i.start);
+MUSIC_MOODS.forEach((mood) => [tour, every, cut, branded].forEach((p, n) => {
+  const cuts = filmCuts(p);
   for (let s = 1; s <= 5; s++) {
     const m = planFilmMusic(p.totalSec, cuts, mood, s * 7919);
     const name = `music ${mood} ${n} ${s}`;

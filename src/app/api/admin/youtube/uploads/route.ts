@@ -30,20 +30,24 @@ export async function GET(req: NextRequest) {
   const r = await youtubeReadiness(auth.admin);
   if (!r.ready) return NextResponse.json({ configured: r.configured, ready: false, reason: r.reason });
 
-  const [channels, uploads, prefill] = await Promise.all([
+  const [channels, uploads, prefill, vids] = await Promise.all([
     listChannels(auth.admin),
     listingUploads(auth.admin, listingId),
     listingPrefill(auth.admin, listingId),
+    auth.admin.from("videos").select("id").eq("listing_id", listingId),
   ]);
   if (channels.missing || uploads.missing) return NextResponse.json({ configured: true, ready: false, reason: "migration" });
   if (channels.error || uploads.error) return NextResponse.json({ error: channels.error ?? uploads.error }, { status: 500 });
   if (!prefill) return NextResponse.json({ error: "Listing not found." }, { status: 404 });
+  // The credit depends on who uploaded each video (src/lib/photoCredit.ts).
+  const descriptions: Record<string, string> = {};
+  ((vids.data ?? []) as { id: string }[]).forEach((x) => { descriptions[x.id] = prefill.descriptionFor(x.id); });
   return NextResponse.json({
     configured: true,
     ready: true,
     channels: channels.channels,
     uploads: uploads.uploads,
-    prefill: { title: prefill.title, description: prefill.description },
+    prefill: { title: prefill.title, description: prefill.description, descriptions },
     listingYoutubeUrl: prefill.youtubeUrl,
   });
 }

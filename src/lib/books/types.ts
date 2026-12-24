@@ -239,6 +239,14 @@ export type InvoiceLine = {
   line_total?: number;
 };
 
+/** bank_alert: confirmed by hand from a bank alert (Payments to match, 20261224). */
+export type PaymentSource = "manual" | "stripe" | "paypal" | "bank_alert";
+
+/** Recorded by a person, not by a card processor: it can be removed on the invoice. */
+export function isHandRecorded(source: string): boolean {
+  return source === "manual" || source === "bank_alert";
+}
+
 export type BillingPayment = {
   id: string;
   invoice_id: string;
@@ -247,7 +255,7 @@ export type BillingPayment = {
   paid_on: string;
   reference: string | null;
   note: string | null;
-  source: "manual" | "stripe" | "paypal";
+  source: PaymentSource;
   external_id?: string | null;
   created_at: string;
 };

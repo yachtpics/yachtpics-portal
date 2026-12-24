@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { logEmail } from "@/lib/logEmail";
+import { portalCreditHtml } from "@/lib/portalCredit";
+import { allYachtPics } from "@/lib/photoCredit";
+import { loadMediaCredit } from "@/lib/photoCreditServer";
 
 export const runtime = "nodejs";
 
@@ -63,6 +66,13 @@ export async function POST(req: NextRequest) {
   const kindBody = scope === "videos" ? "the video" : scope === "photos" ? "the photos" : "the photos and video";
   const ctaLabel = scope === "videos" ? "Download Video" : "Download Photos";
 
+  // Ownership is claimed only when everything behind the link is ours (src/lib/photoCredit.ts).
+  const oursOnly = allYachtPics(await loadMediaCredit(admin, {
+    listingId: link.listing_id,
+    photoIds: scope === "videos" ? [] : undefined,
+    videoIds: scope === "photos" ? [] : undefined,
+  }));
+
   const url = `${SITE_URL}/d/${link.token}`;
 
   const messageBlock = message
@@ -88,7 +98,8 @@ export async function POST(req: NextRequest) {
         <p style="margin:0;font-size:12px;color:#9ca3af;">If the button doesn't work, copy and paste this link into your browser:<br><span style="color:#6b7280;word-break:break-all;">${url}</span></p>
       </div>
       <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-        <p style="margin:0;font-size:11px;color:#d1d5db;">&copy; ${new Date().getFullYear()} YachtPics. All photos and videos are the intellectual property of YachtPics. All rights reserved.</p>
+        ${portalCreditHtml(6)}
+        ${oursOnly ? `<p style="margin:0;font-size:11px;color:#d1d5db;">&copy; ${new Date().getFullYear()} YachtPics. All photos and videos are the intellectual property of YachtPics. All rights reserved.</p>` : ""}
       </div>
     </div>
   </body></html>`;

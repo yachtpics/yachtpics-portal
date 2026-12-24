@@ -9,6 +9,8 @@ import { copyR2OriginalTo, readOriginal } from "@/lib/photoStore";
 import { ftpConfigured, uploadFiles, deleteFiles } from "@/lib/siteFtp";
 import type { SiteVideo } from "@/lib/siteTemplates";
 import { sitemapXml, type SitemapRow } from "@/lib/siteSitemap";
+import { sitePhotosOf } from "@/lib/photoCredit";
+import { loadSiteGate, yachtPicsUploaderIds } from "@/lib/photoCreditServer";
 
 /**
  * Is the media host that serves public video configured yet?
@@ -44,7 +46,9 @@ async function syncVideos(
   listingId: string,
   sitePage: string,
   slug: string,
-  heroPhotoUrl: string | null
+  heroPhotoUrl: string | null,
+  /** The YachtPics uploads (loadSiteGate); the broker's own never reach the website. */
+  videoIds: string[]
 ): Promise<SiteVideo[]> {
   const svc = service();
   const { data: rows } = await svc
@@ -58,6 +62,7 @@ async function syncVideos(
 
   const out: SiteVideo[] = [];
   for (const v of rows) {
+    if (videoIds.indexOf(v.id as string) < 0) continue;
     const src = v.storage_path as string;
     const ext = (src.split(".").pop() || "mp4").toLowerCase();
     const key = `${sitePage}/${slug}/${v.id}.${ext}`;
@@ -198,12 +203,17 @@ type ListingRow = {
 /** One photo on a boat page: its public URL plus what its alt text is written from. */
 type SitePhoto = { url: string; category: string | null; filename: string | null };
 
-/** Copy a listing's visible photos into the public bucket; returns them in page order. */
+/**
+ * Copy a listing's visible YachtPics photos (`photoIds`, from loadSiteGate)
+ * into the public bucket; returns them in page order. When the chosen cover is
+ * the broker's own, the first of ours in walk-through order leads instead.
+ */
 async function syncPhotos(
   listing: ListingRow,
   sitePage: string,
   slug: string,
-  backend: SitePhotosBackend
+  backend: SitePhotosBackend,
+  photoIds: string[]
 ): Promise<SitePhoto[] | { error: string }> {
   const svc = service();
   const { data: photoRows } = await svc
@@ -218,7 +228,7 @@ async function syncPhotos(
   // their exact drag order is respected. photo_order_manual flips true the moment
   // anyone drags a photo or clicks "Sort to standard order", so an untouched
   // listing gets the standard sequence automatically instead of raw upload order.
-  const rows = orderPhotos(photoRows ?? [], {
+  const rows = orderPhotos((photoRows ?? []).filter((r) => photoIds.indexOf(r.id as string) >= 0), {
     manual: listing.photo_order_manual === true,
     heroId: listing.hero_photo_id,
   });
@@ -356,6 +366,15 @@ export async function renderBoatsIndex(): Promise<SiteFile | null> {
 const SITEMAP_SITE = "https://www.yachtpics.com";
 
 /**
+ * Admins' ids for the lists that only describe pages already up. Unreadable =
+ * none, which leaves delivered photos (no uploader) as ours; a page itself is
+ * never built that way (loadSiteGate refuses).
+ */
+async function siteUploaders(svc: ReturnType<typeof service>): Promise<string[]> {
+  try { return await yachtPicsUploaderIds(svc); } catch { return []; }
+}
+
+/**
  * Public photo URLs of every live boat page, by listing id — the same URLs the
  * pages use (same order, same backend), for the image sitemap. Best effort:
  * on any read error the sitemap simply goes out without images.
@@ -372,10 +391,12 @@ async function sitemapBoatImages(
   });
   if (withPhotos.length === 0) return out;
 
-  type Row = { id: string; listing_id: string; storage_path: string; category: string | null; display_order: number | null };
+  type Row = { id: string; listing_id: string; storage_path: string; category: string | null; display_order: number | null; uploaded_by: string | null };
+  let admins: string[] = [];
   const byListing = new Map<string, Row[]>();
   try {
     const svc = service();
+    admins = await siteUploaders(svc);
     const ids = withPhotos.map((b) => b.id);
     const PAGE = 1000;
     for (let i = 0; i < ids.length; i += 100) {
@@ -383,7 +404,7 @@ async function sitemapBoatImages(
       for (let from = 0; from < 100_000; from += PAGE) {
         const { data, error } = await svc
           .from("photos")
-          .select("id, listing_id, storage_path, category, display_order")
+          .select("id, listing_id, storage_path, category, display_order, uploaded_by")
           .in("listing_id", chunk)
           .eq("is_visible", true)
           .order("id", { ascending: true })
@@ -402,7 +423,7 @@ async function sitemapBoatImages(
   }
 
   for (const b of withPhotos) {
-    const rows = orderPhotos(byListing.get(b.id) ?? [], { manual: b.photo_order_manual === true, heroId: b.hero_photo_id });
+    const rows = orderPhotos(sitePhotosOf(byListing.get(b.id) ?? [], admins), { manual: b.photo_order_manual === true, heroId: b.hero_photo_id });
     const backend: SitePhotosBackend =
       justPublished?.listingId === b.id ? justPublished.photosBackend : b.site_photos_backend === "r2" ? "r2" : "supabase";
     out.set(
@@ -681,6 +702,7 @@ export async function renderLatestBoatsFeed(justPublished?: {
 
   // One small query per boat for its cover (the walk-the-boat order needs
   // every visible photo's category), eight at a time.
+  const admins = await siteUploaders(svc);
   const boats: LatestBoat[] = new Array(rows.length);
   let next = 0;
   await Promise.all(
@@ -692,10 +714,10 @@ export async function renderLatestBoatsFeed(justPublished?: {
         try {
           const { data: ph } = await svc
             .from("photos")
-            .select("id, storage_path, category, display_order")
+            .select("id, storage_path, category, display_order, uploaded_by")
             .eq("listing_id", r.id)
             .eq("is_visible", true);
-          const cover = orderPhotos((ph ?? []) as { id: string; storage_path: string; category: string | null; display_order: number | null }[], {
+          const cover = orderPhotos(sitePhotosOf((ph ?? []) as { id: string; storage_path: string; category: string | null; display_order: number | null; uploaded_by: string | null }[], admins), {
             manual: r.photo_order_manual === true,
             heroId: r.hero_photo_id,
           })[0];
@@ -808,7 +830,7 @@ export async function unpublishFromSite(
   return { warnings };
 }
 
-export async function buildListingFiles(listingId: string): Promise<{ files: SiteFile[]; slug: string; label: string; photosBackend: SitePhotosBackend } | { error: string }> {
+export async function buildListingFiles(listingId: string): Promise<{ files: SiteFile[]; slug: string; label: string; photosBackend: SitePhotosBackend } | { error: string; brokerOnly?: true }> {
   const svc = service();
 
   const { data: listing } = await svc
@@ -822,6 +844,13 @@ export async function buildListingFiles(listingId: string): Promise<{ files: Sit
   if (l.status !== "active") return { error: "Listing is not active" };
   if (l.showcase_opt_out) return { error: "The broker marked this a pocket listing — it can't be published." };
   if (!l.publish_to_site) return { error: "Listing isn't switched on for the website yet." };
+
+  // Only boats YachtPics photographed, and only our own photos and videos on
+  // the page (Charlie, Dec 24 2026; src/lib/photoCredit.ts siteGate). Every
+  // way of publishing comes through here. Nothing has been touched yet, so a
+  // refused boat that is already live stays as it is.
+  const gate = await loadSiteGate(svc, l.id);
+  if (!gate.ok) return { error: gate.message, ...(gate.why === "broker-only" ? { brokerOnly: true as const } : {}) };
 
   const { data: broker } = await svc
     .from("profiles")
@@ -874,14 +903,14 @@ export async function buildListingFiles(listingId: string): Promise<{ files: Sit
   const wantsVideo = includesVideo(media) && videoPublishReady();
 
   const photosBackend = sitePhotosBackend();
-  const synced = wantsPhotos ? await syncPhotos(l, brokerage.site_page, slug, photosBackend) : [];
+  const synced = wantsPhotos ? await syncPhotos(l, brokerage.site_page, slug, photosBackend, gate.photoIds) : [];
   if (!Array.isArray(synced)) return { error: synced.error };
   const photos = synced.map((p) => p.url);
   // syncPhotos returns the ordered list, so the first entry IS the cover photo
   // (the chosen hero, or the first in the walk-the-boat order). That's what the
   // video player uses as its poster.
   const videos = wantsVideo
-    ? await syncVideos(l.id, brokerage.site_page, slug, photos[0] ?? null)
+    ? await syncVideos(l.id, brokerage.site_page, slug, photos[0] ?? null, gate.videoIds)
     : [];
 
   // A page has to have something on it. Name the actual cause — the first
@@ -947,6 +976,8 @@ export async function buildListingFiles(listingId: string): Promise<{ files: Sit
     photoInfo: synced.map((p) => ({ category: p.category, filename: p.filename })),
     videos,
     slideshowUrl,
+    // Everything that got this far is a YachtPics upload.
+    photographedByUs: true,
   };
 
   const files: SiteFile[] = [{ path: `${brokerage.site_page}/${slug}/index.html`, content: boatPage(data) }];

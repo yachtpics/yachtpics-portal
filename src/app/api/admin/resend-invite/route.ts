@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 import { logEmail } from "@/lib/logEmail";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 function generateTempPassword(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
     "      <p style=\"margin:0;font-size:13px;color:#9ca3af;line-height:1.6;\">Once logged in, you can update your password from your profile settings. If you were not expecting this email, please contact us.</p>",
     "    </div>",
     "    <div style=\"padding:24px 40px;border-top:1px solid #f3f4f6;\">",
-    "      <p style=\"margin:0;font-size:12px;color:#c5cbd2;\">Powered by <a href=\"https://yachtpics.com\" style=\"color:#c5cbd2;text-decoration:none;\">YachtPics</a></p>",
+    "      " + portalCreditHtml(),
     "    </div>",
     "  </div>",
     "</body>",

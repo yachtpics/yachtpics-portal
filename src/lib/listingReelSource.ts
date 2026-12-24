@@ -9,6 +9,7 @@ import type { BrokerCard } from "@/lib/yachtpicsBrand";
 import { photoDrawUrls } from "@/lib/photoStoreClient";
 import { assistantPlanCopy, type AssistantPlanCopy } from "@/lib/planValue";
 import type { LogoBookends } from "@/lib/logoBookends";
+import { fetchMediaCredit } from "@/lib/photoCredit";
 
 /**
  * Assemble a listing's half of a reel — the boat, the broker's card and
@@ -101,13 +102,15 @@ export async function loadListingReelSource(supabase: SupabaseClient, id: string
         }))
         .catch(() => ({ isSubscriber: false, assistantGate: assistant ? assistantPlanCopy(null) : null }));
 
-  const [credit, { data: ph }, { count }, { data: vids }, { isSubscriber, assistantGate }] = await Promise.all([
+  const [credit, { data: ph }, { count }, { data: vids }, { isSubscriber, assistantGate }, mediaCredit] = await Promise.all([
     fetchReelCredit(id, opts.creditBrokerId),
     supabase.from("photos").select("id, storage_path, category, filename, display_order, derivatives_at, storage_backend").eq("listing_id", id).eq("is_visible", true).order("display_order"),
     supabase.from("videos").select("id", { count: "exact", head: true }).eq("listing_id", id),
     // The listing's videos, offered as clips in the listing's own order.
     supabase.from("videos").select("id, title, filename, thumbnail_path, display_order").eq("listing_id", id).order("display_order"),
     subscriberCheck,
+    // Only a YachtPics-branded reel (admins) credits the photographer.
+    admin ? fetchMediaCredit(id) : Promise.resolve(null),
   ]);
   // The credited broker's card and colors. If the credit lookup fails, the
   // owner's, read directly as before. (No placeholder name: an end card
@@ -219,6 +222,7 @@ export async function loadListingReelSource(supabase: SupabaseClient, id: string
     videos,
     broker,
     listingId: id,
+    mediaCredit,
     isAdmin: admin,
     isSubscriber,
     assistantGate,

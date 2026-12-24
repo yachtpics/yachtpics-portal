@@ -13,7 +13,8 @@ import { requestOrigin } from "@/lib/meta/oauth";
 import { YOUTUBE_BROKER_CALLBACK_PATH, YOUTUBE_CALLBACK_PATH, youtubeConfigured } from "./config";
 import { openYouTubeToken, sealYouTubeToken } from "./crypto";
 import { refreshAccessToken } from "./google";
-import { youtubeDescription, youtubeTitle } from "./metadata";
+import { youtubeCredit, youtubeDescription, youtubeTitle } from "./metadata";
+import { loadMediaCredit } from "@/lib/photoCreditServer";
 
 export function youtubeServiceClient(): SupabaseClient {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -341,11 +342,16 @@ export async function settleStalledUploads(
   }
 }
 
-/** The prefilled title / description for a listing, plus its current YouTube link. */
+/**
+ * The prefilled title / description for one of a listing's videos, plus the
+ * listing's current YouTube link. Without a video there is no credit line.
+ * `descriptionFor`: the same for another of its videos.
+ */
 export async function listingPrefill(
   svc: SupabaseClient,
-  listingId: string
-): Promise<{ title: string; description: string; youtubeUrl: string | null } | null> {
+  listingId: string,
+  videoId?: string | null
+): Promise<{ title: string; description: string; descriptionFor: (videoId: string) => string; youtubeUrl: string | null } | null> {
   const { data: l } = await svc
     .from("listings")
     .select("id, broker_id, vessel_name, year, make, model, length_ft, youtube_url")
@@ -365,9 +371,12 @@ export async function listingPrefill(
       brokerage_name: (d?.brokerage_name as string | null) ?? null,
     };
   }
+  const media = await loadMediaCredit(svc, { listingId, visibleOnly: true });
+  const descriptionFor = (id: string | null) => youtubeDescription(listing, broker, id ? youtubeCredit(media, id) : null);
   return {
     title: youtubeTitle(listing),
-    description: youtubeDescription(listing, broker),
+    description: descriptionFor(videoId ?? null),
+    descriptionFor,
     youtubeUrl: (listing.youtube_url ?? "").trim() || null,
   };
 }

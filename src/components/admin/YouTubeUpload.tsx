@@ -16,6 +16,7 @@ import {
   YOUTUBE_APP_AUDITED, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_NOT_SET_UP, YOUTUBE_PRIVATE_UNTIL_AUDIT_NOTE, YOUTUBE_TITLE_MAX,
   isActiveUpload, type YouTubePrivacy,
 } from "@/lib/youtube/config";
+import { CLEAN_DESCRIPTION_HELP, CLEAN_DESCRIPTION_LABEL, cleanYouTubeDescription, descriptionForTick } from "@/lib/youtube/metadata";
 
 type Channel = { id: string; title: string | null; handle: string | null; needsReconnect: boolean };
 type Upload = {
@@ -34,7 +35,7 @@ type Upload = {
 type Ready = {
   channels: Channel[];
   uploads: Upload[];
-  prefill: { title: string; description: string };
+  prefill: { title: string; description: string; /** By video: the credit depends on who uploaded it. */ descriptions?: Record<string, string> };
   listingYoutubeUrl: string | null;
 };
 
@@ -251,7 +252,7 @@ function UploadDialog({
   yt: YouTubeListing;
   videoId: string;
   channels: Channel[];
-  prefill: { title: string; description: string };
+  prefill: { title: string; description: string; /** By video: the credit depends on who uploaded it. */ descriptions?: Record<string, string> };
   listingHasLink: boolean;
   onClose: () => void;
 }) {
@@ -260,7 +261,10 @@ function UploadDialog({
     return last && channels.some((c) => c.id === last) ? last : channels[0].id;
   });
   const [title, setTitle] = useState(prefill.title);
-  const [description, setDescription] = useState(prefill.description);
+  const draft = prefill.descriptions?.[videoId] ?? prefill.description;
+  const [description, setDescription] = useState(draft);
+  // No YachtPics credit, for YachtWorld / YATCO. Off every time.
+  const [clean, setClean] = useState(false);
   const [privacy, setPrivacy] = useState<YouTubePrivacy>("public");
   // Empty listing link: on by default. A link already there: replacing it is opt-in.
   const [setLink, setSetLink] = useState(!listingHasLink);
@@ -287,7 +291,7 @@ function UploadDialog({
           videoId,
           channelId,
           title,
-          description,
+          description: clean ? cleanYouTubeDescription(description) : description,
           privacy,
           setListingLink: setLink,
           replaceListingLink: setLink && listingHasLink,
@@ -364,6 +368,11 @@ function UploadDialog({
               onChange={(e) => setDescription(e.target.value)}
               className={field}
             />
+            <label className="mt-2 flex items-start gap-2 text-sm text-ink-800">
+              <input type="checkbox" className="mt-0.5 accent-accent-500" checked={clean} disabled={busy}
+                onChange={(e) => { setClean(e.target.checked); setDescription(descriptionForTick(description, e.target.checked, draft)); }} />
+              <span>{CLEAN_DESCRIPTION_LABEL}<span className="block text-xs text-ink-500">{CLEAN_DESCRIPTION_HELP}</span></span>
+            </label>
           </div>
 
           <fieldset>

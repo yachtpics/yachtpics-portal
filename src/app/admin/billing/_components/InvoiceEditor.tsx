@@ -12,6 +12,7 @@ import {
   EDIT_REASON_MIN,
   METHOD_LABEL,
   paidByLabel,
+  isHandRecorded,
   paymentSourceLabel,
   PAYMENT_METHODS,
   dateET,
@@ -580,13 +581,13 @@ export default function InvoiceEditor({
                 {payments.map((p) => (
                   <li key={p.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
                     <span className="min-w-0">
-                      <span className="text-ink-900">{METHOD_LABEL[p.method]}{p.source !== "manual" ? ` ${paymentSourceLabel(p.source)}` : ""}</span>
+                      <span className="text-ink-900">{METHOD_LABEL[p.method]}{!isHandRecorded(p.source) ? ` ${paymentSourceLabel(p.source)}` : ""}</span>
                       <span className="text-ink-500"> · {fmtDate(p.paid_on)}{p.reference ? ` · ${p.reference}` : ""}</span>
                       {p.note && <span className="block text-small text-ink-500">{p.note}</span>}
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
                       <span className="tabular-nums text-ink-900">{fmtMoney(p.amount)}</span>
-                      {p.source === "manual" && <button type="button" className="text-small text-ink-400 hover:text-danger-700" onClick={() => deletePayment(p)} aria-label="Remove payment">Remove</button>}
+                      {isHandRecorded(p.source) && <button type="button" className="text-small text-ink-400 hover:text-danger-700" onClick={() => deletePayment(p)} aria-label="Remove payment">Remove</button>}
                     </span>
                   </li>
                 ))}

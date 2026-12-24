@@ -8,6 +8,9 @@ import { signVideoUrl } from "@/lib/videoUrls";
 import { demoGuard } from "@/lib/demoServer";
 import { rateLimited } from "@/lib/simpleRateLimit";
 import { SEND_TO_CLIENT_MAX, isEmailish } from "@/lib/sendToClient";
+import { portalCreditHtml } from "@/lib/portalCredit";
+import { allYachtPics, type MediaCredit } from "@/lib/photoCredit";
+import { loadMediaCredit } from "@/lib/photoCreditServer";
 
 type Recipient = { email: string; name: string | null };
 
@@ -162,6 +165,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Ownership is claimed only when everything this email shares is a
+    // YachtPics upload (src/lib/photoCredit.ts).
+    const shared = await Promise.all([
+      wantsSlideshow ? loadMediaCredit(supabaseAdmin, { listingId, visibleOnly: true, slideshowVideosOnly: true }) : null,
+      videoLinks.length > 0 ? loadMediaCredit(supabaseAdmin, { listingId, photoIds: [], videoIds: videoIds as string[] }) : null,
+    ]);
+    const sharedMedia = shared.filter((c): c is MediaCredit => !!c);
+    const oursOnly = sharedMedia.length > 0 && sharedMedia.every(allYachtPics);
+
     const messageBlock = message
       ? `<div style="background:#f7f8f9;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
            <p style="margin:0;font-size:15px;color:#374151;line-height:1.6;white-space:pre-wrap;">${escapeHtml(String(message))}</p>
@@ -217,8 +229,8 @@ export async function POST(req: NextRequest) {
           ${docsBlock}
         </div>
         <div style="padding:24px 40px;border-top:1px solid #f3f4f6;">
-          <p style="margin:0 0 6px;font-size:12px;color:#c5cbd2;">Powered by <a href="https://yachtpics.com" style="color:#c5cbd2;text-decoration:none;">YachtPics</a></p>
-          <p style="margin:0;font-size:11px;color:#d1d5db;">&copy; ${new Date().getFullYear()} YachtPics. All photos and videos are the intellectual property of YachtPics. All rights reserved.</p>
+          ${portalCreditHtml(6)}
+          ${oursOnly ? `<p style="margin:0;font-size:11px;color:#d1d5db;">&copy; ${new Date().getFullYear()} YachtPics. All photos and videos are the intellectual property of YachtPics. All rights reserved.</p>` : ""}
         </div>
       </div>
     </body></html>`;

@@ -11,6 +11,7 @@ import {
   type PublicGallery,
 } from "@/lib/publicGallery";
 import { OG_TRANSFORM, signOneTransformed } from "@/lib/publicPhotoUrls";
+import { PORTAL_CREDIT } from "@/lib/yachtpicsBrand";
 
 type GalleryContact = { name: string; email: string | null; phone: string | null };
 
@@ -42,7 +43,7 @@ export const revalidate = 0;
 
 const NEUTRAL_METADATA: Metadata = {
   title: "YachtPics Portal",
-  description: "Yacht photography presented by YachtPics.",
+  description: `${PORTAL_CREDIT}.`,
 };
 const OG_TTL = 60 * 60 * 24 * 7;
 

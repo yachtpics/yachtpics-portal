@@ -12,7 +12,7 @@ import RetryImg from "@/components/RetryImg";
 import {
   MUSIC_BLURB, MUSIC_CHOICES, MUSIC_LABEL, isMusicChoice, nextMusicSeed, resolveMood, seedFromString, type MusicChoice,
 } from "@/lib/reelMusic";
-import { YACHTPICS_PHONES, type YpPhone } from "@/lib/yachtpicsBrand";
+import { PORTAL_CREDIT, YACHTPICS_PHONES, type YpPhone } from "@/lib/yachtpicsBrand";
 import { fetchBitmap } from "@/lib/showroomRender";
 import { uploadVideoToPrivateBucket } from "@/lib/uploadListingVideo";
 import { drawReviewOpenCard, renderReviewReel, type ReviewSlide } from "@/lib/reviewReelRender";
@@ -48,7 +48,7 @@ export default function ReviewReelBuilder() {
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
   const [boats, setBoats] = useState<Boat[]>([]);
-  const [excluded, setExcluded] = useState<{ pocket: number; test: number; noPhotos: number; noProfile?: number } | null>(null);
+  const [excluded, setExcluded] = useState<{ pocket: number; test: number; noPhotos: number; notOurs?: number; noProfile?: number } | null>(null);
   /** Every boat shot in the period (the number the card and caption use). */
   const [totalShot, setTotalShot] = useState<number | null>(null);
   /** No cover and no Profiles photo: out of the reel unless a photo is chosen by hand. */
@@ -457,11 +457,12 @@ export default function ReviewReelBuilder() {
               </p>
               <p className="text-xs text-ink-400 mt-0.5">
                 {reviewTitle(from, to).replace(/ in review$/, "")}
-                {excluded && (excluded.pocket || excluded.test || excluded.noPhotos)
+                {excluded && (excluded.pocket || excluded.test || excluded.noPhotos || excluded.notOurs)
                   ? ` · left out: ${[
                       excluded.pocket ? `${excluded.pocket} pocket listing${excluded.pocket === 1 ? "" : "s"}` : "",
                       excluded.test ? `${excluded.test} test` : "",
                       excluded.noPhotos ? `${excluded.noPhotos} with no photos` : "",
+                      excluded.notOurs ? `${excluded.notOurs} with only the broker’s own photos` : "",
                     ].filter(Boolean).join(", ")}`
                   : ""}
               </p>
@@ -626,7 +627,7 @@ export default function ReviewReelBuilder() {
                     </button>
                   ))}
                 </div>
-                <span className="text-ink-400">The YachtPics end card every branded reel closes on: logo, &ldquo;Powered by the YachtPics Portal&rdquo;, both names and numbers (or one of them) and yachtpics.com.</span>
+                <span className="text-ink-400">The YachtPics end card every branded reel closes on: logo, &ldquo;{PORTAL_CREDIT}&rdquo;, both names and numbers (or one of them) and yachtpics.com.</span>
               </div>
             </div>
             <div className="flex flex-col items-center gap-1.5">

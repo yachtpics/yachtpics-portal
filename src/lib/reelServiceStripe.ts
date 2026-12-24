@@ -7,6 +7,7 @@ import { sendResendBatch } from "@/lib/sendEmailBatch";
 import { logEmail } from "@/lib/logEmail";
 import { getAccessStatus } from "@/lib/subscriptionAccess";
 import { officeAdminCoverFor, officeCoverEnforceOn, officePlanActive } from "@/lib/brokerAccess";
+import { portalCreditHtml } from "@/lib/portalCredit";
 
 /**
  * Reel Service paid through the Portal (Oct 24, 2026)
@@ -352,7 +353,8 @@ async function alreadyEmailed(service: SupabaseClient, emailType: string, subscr
   return (data ?? []).length > 0;
 }
 
-function shell(title: string, body: string, button?: { href: string; label: string }): string {
+/** `toBroker`: signed with the Portal credit. Notices to ourselves are not. */
+function shell(title: string, body: string, button?: { href: string; label: string }, toBroker = false): string {
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -367,6 +369,7 @@ function shell(title: string, body: string, button?: { href: string; label: stri
       ${button ? `<a href="${button.href}" style="display:inline-block;margin-top:8px;background:#c39e4e;color:#050b14;font-size:14px;font-weight:700;text-decoration:none;padding:10px 20px;border-radius:8px;">${button.label}</a>` : ""}
     </div>
     <div style="padding:20px 40px;border-top:1px solid #f3f4f6;">
+      ${toBroker ? portalCreditHtml(6) : ""}
       <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;">YachtPics &middot; Reel Service<br>Questions? Just reply to this email.</p>
     </div>
   </div>
@@ -480,7 +483,7 @@ export async function handleReelServiceCheckoutCompleted(service: SupabaseClient
     html: shell(`Reel Service is on for ${esc(vessel)}`,
       `<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">Reel Service is on for ${esc(vessel)}. Your first reels are being made; they&rsquo;ll land on Your Reels and in your inbox.</p>
        <p style="margin:0 0 20px;font-size:14px;color:#6b7280;line-height:1.6;">$${REEL_SERVICE_PRICE} a month, up to ${REEL_SERVICE_REELS_PER_BOAT} reels a month. Cancel anytime from the boat&rsquo;s page in the Portal.</p>`,
-      { href: `${PORTAL}/dashboard/reels`, label: "Open Your Reels" }),
+      { href: `${PORTAL}/dashboard/reels`, label: "Open Your Reels" }, true),
     fallbackEmail: session.customer_details?.email ?? null,
   });
   if (firstTime) await notifyCharlie(service, brokerId, vessel, "new");
@@ -601,7 +604,7 @@ export async function handleReelServiceDeleted(service: SupabaseClient, subscrip
     html: shell(`Reel Service on ${esc(vessel)} has ended`,
       `<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">${body}</p>
        <p style="margin:0 0 20px;font-size:14px;color:#6b7280;line-height:1.6;">The reels already delivered stay on Your Reels.</p>`,
-      button ?? { href: `${PORTAL}/dashboard/reels`, label: "Open Your Reels" }),
+      button ?? { href: `${PORTAL}/dashboard/reels`, label: "Open Your Reels" }, true),
   });
   await notifyCharlie(service, r.brokerId, vessel, "ended");
 }

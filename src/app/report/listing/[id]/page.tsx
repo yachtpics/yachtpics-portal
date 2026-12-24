@@ -10,6 +10,7 @@ import { claimFirstSendTool } from "@/lib/firstSendServer";
 import { signResizedPath } from "@/lib/photoStore";
 import { formatDateET, formatDayKey } from "@/lib/datetime";
 import { logoPlateInfo, logoPlateStyle } from "@/lib/logoPlateServer";
+import { PORTAL_CREDIT, PORTAL_CREDIT_URL } from "@/lib/yachtpicsBrand";
 
 export const dynamic = "force-dynamic";
 
@@ -287,7 +288,7 @@ export default async function SellerReportPage({ params }: { params: { id: strin
               </div>
             </div>
             <p style={{ margin: 0, fontSize: 9, color: "#99a2ad", textTransform: "uppercase", letterSpacing: "0.14em", textAlign: "right" }}>
-              Marketing by {details?.brokerage_name ?? brokerName}<br />Presentation by YachtPics
+              Marketing by {details?.brokerage_name ?? brokerName}<br /><a href={PORTAL_CREDIT_URL} style={{ color: "inherit", textDecoration: "none" }}>{PORTAL_CREDIT}</a>
             </p>
           </div>
         </div>

@@ -27,9 +27,12 @@ type SitePage = { label: string; filename: string };
 export default function BrokerListingsPublisher({
   listings,
   sitePages,
+  siteBlocks,
 }: {
   listings: Listing[];
   sitePages: SitePage[];
+  /** By listing: why it can't go up (only the broker's own photos). The server refuses too. */
+  siteBlocks: Record<string, string>;
 }) {
   const [pages, setPages] = useState<SitePage[]>(sitePages);
   // Default the picker to whatever page these boats already point at, if any.
@@ -161,6 +164,7 @@ export default function BrokerListingsPublisher({
           const active = listing.status === "active";
           const pocket = !!listing.showcase_opt_out;
           const busy = busyId === listing.id;
+          const block = active && !pocket ? siteBlocks[listing.id] : undefined;
           return (
             <li
               key={listing.id}
@@ -181,6 +185,7 @@ export default function BrokerListingsPublisher({
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {block && <p className="text-xs text-warn-700 mt-0.5">{block}</p>}
               </div>
               <div className="flex items-center gap-4 shrink-0">
                 <span
@@ -206,9 +211,12 @@ export default function BrokerListingsPublisher({
                 ) : active ? (
                   <button
                     onClick={() => toggle(listing)}
-                    disabled={busy}
+                    // Blocks putting it up, never taking it down.
+                    disabled={busy || (!!block && !listing.onSite)}
                     title={
-                      listing.onSite
+                      block && !listing.onSite
+                        ? block
+                        : listing.onSite
                         ? "On the website — click to remove"
                         : "Publish this boat to the website"
                     }

@@ -1,3 +1,5 @@
+import { portalCreditHtml } from "@/lib/portalCredit";
+
 // Email sent to a broker when someone opens one of their client slideshows.
 // It says who (when the view came through a tracked Send to Client link),
 // where the view came from, and what else we know about the visit.
@@ -123,6 +125,7 @@ export function buyerViewEmailHtml(opts: ViewEmailOpts): string {
       <p style="margin:20px 0 0;font-size:13px;color:#6b7280;line-height:1.6;">This went out the moment the slideshow opened. How long they stayed and which photos they lingered on show up in the Seller Report once the visit ends.${opts.location ? " Location is approximate, based on the viewer's network." : ""}</p>
     </div>
     <div style="padding:20px 40px;border-top:1px solid #f3f4f6;">
+      ${portalCreditHtml(6)}
       <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;">You're getting this because view alerts are on. Turn them off anytime under My Profile &rarr; Notifications.</p>
     </div>
   </div>
