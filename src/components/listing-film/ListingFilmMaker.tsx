@@ -413,7 +413,7 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
             {viewer.previewOnly
               ? <p className="text-sm text-ink-500">Downloads are off in the demo.</p>
               : <a href={result.url} download={filmFileName(boat, brand.kind)} className={buttonClasses("primary")}>Download MP4</a>}
-            {viewer.isAdmin && !viewer.previewOnly && <Button variant="secondary" onClick={() => setPublishing(true)}>Publish</Button>}
+            {viewer.isAdmin && !viewer.previewOnly && <Button variant="secondary" onClick={() => setPublishing(true)}>Publish to YouTube</Button>}
             <span className="text-xs text-ink-500 tabular-nums">{clock(result.seconds)} &middot; {Math.max(1, Math.round(result.blob.size / 1048576))} MB</span>
           </div>
           <p className="text-xs text-ink-500 mt-2">{brandingNote(brand.kind)}</p>
