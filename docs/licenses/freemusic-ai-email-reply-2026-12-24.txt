@@ -19,3 +19,13 @@ Summary of what they wrote (the email itself is the record):
    valid after the subscription ends. After it ends, downloads follow Free plan
    rules (5 credits each), so download every audio file and its license
    certificate before the subscription ends.
+
+FOLLOW-UP (same thread)
+Charlie asked, Dec 24 about 10:17 PM Eastern: he stays the license holder; his
+software produces finished listing videos with the licensed music as
+background; his customers (yacht brokers) post those finished videos on their
+own YouTube, Facebook and Instagram accounts and never receive the music as a
+separate file. Is that covered? Yes or no.
+FreeMusic AI Team replied Dec 25, 2026 12:44 AM Eastern: yes, that use is
+covered by the Commercial License, and pointed again to freemusic.ai/license.
+Keep both emails in Outlook; they are the record.
