@@ -19,7 +19,8 @@ import { FilmCancelled, renderListingFilm, type FilmProgress } from "@/lib/listi
 import type { FilmSource } from "@/lib/listingFilm/source";
 import { filmFileName, filmScreen, filmTitle, filmYouTubeDescription, filmYouTubeTitle, type FilmBrand } from "@/lib/listingFilm/words";
 import { chosenAreOurs, fetchMediaCredit, notOursNote, type MediaCredit } from "@/lib/photoCredit";
-import { MUSIC_BLURB, MUSIC_LABEL, MUSIC_MOODS, nextMusicSeed, seedFromString, type MusicMood } from "@/lib/reelMusic";
+import { isFinishedMood } from "@/lib/finishedTracks";
+import { MUSIC_BLURB, MUSIC_LABEL, musicMoodsFor, nextMusicSeed, seedFromString, type MusicMood } from "@/lib/reelMusic";
 import { uploadVideoToPrivateBucket } from "@/lib/uploadListingVideo";
 import { YACHTPICS_PHONES, type YpPhone } from "@/lib/yachtpicsBrand";
 import { useMusicPreview } from "./useMusicPreview";
@@ -260,7 +261,7 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
           <div className="mb-6">
             <p className="label-caps text-ink-500 mb-2">Music</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Music">
-              {(["off"] as (MusicMood | "off")[]).concat(MUSIC_MOODS).map((m) => (
+              {(["off"] as (MusicMood | "off")[]).concat(musicMoodsFor(viewer.isAdmin)).map((m) => (
                 <button key={m} type="button" aria-pressed={mood === m} disabled={busy} onClick={() => { preview.stop(); setMood(m); }} className={chip(mood === m)}>
                   {m === "off" ? "No music" : MUSIC_LABEL[m]}
                 </button>
@@ -271,7 +272,7 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
                 <Button size="sm" variant="secondary" disabled={busy || !music} onClick={() => { if (preview.state) preview.stop(); else if (music) void preview.play(music); }}>
                   {preview.state === "composing" ? "Composing\u2026 (stop)" : preview.state === "playing" ? "Stop" : "Preview"}
                 </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => { preview.stop(); setSeed((s) => nextMusicSeed(s)); }}>Try another</Button>
+                {!isFinishedMood(mood) && <Button size="sm" variant="ghost" disabled={busy} onClick={() => { preview.stop(); setSeed((s) => nextMusicSeed(s)); }}>Try another</Button>}
                 <span className="text-xs text-ink-500">{MUSIC_BLURB[mood]}. The preview plays the first minute.</span>
               </div>
             )}

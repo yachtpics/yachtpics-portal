@@ -42,7 +42,8 @@ import RetryImg from "@/components/RetryImg";
 import ReelClipTrimmer from "@/components/ReelClipTrimmer";
 import PublishDialog, { PublishSummary } from "@/components/PublishDialog";
 import { SHOWCASE_LOOKS, showcaseBoatForListing, type ShowcaseLook } from "@/content/showcase";
-import { composeReelMusic, isMusicChoice, moodForLook, musicCanCompose, nextMusicSeed, resolveMood, seedFromString, MUSIC_BLURB, MUSIC_CHOICES, MUSIC_LABEL, MUSIC_SAMPLE_RATE, type ComposeOptions, type MusicChoice, type MusicMood } from "@/lib/reelMusic";
+import { isFinishedMood } from "@/lib/finishedTracks";
+import { allowedMusicChoice, composeReelMusic, isMusicChoice, moodForLook, musicCanCompose, nextMusicSeed, resolveMood, seedFromString, musicChoicesFor, MUSIC_BLURB, MUSIC_LABEL, MUSIC_SAMPLE_RATE, type ComposeOptions, type MusicChoice, type MusicMood } from "@/lib/reelMusic";
 import {
   CLIP_MAX, CLIP_MAX_PHONE, CLIP_ID_PREFIX, isClipId, detectPhone, openClipReader, createClipInputPool,
   type ClipSource, type ClipLength, type ClipReader,
@@ -653,7 +654,11 @@ export default function ReelMaker({
   // Instagram); the choice is remembered per browser. Auto mode takes it from
   // the job. The seed starts from the listing, so the same boat gets the same
   // track until "Try another".
-  const [musicChoice, setMusicChoice] = useState<MusicChoice>(() => (auto?.music && auto.music.mood !== "off" ? auto.music.mood : "off"));
+  const [pickedMusic, setMusicChoice] = useState<MusicChoice>(() => (auto?.music && auto.music.mood !== "off" ? auto.music.mood : "off"));
+  // Everything below reads the choice from here, so however it was picked or
+  // remembered, a viewer never gets music that isn't theirs to use.
+  const musicChoice = allowedMusicChoice(pickedMusic, isAdmin);
+  const finishedTrack = isFinishedMood(musicChoice);
   const [musicSeed, setMusicSeed] = useState<number>(() => (auto?.music ? auto.music.seed >>> 0 : seedFromString(listingId ?? listing?.vessel_name ?? "yachtpics")));
   const [musicNote, setMusicNote] = useState("");
   const [previewing, setPreviewing] = useState<"" | "composing" | "playing">("");
@@ -3971,7 +3976,7 @@ export default function ReelMaker({
         <div>
           <p className="label-caps text-ink-500 mb-2">Music</p>
           <div className="flex flex-wrap gap-2">
-            {MUSIC_CHOICES.map((m) => (
+            {musicChoicesFor(isAdmin).map((m) => (
               <button key={m} onClick={() => chooseMusic(m)} disabled={busy} className={chip(musicChoice === m)}
                 title={m === "off" ? "Silent — add a sound in Instagram" : MUSIC_BLURB[m === "auto" ? moodForLook(styleKey) : m]}>
                 {m === "auto" ? `Auto \u00b7 ${MUSIC_LABEL[moodForLook(styleKey)]}` : MUSIC_LABEL[m]}
@@ -3985,7 +3990,7 @@ export default function ReelMaker({
               <div className="flex flex-wrap gap-2 mt-2">
                 {previewing ? (
                   <button onClick={stopPreview} className="text-xs font-semibold px-3 py-1.5 rounded-ctl border border-ink-900 bg-ink-900 text-white">
-                    {previewing === "composing" ? (musicLoading !== null ? `Loading instruments\u2026 ${musicLoading}% (stop)` : "Composing\u2026 (stop)") : "\u25a0 Stop"}
+                    {previewing === "composing" ? (musicLoading !== null ? `Loading ${finishedTrack ? "track" : "instruments"}\u2026 ${musicLoading}% (stop)` : "Composing\u2026 (stop)") : "\u25a0 Stop"}
                   </button>
                 ) : (
                   <button onClick={() => void previewMusic()} disabled={busy || photoCount === 0}
@@ -3994,17 +3999,23 @@ export default function ReelMaker({
                     &#9654; Preview
                   </button>
                 )}
-                <button onClick={tryAnotherMusic} disabled={busy} className="text-xs font-medium px-3 py-1.5 rounded-ctl border border-hairline-strong bg-white text-ink-600 hover:border-ink-400 disabled:opacity-40">
-                  Try another
-                </button>
+                {!finishedTrack && (
+                  <button onClick={tryAnotherMusic} disabled={busy} className="text-xs font-medium px-3 py-1.5 rounded-ctl border border-hairline-strong bg-white text-ink-600 hover:border-ink-400 disabled:opacity-40">
+                    Try another
+                  </button>
+                )}
               </div>
               {(() => {
                 const shown = resolveMood(musicChoice, styleKey);
                 return shown ? <p className="text-xs text-ink-600 mt-1.5">{MUSIC_LABEL[shown]} &mdash; {MUSIC_BLURB[shown]}.</p> : null;
               })()}
-              <p className="text-xs text-ink-400 mt-1">Original YachtPics music, made for this reel and timed to its cuts &mdash; free to post anywhere, no copyright claims.</p>
+              <p className="text-xs text-ink-400 mt-1">
+                {finishedTrack
+                  ? <>A finished recording, edited to this reel&rsquo;s length but not timed to its cuts. Admins only: not yet cleared for brokers.</>
+                  : <>Original YachtPics music, made for this reel and timed to its cuts &mdash; free to post anywhere, no copyright claims.</>}
+              </p>
               {/* Admin only: A/B the sampled instruments against the original synth sound. */}
-              {isAdmin && (
+              {isAdmin && !finishedTrack && (
                 <label className="mt-2 flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -4413,7 +4424,7 @@ export default function ReelMaker({
           <div>
             <p className="text-sm font-semibold text-ink-900">{result ? "Your video is ready" : phase === "rendering" ? "Rendering…" : phase === "loading" ? (musicLoading !== null ? "Loading instruments…" : depthReading ? "Reading depth…" : "Loading photos…") : "Ready to make"}</p>
             <p className="text-xs text-ink-400 mt-0.5">
-              {result ? `${SPEC[result.format].label} · ${result.seconds}s · ${result.music ? `original YachtPics music (${result.music}) \u2014 free to post anywhere` : "silent (add trending audio when you post)"}` : "Renders right here in your browser — usually under a minute."}
+              {result ? `${SPEC[result.format].label} · ${result.seconds}s · ${result.music ? finishedTrack ? `finished track (${result.music})` : `original YachtPics music (${result.music}) \u2014 free to post anywhere` : "silent (add trending audio when you post)"}` : "Renders right here in your browser — usually under a minute."}
             </p>
           </div>
           <div className="flex gap-2">

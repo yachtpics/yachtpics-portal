@@ -9,6 +9,7 @@ import {
 import { SortableContext, rectSortingStrategy, arrayMove, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import RetryImg from "@/components/RetryImg";
+import { isFinishedMood } from "@/lib/finishedTracks";
 import {
   MUSIC_BLURB, MUSIC_CHOICES, MUSIC_LABEL, isMusicChoice, nextMusicSeed, resolveMood, seedFromString, type MusicChoice,
 } from "@/lib/reelMusic";
@@ -601,10 +602,10 @@ export default function ReviewReelBuilder() {
                       {m === "auto" ? `Auto · ${MUSIC_LABEL[resolveMood("auto", "editorial") ?? "elegant"]}` : MUSIC_LABEL[m]}
                     </button>
                   ))}
-                  {mood && <button type="button" disabled={busy} onClick={() => { setSeed((s) => nextMusicSeed(s)); stale(); }} className="text-xs text-ink-600 underline">Try another</button>}
+                  {mood && !isFinishedMood(mood) && <button type="button" disabled={busy} onClick={() => { setSeed((s) => nextMusicSeed(s)); stale(); }} className="text-xs text-ink-600 underline">Try another</button>}
                 </div>
                 <span className="text-ink-400">
-                  {mood ? `Original YachtPics music (${MUSIC_LABEL[mood]} — ${MUSIC_BLURB[mood]}), timed to the boats — free to post anywhere.` : "Leave off to add a trending sound when you post."}
+                  {isFinishedMood(mood) ? `${MUSIC_LABEL[mood]} — ${MUSIC_BLURB[mood]}. A finished recording, edited to length, not timed to the boats.` : mood ? `Original YachtPics music (${MUSIC_LABEL[mood]} — ${MUSIC_BLURB[mood]}), timed to the boats — free to post anywhere.` : "Leave off to add a trending sound when you post."}
                 </span>
               </div>
               <div className="text-xs text-ink-600 flex flex-col gap-1.5 sm:col-span-2">
@@ -679,7 +680,7 @@ export default function ReviewReelBuilder() {
                 <video src={result.url} controls playsInline className={`rounded-sm bg-ink-950 ${format === "vertical" ? "w-56 aspect-[9/16]" : "w-full max-w-xl aspect-video"}`} />
                 <div className="text-xs text-ink-600 space-y-3">
                   <p>
-                    {result.filename} &middot; {formatRunTime(result.seconds)} &middot; {result.withMusic && mood ? `original YachtPics music (${MUSIC_LABEL[mood]})` : "silent (add a sound when you post)"}
+                    {result.filename} &middot; {formatRunTime(result.seconds)} &middot; {result.withMusic && mood ? `${isFinishedMood(mood) ? "finished track" : "original YachtPics music"} (${MUSIC_LABEL[mood]})` : "silent (add a sound when you post)"}
                   </p>
                   {result.notes.map((x) => <p key={x} className="text-warn-700">{x}</p>)}
                   <div className="flex gap-2 flex-wrap">

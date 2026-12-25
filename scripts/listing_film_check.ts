@@ -13,6 +13,7 @@ import { OVERLAP_SEC, joinPiece, planFilmMusic } from "../src/lib/listingFilm/mu
 import { clock, filmCuts, planListingFilm, sectionOf, type FilmPhoto, type FilmPlan } from "../src/lib/listingFilm/plan";
 import { boatPageUrl, filmFileName, filmScreen, filmTitle, filmYouTubeDescription, filmYouTubeTitle, type FilmBrand } from "../src/lib/listingFilm/words";
 import { YACHTPICS_CARD_LINES, YACHTPICS_PHONES } from "../src/lib/yachtpicsBrand";
+import { isFinishedMood } from "../src/lib/finishedTracks";
 import { MUSIC_MOODS, musicKey } from "../src/lib/reelMusic";
 
 let passed = 0, failed = 0;
@@ -259,8 +260,8 @@ eq("the card is a cut for the music", filmCuts(branded).slice(-1)[0], branded.ph
 eq("no card, no extra cut", filmCuts(tour), tour.items.slice(1).map((i) => i.start));
 eq("no photos, no card", planListingFilm([], { mode: "tour", credit: true, card: true }).totalSec, 0);
 
-// ── music ──
-MUSIC_MOODS.forEach((mood) => [tour, every, cut, branded].forEach((p, n) => {
+// ── music ── (composed moods; a finished recording is one arrangement: scripts/finished_track_check.ts)
+MUSIC_MOODS.filter((m) => !isFinishedMood(m)).forEach((mood) => [tour, every, cut, branded].forEach((p, n) => {
   const cuts = filmCuts(p);
   for (let s = 1; s <= 5; s++) {
     const m = planFilmMusic(p.totalSec, cuts, mood, s * 7919);

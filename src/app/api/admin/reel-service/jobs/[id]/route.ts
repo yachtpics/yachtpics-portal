@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { replanReelServiceJob, setReelServiceJobLook, setReelServiceJobMusic } from "@/lib/reelService";
-import { isMusicChoice } from "@/lib/reelMusic";
+import { allowedMusicChoice, isMusicChoice } from "@/lib/reelMusic";
 import { REEL_STYLES, type StyleKey } from "@/lib/reelStyles";
 import { REEL_SERVICE_PREFIX } from "@/lib/videoUploadTarget";
 import { rewriteReelServiceCaption } from "@/lib/reelServiceCaption";
@@ -49,6 +49,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (action === "music") {
     const mood = body?.mood;
     if (mood !== undefined && !isMusicChoice(mood)) return NextResponse.json({ error: "Unknown music mood." }, { status: 400 });
+    // Reel Service reels go to brokers as original YachtPics music: no finished recordings until brokers may have them.
+    if (mood !== undefined && allowedMusicChoice(mood, false) !== mood) return NextResponse.json({ error: "That track isn\u2019t cleared for Reel Service yet." }, { status: 400 });
     const r = await setReelServiceJobMusic(admin, id, { mood, reroll: body?.reroll === true });
     return r.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: r.error }, { status: 400 });
   }

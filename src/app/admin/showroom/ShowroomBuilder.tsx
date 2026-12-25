@@ -10,6 +10,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { createClient } from "@/lib/supabase/client";
 import RetryImg from "@/components/RetryImg";
 import { orderPhotos } from "@/lib/photoOrder";
+import { FINISHED_MOODS, isFinishedMood } from "@/lib/finishedTracks";
 import { MUSIC_BLURB, MUSIC_LABEL, seedFromString, type MusicMood } from "@/lib/reelMusic";
 import {
   pickShowroomPhotos, showroomSpecLine, SHOWROOM_PICK_DEFAULT, SHOWROOM_PICK_MAX, SHOWROOM_PICK_MIN, type ShowroomPhoto,
@@ -56,7 +57,7 @@ type Boat = {
 
 const RECENT_DAYS = 120;
 // Calm, Elegant and Coastal suit a lobby; the rest are there if wanted.
-const MUSIC_MENU: MusicMood[] = ["calm", "elegant", "coastal", "sail", "cinematic", "upbeat", "lift", "coastal_drive", "groove"];
+const MUSIC_MENU: MusicMood[] = ["calm", "elegant", "coastal", "sail", "cinematic", "upbeat", "lift", "coastal_drive", "groove", ...FINISHED_MOODS];
 const CORNERS: { key: LogoCorner; label: string }[] = [
   { key: "br", label: "Bottom right" }, { key: "bl", label: "Bottom left" },
   { key: "tr", label: "Top right" }, { key: "tl", label: "Top left" },
@@ -438,6 +439,8 @@ export default function ShowroomBuilder({ brokerages, brokers }: { brokerages: S
               <span className="text-ink-400">
                 {music === "off"
                   ? "Off by default — office monitors are usually muted."
+                  : isFinishedMood(music)
+                  ? `${MUSIC_LABEL[music]} — ${MUSIC_BLURB[music]}. A finished recording: it starts over for each boat, edited to that boat’s length.`
                   : `${MUSIC_LABEL[music]} — ${MUSIC_BLURB[music]}. Original YachtPics music: each boat gets its own short track, blended into the next.`}
               </span>
             </div>

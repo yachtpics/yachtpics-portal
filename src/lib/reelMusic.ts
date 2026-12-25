@@ -51,14 +51,17 @@
  * The layer descriptions above (and in each mood's comment) are the classic
  * voices; the studio voicing of each mood is listed at STUDIO_INSTRUMENTS.
  */
+import { FINISHED_MOODS, FINISHED_TRACKS, finishedTracksOpenFor, isFinishedMood, type FinishedMood } from "@/lib/finishedTracks";
+import { renderFinishedTrack } from "@/lib/finishedTrackAudio";
 import type { StyleKey } from "@/lib/reelStyles";
 import { discardNotes, flushNotes, loadInstruments, playHit, playNote, type DrumHit, type ExtraHit, type ExtraInstrument, type FlushOptions, type InstrumentName, type PackName, type PackSet, type SampledInstrument } from "@/lib/reelSampler";
 
-export type MusicMood = "calm" | "cinematic" | "elegant" | "upbeat" | "groove" | "lift" | "coastal" | "coastal_drive" | "sail";
+export type MusicMood = "calm" | "cinematic" | "elegant" | "upbeat" | "groove" | "lift" | "coastal" | "coastal_drive" | "sail" | FinishedMood;
 export type MusicChoice = "off" | "auto" | MusicMood;
 
-export const MUSIC_MOODS: MusicMood[] = ["calm", "cinematic", "elegant", "upbeat", "groove", "lift", "coastal", "coastal_drive", "sail"];
-export const MUSIC_CHOICES: MusicChoice[] = ["off", "auto", "calm", "cinematic", "elegant", "upbeat", "groove", "lift", "coastal", "coastal_drive", "sail"];
+/** Every mood there is. To offer them to someone, use musicMoodsFor / musicChoicesFor. */
+export const MUSIC_MOODS: MusicMood[] = ["calm", "cinematic", "elegant", "upbeat", "groove", "lift", "coastal", "coastal_drive", "sail", ...FINISHED_MOODS];
+export const MUSIC_CHOICES: MusicChoice[] = ["off", "auto", ...MUSIC_MOODS];
 export const MUSIC_LABEL: Record<MusicChoice, string> = {
   off: "Off",
   auto: "Auto",
@@ -71,6 +74,8 @@ export const MUSIC_LABEL: Record<MusicChoice, string> = {
   coastal: "Coastal",
   coastal_drive: "Coastal Drive",
   sail: "Sail",
+  breakthrough: FINISHED_TRACKS.breakthrough.label,
+  golden_hour_drift: FINISHED_TRACKS.golden_hour_drift.label,
 };
 
 /** One line on what each mood sounds like (shown under the picker). */
@@ -84,11 +89,14 @@ export const MUSIC_BLURB: Record<MusicMood, string> = {
   coastal: "Warm, melodic, feel-good",
   coastal_drive: "Coastal with more punch",
   sail: "Bright, breezy, sunlit — a tropical-house glide",
+  breakthrough: FINISHED_TRACKS.breakthrough.blurb,
+  golden_hour_drift: FINISHED_TRACKS.golden_hour_drift.blurb,
 };
 
 /**
  * Each look's own mood — what "Auto" means. Groove, Lift (Oct 6), Coastal and
  * Coastal Drive (Oct 7) are never a look's default: they're picked on purpose.
+ * Nor is a finished recording: brokers get Auto too.
  */
 const LOOK_MOOD: Record<StyleKey, MusicMood> = {
   walkthrough: "calm",
@@ -119,6 +127,18 @@ export function resolveMood(choice: MusicChoice, look: StyleKey): MusicMood | nu
 
 export function isMusicChoice(v: unknown): v is MusicChoice {
   return typeof v === "string" && MUSIC_CHOICES.indexOf(v as MusicChoice) >= 0;
+}
+
+/** The moods and choices to offer a viewer: finished recordings are admin-only for now (src/lib/finishedTracks.ts). */
+export function musicMoodsFor(isAdmin: boolean): MusicMood[] {
+  return MUSIC_MOODS.filter((m) => finishedTracksOpenFor(isAdmin) || !isFinishedMood(m));
+}
+export function musicChoicesFor(isAdmin: boolean): MusicChoice[] {
+  return MUSIC_CHOICES.filter((m) => finishedTracksOpenFor(isAdmin) || !isFinishedMood(m));
+}
+/** A choice this viewer may use: a finished recording they may not have (an admin used this browser before them) becomes Auto. */
+export function allowedMusicChoice(choice: MusicChoice, isAdmin: boolean): MusicChoice {
+  return isFinishedMood(choice) && !finishedTracksOpenFor(isAdmin) ? "auto" : choice;
 }
 
 /** A stable 32-bit seed from any string (FNV-1a). */
@@ -206,6 +226,13 @@ type MoodParams = {
   riser: number;
 };
 
+/**
+ * The composer's tables need an entry for every mood. A finished recording
+ * never reaches the composer (see composeReelMusic), so it borrows another's.
+ */
+const standIn = <T,>(entry: T): Record<FinishedMood, T> => ({ breakthrough: entry, golden_hour_drift: entry });
+
+const COASTAL_DRIVE: MoodParams = { tempo: [126, 130], harmonic: 1, keysStep: [0.5, 0.5], keysDecay: 0.5, keysLevel: 0.13, padCut: 1700, padLevel: 0.034, reverbSec: 2.5, reverbWet: 0.32, delayWet: 0.22, rhythm: "coastal", minorChance: 1, riser: 0.045 };
 const MOOD: Record<MusicMood, MoodParams> = {
   calm:      { tempo: [76, 84],  harmonic: 2, keysStep: [1, 0.5],   keysDecay: 1.9, keysLevel: 0.18, padCut: 1300, padLevel: 0.05,  reverbSec: 3.0, reverbWet: 0.42, delayWet: 0.22, rhythm: "none",  minorChance: 0,    riser: 0.045 },
   cinematic: { tempo: [76, 82],  harmonic: 2, keysStep: [2, 1],     keysDecay: 2.6, keysLevel: 0.19, padCut: 1100, padLevel: 0.058, reverbSec: 3.8, reverbWet: 0.5,  delayWet: 0.2,  rhythm: "pulse", minorChance: 0.4,  riser: 0.07 },
@@ -219,8 +246,9 @@ const MOOD: Record<MusicMood, MoodParams> = {
   // Coastal Drive: the same world with a punchier kit and a more forward 8th-note bass.
   // Sail (Oct 27, studio only — the classic engine plays it as Coastal Drive): tropical house, major only.
   sail:      { tempo: [108, 114], harmonic: 1, keysStep: [0.5, 0.5], keysDecay: 0.5, keysLevel: 0.13, padCut: 1800, padLevel: 0.034, reverbSec: 2.6, reverbWet: 0.32, delayWet: 0.24, rhythm: "sail", minorChance: 0, riser: 0.045 },
-  coastal_drive: { tempo: [126, 130], harmonic: 1, keysStep: [0.5, 0.5], keysDecay: 0.5, keysLevel: 0.13, padCut: 1700, padLevel: 0.034, reverbSec: 2.5, reverbWet: 0.32, delayWet: 0.22, rhythm: "coastal", minorChance: 1, riser: 0.045 },
+  coastal_drive: COASTAL_DRIVE,
   coastal:   { tempo: [118, 126], harmonic: 1, keysStep: [0.5, 0.5], keysDecay: 0.5, keysLevel: 0.13, padCut: 1600, padLevel: 0.036, reverbSec: 2.8, reverbWet: 0.36, delayWet: 0.22, rhythm: "coastal", minorChance: 1, riser: 0.04 },
+  ...standIn(COASTAL_DRIVE),
 };
 
 type Chord = { root: number; pad: number[]; arp: number[] };
@@ -404,6 +432,7 @@ const STUDIO_INSTRUMENTS: Record<MusicMood, InstrumentName[]> = {
   coastal: ["epiano", "nylon", "pad", "strings", "bass", "drums"],
   coastal_drive: ["epiano", "nylon", "bass", "pad", "strings", "drums"],
   sail: ["pad", "strings", "nylon", "bass", "drums"],
+  ...standIn<InstrumentName[]>([]),
 };
 
 /**
@@ -424,6 +453,7 @@ export const MUSIC_PACKS_BY_MOOD: Record<MusicMood, PackSet> = {
   coastal: "v2",
   coastal_drive: "v2",
   sail: "v2",
+  ...standIn<PackSet>("v2"),
 };
 
 /**
@@ -507,12 +537,12 @@ function studioPacks(mood: MusicMood): { set: PackSet; names: PackName[]; flush:
  * compressor, seeing the body of the track around -15 dBFS, works 1–2 dB.
  */
 const STUDIO_DRIVE_DB: Record<MusicMood, number> = {
-  calm: -5.2, cinematic: -8, elegant: -5.9, upbeat: -4.3, groove: -6.4, lift: -4.6, coastal: -6.8, coastal_drive: -7.2, sail: -5,
+  calm: -5.2, cinematic: -8, elegant: -5.9, upbeat: -4.3, groove: -6.4, lift: -4.6, coastal: -6.8, coastal_drive: -7.2, sail: -5, ...standIn(0),
 };
 
 /** How much of the classic sub bass stays under the finger bass (Calm and Cinematic keep it all). */
 const STUDIO_SUB: Record<MusicMood, number> = {
-  calm: 1, cinematic: 1, elegant: 0.45, upbeat: 0.45, groove: 1, lift: 1, coastal: 1, coastal_drive: 1, sail: 1,
+  calm: 1, cinematic: 1, elegant: 0.45, upbeat: 0.45, groove: 1, lift: 1, coastal: 1, coastal_drive: 1, sail: 1, ...standIn(1),
 };
 
 /** Studio bus levels (relative; the level pass sets the overall loudness). */
@@ -544,6 +574,7 @@ const STUDIO_MIX: Record<MusicMood, Partial<Record<StudioBus, number>>> = {
   coastal: { pluck: -0.6, keys: 1.2, strings: -4.3, guitar: 7.1, bass: -0.2, kit: 6.1, perc: 8.5 },
   coastal_drive: { pluck: 4.5, keys: 1.7, strings: -2.8, guitar: 7.2, bass: -1.9, kit: 5.8, perc: 7.7 },
   sail: { pluck: 6.2, strings: -2.7, guitar: 6.6, bass: -2.5, kit: 4.5, perc: 7.8 },
+  ...standIn({}),
 };
 
 /** The keys/guitar (and bed) dip under each kick: about -1.5 dB for ~120 ms. */
@@ -852,9 +883,21 @@ function makeFeel(rand: () => number, phase: number, beat: number, swing = 0.55)
  * mood's instruments first (cached after the first time); if they can't be
  * had — offline, blocked — or the studio render fails, the classic engine
  * plays instead and this still resolves.
+ *
+ * A finished recording isn't composed: it is edited to `durationSec`, and the
+ * cuts, end card, seed, tempo and engine are ignored. If its file can't be had,
+ * Coastal Drive is composed instead, so a missing file never means a silent reel.
  */
 export async function composeReelMusic(opts: ComposeOptions): Promise<AudioBuffer> {
   if (!offlineCtor()) throw new Error("This browser can’t make music (no Web Audio).");
+  if (isFinishedMood(opts.mood)) {
+    try {
+      return await renderFinishedTrack(opts.mood, opts.durationSec, opts.onLoadProgress);
+    } catch (err) {
+      console.warn("Reel music: the finished track is unavailable; composing Coastal Drive instead.", err);
+      return composeReelMusic({ ...opts, mood: "coastal_drive" });
+    }
+  }
   if ((opts.engine ?? "studio") === "studio") {
     let ready = false;
     try {
