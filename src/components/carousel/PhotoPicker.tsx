@@ -26,7 +26,10 @@ export default function PhotoPicker({ title, photos, usedIds, onPick, onClose }:
           <h2 className="text-h2 text-ink-900">{title}</h2>
           <button type="button" autoFocus onClick={onClose} className="text-sm font-medium text-ink-600 hover:text-ink-900 px-2 py-2">Close</button>
         </div>
-        <div className="overflow-y-auto p-4 grid grid-cols-3 sm:grid-cols-5 gap-2">
+        {/* The scrolling box and the grid are two elements on purpose: a grid that is itself the
+            squeezed, scrolling flex child has its rows crushed to fit, and the photos overlap. */}
+        <div className="overflow-y-auto min-h-0 p-4">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
           {photos.map((p) => {
             const used = usedIds.indexOf(p.id) >= 0;
             return (
@@ -50,6 +53,7 @@ export default function PhotoPicker({ title, photos, usedIds, onPick, onClose }:
               </button>
             );
           })}
+        </div>
         </div>
       </div>
     </div>
