@@ -14,8 +14,12 @@ import { allowanceMessage, listingAllowance, officeCounterLine } from "@/lib/lis
 import { signResizedPaths } from "@/lib/photoStore";
 import { claimedCountsByListing, remainingOf } from "@/lib/reelAllowance";
 import { reelPromoActive } from "@/lib/reelPromo";
+import { LAYOUT_CURRENT, MY_LISTINGS_V2_FOR_BROKERS, myListingsV2For } from "@/lib/layoutV2/config";
+import { loadMyListings } from "./_components/v2/loadMyListings";
+import MyListingsV2 from "./_components/v2/MyListingsV2";
+import PreviewStrip from "./_components/v2/PreviewStrip";
 
-export default async function ListingsPage({ searchParams = {} }: { searchParams?: { show?: string } }) {
+export default async function ListingsPage({ searchParams = {} }: { searchParams?: { show?: string; layout?: string } }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/auth/login");
@@ -72,6 +76,17 @@ export default async function ListingsPage({ searchParams = {} }: { searchParams
       : p?.display_email ?? null;
     return { ...l, broker_name: brokerName };
   });
+
+  // The new layout (src/lib/layoutV2/config.ts): admins only for now. It loads
+  // the rest of what it needs itself; everything below is today's page.
+  const isAdmin = profile?.role === "admin";
+  if (myListingsV2For({ isAdmin }, searchParams.layout === LAYOUT_CURRENT)) {
+    const boats = await loadMyListings({
+      supabase, user, role: profile?.role ?? null, listings, currentShows,
+      coBrokerIds: (coRows ?? []).map((r) => r.listing_id as string),
+    });
+    return <MyListingsV2 data={boats} preview={isAdmin && !MY_LISTINGS_V2_FOR_BROKERS} showParam={searchParams.show} />;
+  }
 
   // Which listings are marked for a current show — read under the user's RLS
   // (listing_show_entries is readable by whoever can read the listing).
@@ -211,6 +226,7 @@ export default async function ListingsPage({ searchParams = {} }: { searchParams
 
   return (
     <div className="px-6 py-8 max-w-5xl mx-auto">
+      {isAdmin && !MY_LISTINGS_V2_FOR_BROKERS && <PreviewStrip current />}
       <div className="mb-8 pb-6 border-b border-hairline flex items-center justify-between gap-4">
         <div>
           <h1 className="text-display text-ink-900">

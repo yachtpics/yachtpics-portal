@@ -22,3 +22,16 @@ export function listingLayoutV2For(viewer: { isAdmin: boolean }, wantsCurrent: b
   if (LISTING_LAYOUT_V2_FOR_BROKERS) return !(viewer.isAdmin && wantsCurrent);
   return viewer.isAdmin && !wantsCurrent;
 }
+
+/**
+ * My Listings (/dashboard/listings) for brokers and assistants. false = they
+ * keep the current page. true also sends them from the dashboard home
+ * (/dashboard) to it: the new page takes the place of both.
+ */
+export const MY_LISTINGS_V2_FOR_BROKERS = false;
+
+/** Which My Listings this viewer gets. `isAdmin` comes from the profile the page itself read, on the server. */
+export function myListingsV2For(viewer: { isAdmin: boolean }, wantsCurrent: boolean): boolean {
+  if (MY_LISTINGS_V2_FOR_BROKERS) return !(viewer.isAdmin && wantsCurrent);
+  return viewer.isAdmin && !wantsCurrent;
+}

@@ -13,6 +13,7 @@ import { getCurrentUser } from "@/lib/getCurrentUser";
 import { getEffectiveAccessStatus } from "@/lib/brokerAccess";
 import { signResizedPaths } from "@/lib/photoStore";
 import { isDemoUser } from "@/lib/demo";
+import { MY_LISTINGS_V2_FOR_BROKERS } from "@/lib/layoutV2/config";
 
 function statusTone(status: string): BadgeTone {
   if (status === "active") return "success";
@@ -86,6 +87,9 @@ export default async function DashboardPage() {
       .order("published_at", { ascending: false, nullsFirst: false })
       .limit(3),
   ]);
+
+  // Once the new My Listings is on for brokers, it takes the place of this page.
+  if (MY_LISTINGS_V2_FOR_BROKERS && (profile?.role === "broker" || profile?.role === "assistant")) redirect("/dashboard/listings");
 
   const isAssistant = profile?.role === "assistant";
   const firstName = profile?.first_name ?? "there";
