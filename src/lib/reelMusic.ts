@@ -76,6 +76,7 @@ export const MUSIC_LABEL: Record<MusicChoice, string> = {
   sail: "Sail",
   breakthrough: FINISHED_TRACKS.breakthrough.label,
   golden_hour_drift: FINISHED_TRACKS.golden_hour_drift.label,
+  samba_pra_receba: FINISHED_TRACKS.samba_pra_receba.label,
 };
 
 /** One line on what each mood sounds like (shown under the picker). */
@@ -91,6 +92,7 @@ export const MUSIC_BLURB: Record<MusicMood, string> = {
   sail: "Bright, breezy, sunlit — a tropical-house glide",
   breakthrough: FINISHED_TRACKS.breakthrough.blurb,
   golden_hour_drift: FINISHED_TRACKS.golden_hour_drift.blurb,
+  samba_pra_receba: FINISHED_TRACKS.samba_pra_receba.blurb,
 };
 
 /**
@@ -230,7 +232,7 @@ type MoodParams = {
  * The composer's tables need an entry for every mood. A finished recording
  * never reaches the composer (see composeReelMusic), so it borrows another's.
  */
-const standIn = <T,>(entry: T): Record<FinishedMood, T> => ({ breakthrough: entry, golden_hour_drift: entry });
+const standIn = <T,>(entry: T): Record<FinishedMood, T> => ({ breakthrough: entry, golden_hour_drift: entry, samba_pra_receba: entry });
 
 const COASTAL_DRIVE: MoodParams = { tempo: [126, 130], harmonic: 1, keysStep: [0.5, 0.5], keysDecay: 0.5, keysLevel: 0.13, padCut: 1700, padLevel: 0.034, reverbSec: 2.5, reverbWet: 0.32, delayWet: 0.22, rhythm: "coastal", minorChance: 1, riser: 0.045 };
 const MOOD: Record<MusicMood, MoodParams> = {

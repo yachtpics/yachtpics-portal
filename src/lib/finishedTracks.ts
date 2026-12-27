@@ -19,14 +19,15 @@
  */
 export const FINISHED_TRACKS_FOR_BROKERS = false;
 
-export type FinishedMood = "breakthrough" | "golden_hour_drift";
+export type FinishedMood = "breakthrough" | "golden_hour_drift" | "samba_pra_receba";
 export type FinishedTrack = { mood: FinishedMood; slug: string; label: string; blurb: string };
 
 export const FINISHED_TRACKS: Record<FinishedMood, FinishedTrack> = {
   breakthrough: { mood: "breakthrough", slug: "breakthrough", label: "Breakthrough", blurb: "Finished track: warm, driving, sunset feel" },
   golden_hour_drift: { mood: "golden_hour_drift", slug: "golden-hour-drift", label: "Golden Hour Drift", blurb: "Finished track: easy, golden-hour glide" },
+  samba_pra_receba: { mood: "samba_pra_receba", slug: "samba-pra-receba", label: "Samba Pra Receba", blurb: "Finished track: upbeat samba groove" },
 };
-export const FINISHED_MOODS: FinishedMood[] = ["breakthrough", "golden_hour_drift"];
+export const FINISHED_MOODS: FinishedMood[] = ["breakthrough", "golden_hour_drift", "samba_pra_receba"];
 
 export function isFinishedMood(m: unknown): m is FinishedMood {
   return typeof m === "string" && FINISHED_MOODS.indexOf(m as FinishedMood) >= 0;
