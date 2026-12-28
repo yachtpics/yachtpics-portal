@@ -5,55 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useEffect, useState } from "react";
 import type { AccessStatus } from "@/lib/subscriptionAccess";
-import {
-  LayoutGrid,
-  Ship,
-  Camera,
-  Users,
-  CreditCard,
-  UserRound,
-  Lightbulb,
-  Newspaper,
-  HelpCircle,
-  Building2,
-  Clapperboard,
-  MoreHorizontal,
-  Globe,
-  X,
-  type LucideIcon,
-} from "lucide-react";
-
-interface NavItem {
-  label: string;
-  href: string;
-  icon: LucideIcon;
-  /** Short label for the cramped mobile tab bar. */
-  short: string;
-}
-
-const brokerNavItems: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutGrid, short: "Home" },
-  { label: "My Listings", href: "/dashboard/listings", icon: Ship, short: "Listings" },
-  { label: "Website", href: "/dashboard/website", icon: Globe, short: "Website" },
-  { label: "Recently Photographed", href: "/dashboard/showcase", icon: Camera, short: "Recent" },
-  { label: "Team", href: "/dashboard/team", icon: Users, short: "Team" },
-  { label: "Billing", href: "/dashboard/billing", icon: CreditCard, short: "Billing" },
-  { label: "My Profile", href: "/dashboard/profile", icon: UserRound, short: "Profile" },
-  { label: "News", href: "/dashboard/news", icon: Newspaper, short: "News" },
-  { label: "Tips", href: "/dashboard/tips", icon: Lightbulb, short: "Tips" },
-  { label: "Help", href: "/dashboard/help", icon: HelpCircle, short: "Help" },
-];
-
-const assistantNavItems: NavItem[] = [
-  { label: "Listings", href: "/dashboard/listings", icon: Ship, short: "Listings" },
-  { label: "Website", href: "/dashboard/website", icon: Globe, short: "Website" },
-  { label: "Recently Photographed", href: "/dashboard/showcase", icon: Camera, short: "Recent" },
-  { label: "My Brokers", href: "/dashboard/brokers", icon: Users, short: "Brokers" },
-  { label: "My Profile", href: "/dashboard/profile", icon: UserRound, short: "Profile" },
-  { label: "News", href: "/dashboard/news", icon: Newspaper, short: "News" },
-  { label: "Tips", href: "/dashboard/tips", icon: Lightbulb, short: "Tips" },
-  { label: "Help", href: "/dashboard/help", icon: HelpCircle, short: "Help" },
-];
+import { MoreHorizontal, X } from "lucide-react";
+import { groupNavItems, navItemsFor, type NavGroup, type NavItem } from "./navItems";
 
 // The phone tab bar shows at most five of these (in this order, when present);
 // everything else goes under "More".
@@ -84,9 +37,11 @@ interface Props {
   showReels?: boolean;
   /** Read-only demo: no "Recently Photographed" (other brokers' boats). */
   hideShowcase?: boolean;
+  /** New layout: the same items under three headings, without the dashboard home. */
+  grouped?: boolean;
 }
 
-export default function DashboardNav({ brokerName, role, plan, trialEndsAt, accessStatus, isBrokerageAdmin, showReels, hideShowcase }: Props) {
+export default function DashboardNav({ brokerName, role, plan, trialEndsAt, accessStatus, isBrokerageAdmin, showReels, hideShowcase, grouped = false }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -110,27 +65,58 @@ export default function DashboardNav({ brokerName, role, plan, trialEndsAt, acce
     ? Math.max(0, Math.ceil((new Date(trialEndsAt).getTime() - Date.now()) / 86400000))
     : null;
 
-  const roleNavItems = (role === "assistant" ? assistantNavItems : brokerNavItems)
-    .filter((i) => !(hideShowcase && i.href === "/dashboard/showcase"));
-  // "Your Reels" (Reel Service) sits right after the listings item.
-  const listingsAt = roleNavItems.findIndex((i) => i.href === "/dashboard/listings");
-  const baseNavItems = showReels
-    ? [
-        ...roleNavItems.slice(0, listingsAt + 1),
-        { label: "Your Reels", href: "/dashboard/reels", icon: Clapperboard, short: "Reels" } as NavItem,
-        ...roleNavItems.slice(listingsAt + 1),
-      ]
-    : roleNavItems;
-  const navItems = isBrokerageAdmin
-    ? [baseNavItems[0], { label: "Brokerage", href: "/dashboard/brokerage", icon: Building2, short: "Brokerage" } as NavItem, ...baseNavItems.slice(1)]
-    : baseNavItems;
+  const allItems = navItemsFor({ role, isBrokerageAdmin, showReels, hideShowcase });
+  const groups: NavGroup[] | null = grouped ? groupNavItems(allItems) : null;
+  const navItems = groups ? groups.flatMap((g) => g.items) : allItems;
 
   const mobileTabs = MOBILE_PRIMARY
     .map((href) => navItems.find((i) => i.href === href))
     .filter((i): i is NavItem => !!i)
     .slice(0, MOBILE_TAB_LIMIT);
   const mobileMore = navItems.filter((i) => !mobileTabs.includes(i));
+  const moreGroups = groups
+    ?.map((g) => ({ ...g, items: g.items.filter((i) => mobileMore.includes(i)) }))
+    .filter((g) => g.items.length > 0);
   const moreActive = mobileMore.some((i) => isActivePath(pathname, i.href));
+
+  /** One row of the phone's "More" sheet. */
+  const sheetItem = (item: NavItem) => {
+    const active = isActivePath(pathname, item.href);
+    return (
+      <li key={item.href}>
+        <Link
+          href={item.href}
+          onClick={() => setMenuOpen(false)}
+          aria-current={active ? "page" : undefined}
+          className={`flex items-center gap-3 px-3 py-3 rounded-ctl text-sm transition-colors duration-base ease-quiet ${
+            active ? "bg-white/[0.05] text-white font-medium" : "text-ink-300 hover:text-white hover:bg-white/[0.03]"
+          }`}
+        >
+          <item.icon size={17} strokeWidth={active ? 2 : 1.5} aria-hidden />
+          {item.label}
+        </Link>
+      </li>
+    );
+  };
+
+  /** One link in the desktop sidebar. */
+  const sidebarLink = (item: NavItem) => {
+    const active = isActivePath(pathname, item.href);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={`relative flex items-center px-3 py-2 rounded-ctl text-sm transition-colors duration-base ease-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
+          active
+            ? "bg-white/[0.05] text-white font-medium"
+            : "text-ink-400 hover:text-white hover:bg-white/[0.03]"
+        }`}
+      >
+        {active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-px bg-accent-400" />}
+        {item.label}
+      </Link>
+    );
+  };
 
   return (
     <>
@@ -201,7 +187,7 @@ export default function DashboardNav({ brokerName, role, plan, trialEndsAt, acce
             id="dashboard-more-sheet"
             role="dialog"
             aria-label="More"
-            className="absolute left-0 right-0 bottom-0 bg-ink-950 border-t border-hairline-inverse rounded-t-card px-2 pt-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] shadow-elev-2"
+            className={`absolute left-0 right-0 bottom-0 bg-ink-950 border-t border-hairline-inverse rounded-t-card px-2 pt-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] shadow-elev-2${groups ? " max-h-[85vh] overflow-y-auto" : ""}`}
           >
             <div className="flex items-center justify-between px-3 pb-2">
               <p className="label-caps-inverse">More</p>
@@ -214,26 +200,18 @@ export default function DashboardNav({ brokerName, role, plan, trialEndsAt, acce
                 <X size={16} aria-hidden />
               </button>
             </div>
-            <ul>
-              {mobileMore.map((item) => {
-                const active = isActivePath(pathname, item.href);
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setMenuOpen(false)}
-                      aria-current={active ? "page" : undefined}
-                      className={`flex items-center gap-3 px-3 py-3 rounded-ctl text-sm transition-colors duration-base ease-quiet ${
-                        active ? "bg-white/[0.05] text-white font-medium" : "text-ink-300 hover:text-white hover:bg-white/[0.03]"
-                      }`}
-                    >
-                      <item.icon size={17} strokeWidth={active ? 2 : 1.5} aria-hidden />
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            {moreGroups ? (
+              moreGroups.map((g) => (
+                <div key={g.title} className="pt-2">
+                  <p className="label-caps-inverse px-3 pt-1 pb-1">{g.title}</p>
+                  <ul aria-label={g.title}>{g.items.map(sheetItem)}</ul>
+                </div>
+              ))
+            ) : (
+              <ul>
+                {mobileMore.map(sheetItem)}
+              </ul>
+            )}
           </div>
         </div>
       )}
@@ -262,23 +240,16 @@ export default function DashboardNav({ brokerName, role, plan, trialEndsAt, acce
           )}
         </div>
         <nav className="flex-1 space-y-0.5">
-          {navItems.map((item) => {
-            const active = isActivePath(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`relative flex items-center px-3 py-2 rounded-ctl text-sm transition-colors duration-base ease-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
-                  active
-                    ? "bg-white/[0.05] text-white font-medium"
-                    : "text-ink-400 hover:text-white hover:bg-white/[0.03]"
-                }`}
-              >
-                {active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-px bg-accent-400" />}
-                {item.label}
-              </Link>
-            );
-          })}
+          {groups ? (
+            groups.map((g, n) => (
+              <div key={g.title} className={n > 0 ? "pt-5" : undefined}>
+                <p className="label-caps-inverse px-3 pb-1.5">{g.title}</p>
+                <ul aria-label={g.title} className="space-y-0.5">
+                  {g.items.map((item) => <li key={item.href}>{sidebarLink(item)}</li>)}
+                </ul>
+              </div>
+            ))
+          ) : navItems.map(sidebarLink)}
         </nav>
         <div className="border-t border-hairline-inverse pt-4 space-y-3">
           {role === "broker" && accessStatus === "trial_expired" && (

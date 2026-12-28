@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { PLAN_BENEFITS_SENTENCE, PLAN_FROM_LINE, PLAN_ONE_LINER, PLAN_PUTS_TO_WORK } from "@/lib/planValue";
+import { PLAN_BENEFITS_SENTENCE, PLAN_ONE_LINER } from "@/lib/planValue";
 import HelpTip from "@/components/HelpTip";
 import EnableNotifications from "@/components/EnableNotifications";
 import FeaturedStrip, { type FeaturedBoat } from "@/components/FeaturedStrip";
@@ -13,7 +13,10 @@ import { getCurrentUser } from "@/lib/getCurrentUser";
 import { getEffectiveAccessStatus } from "@/lib/brokerAccess";
 import { signResizedPaths } from "@/lib/photoStore";
 import { isDemoUser } from "@/lib/demo";
-import { MY_LISTINGS_V2_FOR_BROKERS } from "@/lib/layoutV2/config";
+import { gettingStartedFor } from "@/lib/gettingStarted";
+import { layoutFor } from "@/lib/layoutV2/server";
+import GettingStarted from "./_components/GettingStarted";
+import LayoutSwitch from "./_components/LayoutSwitch";
 
 function statusTone(status: string): BadgeTone {
   if (status === "active") return "success";
@@ -88,8 +91,10 @@ export default async function DashboardPage() {
       .limit(3),
   ]);
 
-  // Once the new My Listings is on for brokers, it takes the place of this page.
-  if (MY_LISTINGS_V2_FOR_BROKERS && (profile?.role === "broker" || profile?.role === "assistant")) redirect("/dashboard/listings");
+  // Once the new My Listings is on for brokers, it takes the place of this page
+  // (except for someone who has switched back to the previous layout).
+  const layout = await layoutFor("myListings", profile?.role);
+  if (layout.v2 && (profile?.role === "broker" || profile?.role === "assistant")) redirect("/dashboard/listings");
 
   const isAssistant = profile?.role === "assistant";
   const firstName = profile?.first_name ?? "there";
@@ -236,6 +241,7 @@ export default async function DashboardPage() {
             </div>
           )}
         </Card>
+        <LayoutSwitch offer={layout.offer} />
       </div>
     );
   }
@@ -280,15 +286,15 @@ export default async function DashboardPage() {
     // be asked to choose a plan or told their trial is ending.
     getEffectiveAccessStatus(service, user.id),
   ]);
-  const planCovered = effectiveAccess.status === "active";
 
   const activeListings = activeCount ?? 0;
 
-  const trialDaysLeft = subscription?.trial_ends_at
-    ? Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000))
-    : null;
-
-  const isNewAccount = (!listings || listings.length === 0) && !brokerDetails?.logo_url;
+  const gettingStarted = gettingStartedFor({
+    listings: listings ?? [],
+    logoUrl: brokerDetails?.logo_url ?? null,
+    subscription: subscription ?? null,
+    planCovered: effectiveAccess.status === "active",
+  });
 
   return (
     <div className="px-4 sm:px-6 py-8 max-w-5xl mx-auto">
@@ -299,81 +305,7 @@ export default async function DashboardPage() {
 
       <FeaturedStrip boats={featured} />
 
-      {isNewAccount && (() => {
-        const steps = planCovered ? 2 : 3;
-        return (
-        <div className="bg-ink-950 rounded-card px-6 py-6 mb-6 shadow-elev-2">
-          <p className="text-white font-semibold text-sm">Get set up in {steps} steps</p>
-          <p className="text-ink-400 text-xs mt-1">Complete these before your first shoot delivery.</p>
-          <div className="rule-inverse my-4" />
-          <div className={`grid grid-cols-1 ${steps === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-3`}>
-            <Link href="/dashboard/profile" className="bg-white/[0.03] hover:bg-white/[0.07] border border-hairline-inverse-soft rounded-ctl px-4 py-3 transition-colors duration-base ease-quiet block">
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[10px] font-bold text-accent-300 border border-accent-300/40 w-5 h-5 rounded-full flex items-center justify-center shrink-0">1</span>
-                <p className="text-white text-xs font-semibold">Complete your profile</p>
-              </div>
-              <p className="text-ink-400 text-xs leading-relaxed mb-2">Add your contact info and brokerage details.</p>
-              <span className="text-accent-300 text-xs font-medium">Go to Profile</span>
-            </Link>
-            <Link href="/dashboard/profile" className="bg-white/[0.03] hover:bg-white/[0.07] border border-hairline-inverse-soft rounded-ctl px-4 py-3 transition-colors duration-base ease-quiet block">
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[10px] font-bold text-accent-300 border border-accent-300/40 w-5 h-5 rounded-full flex items-center justify-center shrink-0">2</span>
-                <p className="text-white text-xs font-semibold">Upload your logo</p>
-              </div>
-              <p className="text-ink-400 text-xs leading-relaxed mb-2">It appears in every client slideshow footer.</p>
-              <span className="text-accent-300 text-xs font-medium">Upload Logo</span>
-            </Link>
-            {!planCovered && (
-            <Link href="/dashboard/billing" className="bg-white/[0.03] hover:bg-white/[0.07] border border-hairline-inverse-soft rounded-ctl px-4 py-3 transition-colors duration-base ease-quiet block">
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[10px] font-bold text-accent-300 border border-accent-300/40 w-5 h-5 rounded-full flex items-center justify-center shrink-0">3</span>
-                <p className="text-white text-xs font-semibold">Choose a plan</p>
-              </div>
-              <p className="text-ink-400 text-xs leading-relaxed mb-2">{PLAN_PUTS_TO_WORK} {PLAN_FROM_LINE}</p>
-              <span className="text-accent-300 text-xs font-medium">See plans</span>
-            </Link>
-            )}
-          </div>
-        </div>
-        );
-      })()}
-
-      {/* Only during an active trial (6+ days). The expiring/ended states are
-          owned by the top TrialBanner, so this no longer duplicates it.
-          Trial onboarding (Oct 24) leads with the Seller Report on the
-          broker's first listing (most recently updated). */}
-      {!planCovered && subscription?.status === "trialing" && trialDaysLeft !== null && trialDaysLeft > 5 && (
-        <div className="bg-accent-50 border border-accent-200 rounded-card px-5 py-4 mb-6 flex items-center justify-between gap-4 flex-wrap">
-          <div className="min-w-0 flex-1">
-            <p className="text-accent-800 font-medium text-sm">
-              Start with your first listing: publish the slideshow, send it to one buyer, and read its Seller Report tomorrow.
-            </p>
-            <p className="text-ink-500 text-xs mt-1">
-              {listings && listings.length > 0 ? (
-                <>
-                  <Link href={`/dashboard/listings/${listings[0].id}`} className="font-medium text-accent-700 hover:text-accent-600">
-                    Open {listings[0].vessel_name ?? "your listing"}
-                  </Link>
-                  {" · "}
-                  <Link href={`/report/listing/${listings[0].id}`} className="font-medium text-accent-700 hover:text-accent-600">
-                    Seller Report
-                  </Link>
-                  {" · "}
-                </>
-              ) : (
-                <>
-                  <Link href="/dashboard/listings" className="font-medium text-accent-700 hover:text-accent-600">My Listings</Link>
-                  {" · "}
-                </>
-              )}
-              Your free trial ends in {trialDaysLeft} days.
-            </p>
-          </div>
-          <Link href="/dashboard/billing" className="bg-accent-500 hover:bg-accent-400 text-ink-950 text-sm font-semibold px-4 py-2 rounded-ctl transition-colors duration-fast ease-quiet whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2">
-            See plans
-          </Link>
-        </div>
-      )}
+      <GettingStarted {...gettingStarted} />
 
       {/* Nudge brokers to enable buyer-view + photo-ready push alerts (hides once on) */}
       <div className="mb-6">
@@ -446,6 +378,7 @@ export default async function DashboardPage() {
           </div>
         )}
       </Card>
+      <LayoutSwitch offer={layout.offer} />
     </div>
   );
 }

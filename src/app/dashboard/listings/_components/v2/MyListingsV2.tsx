@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Card, buttonClasses, cx } from "@/components/ui";
 import { QUIET_LINK, TOUCH } from "../../[id]/_components/v2/styles";
+import GettingStarted from "../../../_components/GettingStarted";
+import LayoutSwitch from "../../../_components/LayoutSwitch";
+import type { LayoutChoice } from "@/lib/layoutV2/server";
 import PlanNudgeBanner from "../PlanNudgeBanner";
 import ShowBanner from "../ShowBanner";
 import BoatList from "./BoatList";
@@ -15,8 +18,8 @@ const COLUMNS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"];
  * My Listings, new layout: what's coming to market, the boat just delivered,
  * three numbers, then every boat with its two everyday buttons in words.
  */
-export default function MyListingsV2({ data, preview, showParam }: { data: MyListingsData; /** An admin is looking before brokers can. */ preview: boolean; showParam?: string }) {
-  const { isAssistant, boats, recent, delivered, numbers, freeReels, counters, nudges, show } = data;
+export default function MyListingsV2({ data, preview, offer, showParam }: { data: MyListingsData; /** The way back to the previous layout, for whoever may take it. */ offer: LayoutChoice["offer"]; /** An admin is looking before brokers can. */ preview: boolean; showParam?: string }) {
+  const { isAssistant, boats, recent, gettingStarted, delivered, numbers, freeReels, counters, nudges, show } = data;
   const deliveredBoat = delivered ? boats.find((b) => b.id === delivered.boatId) : undefined;
 
   return (
@@ -51,6 +54,10 @@ export default function MyListingsV2({ data, preview, showParam }: { data: MyLis
 
       <RecentStrip boats={recent} />
 
+      {(gettingStarted?.setUpSteps || gettingStarted?.trial) && (
+        <div className="mt-5 space-y-4 [&>*]:mb-0"><GettingStarted {...gettingStarted} quiet /></div>
+      )}
+
       {delivered && deliveredBoat && <JustDelivered boat={deliveredBoat} on={delivered.on} />}
 
       {numbers.length > 0 && (
@@ -81,6 +88,7 @@ export default function MyListingsV2({ data, preview, showParam }: { data: MyLis
         <Link href="/dashboard/news" className={QUIET_LINK}>Latest in yachting &rarr;</Link>
         <Link href="/dashboard/tips" className={QUIET_LINK}>Tips &rarr;</Link>
       </div>
+      <LayoutSwitch offer={offer} />
     </div>
   );
 }

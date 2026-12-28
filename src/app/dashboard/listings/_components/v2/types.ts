@@ -1,3 +1,4 @@
+import type { GettingStartedState } from "@/lib/gettingStarted";
 import type { RowListing } from "../useListingRow";
 
 /** One boat on the new My Listings: what the page read, plus what the row says about it. */
@@ -26,6 +27,8 @@ export type MyListingsData = {
   isAssistant: boolean;
   boats: Boat[];
   recent: RecentBoat[];
+  /** Set-up steps and the mid-trial card. null = not for this viewer. */
+  gettingStarted: GettingStartedState | null;
   /** The newest delivery of the last three weeks, and the day it went out ("December 18"). */
   delivered: { boatId: string; on: string } | null;
   numbers: { value: number; label: string }[];

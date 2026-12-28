@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { paidReelServiceBrokerIds } from "@/lib/brokerAccess";
+import { HELP_ADDED_STEPS, HELP_EDITS, HELP_QUICK_ADDED, HELP_QUICK_EDITS, editQuickRef, editSections } from "@/lib/layoutV2/helpText";
+import { helpForLayoutV2 } from "@/lib/layoutV2/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 
 // Rendered on every request: "Your Reels" is shown per viewer (Reel Service
@@ -8,6 +10,8 @@ import { createClient as createServiceClient } from "@supabase/supabase-js";
 // their line is now an ordinary step in `sections`.
 export const dynamic = "force-dynamic";
 
+// The new layout's wording for these two arrays is in src/lib/layoutV2/helpText.ts
+// (used once it is live for brokers): change a step here, check its row there.
 const sections = [
   {
     num: "01",
@@ -415,9 +419,11 @@ async function reelServiceForViewer(): Promise<boolean> {
 }
 
 export default async function HelpPage() {
-  const reelService = await reelServiceForViewer();
-  const shown = reelService ? sections.concat([REEL_SERVICE_SECTION]) : sections;
-  const quickRows = reelService ? quickRef.concat([REEL_SERVICE_QUICKREF]) : quickRef;
+  const [reelService, layoutV2] = await Promise.all([reelServiceForViewer(), helpForLayoutV2()]);
+  const steps = layoutV2 ? editSections(sections, HELP_EDITS, HELP_ADDED_STEPS) : sections;
+  const rows = layoutV2 ? editQuickRef(quickRef, HELP_QUICK_EDITS, HELP_QUICK_ADDED) : quickRef;
+  const shown = reelService ? steps.concat([REEL_SERVICE_SECTION]) : steps;
+  const quickRows = reelService ? rows.concat([REEL_SERVICE_QUICKREF]) : rows;
   return (
     <div className="px-6 py-8 max-w-4xl mx-auto">
 

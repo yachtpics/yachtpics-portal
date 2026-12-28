@@ -2,6 +2,7 @@ import { requireAdminPage } from "@/lib/requireAdminPage";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { demoUserIds } from "@/lib/demoServer";
+import LayoutSwitchBacks from "./_components/LayoutSwitchBacks";
 
 export const dynamic = "force-dynamic";
 
@@ -369,6 +370,7 @@ export default async function MetricsPage() {
         </div>
       </div>
 
+      <LayoutSwitchBacks service={serviceSupabase} />
     </div>
   );
 }

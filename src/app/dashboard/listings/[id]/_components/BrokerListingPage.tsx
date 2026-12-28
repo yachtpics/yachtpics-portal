@@ -3,22 +3,24 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { PhotoLightbox } from "@/components/listing-photos";
-import { LAYOUT_CURRENT, LAYOUT_PARAM, LISTING_LAYOUT_V2_FOR_BROKERS, listingLayoutV2For } from "@/lib/layoutV2/config";
-import { AdminVerdictContext } from "./AdminVerdict";
+import { LAYOUT_CURRENT, LAYOUT_PARAM, LISTING_LAYOUT_V2_FOR_BROKERS, layoutRules, switchBackOpen } from "@/lib/layoutV2/config";
+import LayoutSwitch from "../../../_components/LayoutSwitch";
+import { AdminVerdictContext, type Verdict } from "./AdminVerdict";
 import CurrentLayout from "./CurrentLayout";
 import ListingDialogs from "./ListingDialogs";
 import ListingSkeleton from "./ListingSkeleton";
 import { useBrokerListing } from "./useBrokerListing";
 import ListingLayoutV2 from "./v2/ListingLayoutV2";
 
-/** How long an admin's page waits for the server's confirmation before settling for the current layout. */
+/** How long a page that has to wait for the server's answer does, before settling for the layout brokers have by default. */
 const VERDICT_WAIT_MS = 6000;
 
 /**
  * The broker listing page: one set of state and actions (useBrokerListing),
  * one set of dialogs, and one of two layouts. Brokers and assistants get the
- * current layout until LISTING_LAYOUT_V2_FOR_BROKERS flips; an admin, once the
- * server has confirmed it, gets the new one (or ?layout=current).
+ * current layout until LISTING_LAYOUT_V2_FOR_BROKERS flips, then the new one
+ * unless they have switched back; an admin, once the server has confirmed it,
+ * gets the new one (or ?layout=current). The rule: effectiveLayout in config.ts.
  */
 export default function BrokerListingPage({ wantsCurrent, adminCheck }: {
   wantsCurrent: boolean;
@@ -26,12 +28,13 @@ export default function BrokerListingPage({ wantsCurrent, adminCheck }: {
   adminCheck: ReactNode;
 }) {
   const m = useBrokerListing();
-  const [verdict, setVerdict] = useState<boolean | null>(null);
-  // Only an admin's page ever waits, and only if its data beat the server's answer.
-  const waiting = m.isAdmin && verdict === null && !wantsCurrent;
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  // Who waits, and only if the page's data beat the server's answer: an admin,
+  // and everyone while they may switch back (their saved choice is the answer).
+  const waiting = verdict === null && (m.isAdmin ? !wantsCurrent : switchBackOpen(layoutRules("listing")));
   useEffect(() => {
     if (!waiting) return;
-    const t = window.setTimeout(() => setVerdict((v) => (v === null ? false : v)), VERDICT_WAIT_MS);
+    const t = window.setTimeout(() => setVerdict((v) => v ?? { isAdmin: false, v2: LISTING_LAYOUT_V2_FOR_BROKERS, offer: null }), VERDICT_WAIT_MS);
     return () => window.clearTimeout(t);
   }, [waiting]);
 
@@ -62,8 +65,8 @@ export default function BrokerListingPage({ wantsCurrent, adminCheck }: {
     }
     if (waiting) return <ListingSkeleton />;
 
-    const isAdmin = verdict === true;
-    const v2 = listingLayoutV2For({ isAdmin }, wantsCurrent);
+    const isAdmin = verdict?.isAdmin === true;
+    const v2 = verdict?.v2 ?? LISTING_LAYOUT_V2_FOR_BROKERS;
     const loaded = { ...m, listing };
     const path = `/dashboard/listings/${m.id}`;
 
@@ -105,6 +108,7 @@ export default function BrokerListingPage({ wantsCurrent, adminCheck }: {
         )}
 
         {v2 ? <ListingLayoutV2 m={loaded} /> : <CurrentLayout m={loaded} />}
+        <LayoutSwitch offer={verdict?.offer ?? null} />
 
         <ListingDialogs m={loaded} />
       </div>

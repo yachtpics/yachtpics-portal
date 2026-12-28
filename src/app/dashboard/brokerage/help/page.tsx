@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { BROKERAGE_HELP_EDITS, BROKERAGE_HELP_QUICK_EDITS, editQuickRef, editSections } from "@/lib/layoutV2/helpText";
+import { helpForLayoutV2 } from "@/lib/layoutV2/server";
 
 const sections = [
   {
@@ -142,6 +144,10 @@ export default async function BrokerageHelpPage() {
 
   if (!profile?.is_brokerage_admin) redirect("/dashboard");
 
+  const layoutV2 = await helpForLayoutV2();
+  const shown = layoutV2 ? editSections(sections, BROKERAGE_HELP_EDITS) : sections;
+  const quickRows = layoutV2 ? editQuickRef(quickRef, BROKERAGE_HELP_QUICK_EDITS) : quickRef;
+
   return (
     <div className="px-6 py-8 max-w-4xl mx-auto">
 
@@ -156,7 +162,7 @@ export default async function BrokerageHelpPage() {
 
       {/* Section cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
-        {sections.map((s) => (
+        {shown.map((s) => (
           <div key={s.num} className="bg-white border border-hairline rounded-card shadow-elev-1 p-5">
             <div className="flex items-center gap-3 mb-3">
               <span className="text-xs font-bold text-accent-700 bg-accent-50 px-2 py-0.5 rounded-full">
@@ -183,7 +189,7 @@ export default async function BrokerageHelpPage() {
         </div>
         <table className="w-full text-sm">
           <tbody className="divide-y divide-hairline">
-            {quickRef.map(([task, where], i) => (
+            {quickRows.map(([task, where], i) => (
               <tr key={i} className="hover:bg-ink-50 transition-colors duration-fast">
                 <td className="px-6 py-3 text-ink-700 font-medium text-xs w-1/2">{task}</td>
                 <td className="px-6 py-3 text-ink-500 text-xs">{where}</td>

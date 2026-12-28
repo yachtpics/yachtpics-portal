@@ -7,7 +7,8 @@ import { PLANS, REEL_SERVICE_PRICE, REEL_SERVICE_REELS_PER_BOAT, WEBSITE_PRICE, 
 import HelpTip from "@/components/HelpTip";
 import { PLAN_BENEFITS, PLAN_BENEFITS_SENTENCE, PLAN_PUTS_TO_WORK } from "@/lib/planValue";
 import { Badge } from "@/components/ui";
-import { getAccessStatus, trialDaysFor } from "@/lib/subscriptionAccess";
+import { getAccessStatus, planLabel, trialDaysFor } from "@/lib/subscriptionAccess";
+import { MY_LISTINGS_V2_FOR_BROKERS } from "@/lib/layoutV2/config";
 
 type Subscription = {
   status: string | null;
@@ -46,6 +47,7 @@ export default function BillingPage() {
    */
   const [cover, setCover] = useState<{
     status: string;
+    officeCovered?: boolean;
     officeAdminCovered?: boolean;
     officeAdminName?: string | null;
     officeName?: string | null;
@@ -356,6 +358,15 @@ export default function BillingPage() {
 
       {actionError && (
         <p role="alert" className="mb-6 text-sm text-danger-600 bg-danger-50 border border-danger-200 rounded-ctl px-4 py-3">{actionError}</p>
+      )}
+
+      {/* The dashboard home's Plan tile, for whoever has no Current Plan card below
+          (trial, complimentary, brokerage's plan, no plan). Comes on with the new
+          My Listings, which replaces that page. */}
+      {MY_LISTINGS_V2_FOR_BROKERS && cover && !(isActive && currentPlan) && !coveredByAdmin && (
+        <p className="mb-6 text-sm text-ink-700">
+          Your plan: <span className="font-semibold text-ink-900">{cover.officeCovered ? "Your brokerage\u2019s plan" : planLabel(sub)}</span>
+        </p>
       )}
 
       {isActive && currentPlan && (

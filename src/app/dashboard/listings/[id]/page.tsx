@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/getCurrentUser";
 import { createClient } from "@/lib/supabase/server";
 import { LAYOUT_CURRENT, LAYOUT_PARAM } from "@/lib/layoutV2/config";
+import { layoutFor, type LayoutChoice } from "@/lib/layoutV2/server";
 import { AdminVerdict } from "./_components/AdminVerdict";
 import BrokerListingPage from "./_components/BrokerListingPage";
 
@@ -13,24 +14,28 @@ import BrokerListingPage from "./_components/BrokerListingPage";
  * boat is as quick for a broker as it was before the new layout existed.
  */
 export default function ListingPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
+  const wantsCurrent = searchParams[LAYOUT_PARAM] === LAYOUT_CURRENT;
   return (
     <BrokerListingPage
-      wantsCurrent={searchParams[LAYOUT_PARAM] === LAYOUT_CURRENT}
-      adminCheck={<Suspense fallback={null}><AdminCheck /></Suspense>}
+      wantsCurrent={wantsCurrent}
+      adminCheck={<Suspense fallback={null}><AdminCheck wantsCurrent={wantsCurrent} /></Suspense>}
     />
   );
 }
 
-/** Is the viewer an admin? Asked and answered on the server, from the verified session. */
-async function AdminCheck() {
-  let isAdmin = false;
+/** Is the viewer an admin, and which layout is theirs? Asked and answered on the server, from the verified session. */
+async function AdminCheck({ wantsCurrent }: { wantsCurrent: boolean }) {
+  let role: string | null = null;
+  let layout: LayoutChoice | null = null;
   try {
     const user = await getCurrentUser();
     if (user) {
       const supabase = await createClient();
       const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-      isAdmin = data?.role === "admin";
+      role = data?.role ?? null;
+      layout = await layoutFor("listing", role, wantsCurrent);
     }
-  } catch { /* not confirmed: the current page */ }
-  return <AdminVerdict isAdmin={isAdmin} />;
+  } catch { /* not confirmed: what a broker without a saved choice gets */ }
+  if (!layout) layout = await layoutFor("listing", null);
+  return <AdminVerdict isAdmin={role === "admin"} v2={layout.v2} offer={layout.offer} />;
 }

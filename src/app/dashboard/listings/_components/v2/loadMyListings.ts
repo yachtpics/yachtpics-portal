@@ -3,6 +3,8 @@ import type { BoatShow } from "@/lib/boatShows";
 import { formatDateET } from "@/lib/datetime";
 import { isDemoUser } from "@/lib/demo";
 import { firstSendUntilMany } from "@/lib/firstSendServer";
+import { getEffectiveAccessStatus } from "@/lib/brokerAccess";
+import { gettingStartedFor, type GettingStartedState } from "@/lib/gettingStarted";
 import { allowanceMessage, listingAllowance, officeCounterLine } from "@/lib/listingAllowance";
 import { getListingsAccess } from "@/lib/officeCoverSlots";
 import { signDerivatives } from "@/lib/photoDerivatives";
@@ -46,7 +48,7 @@ export async function loadMyListings({ supabase, user, role, listings, coBrokerI
   const coSet = new Set(coBrokerIds);
   const now = Date.now();
 
-  const [access, covers, files, plan, shows, recent, activity] = await Promise.all([
+  const [access, covers, files, plan, shows, recent, gettingStarted, activity] = await Promise.all([
     loadAccess(svc, listings, user.id, role),
     loadCovers(supabase, listings.map((l) => l.id)),
     loadFiles(supabase, listings.length),
@@ -54,6 +56,7 @@ export async function loadMyListings({ supabase, user, role, listings, coBrokerI
     loadShows(supabase, listings, currentShows),
     // Not for the read-only demo: those are other brokers' boats.
     isDemoUser(user) ? Promise.resolve([] as RecentBoat[]) : loadRecent(supabase, svc),
+    role === "broker" ? loadGettingStarted(supabase, svc, listings, user.id) : Promise.resolve(null),
     loadMine(supabase, listings, coSet, user.id, role).then((mine) => loadActivity(svc, mine, now)),
   ]);
 
@@ -90,6 +93,7 @@ export async function loadMyListings({ supabase, user, role, listings, coBrokerI
     isAssistant,
     boats,
     recent,
+    gettingStarted,
     delivered: newest ? { boatId: newest.listing_id, on: formatDateET(newest.sent_at, { month: "long", day: "numeric" }) } : null,
     numbers,
     freeReels: access.freeReels,
@@ -159,6 +163,21 @@ async function loadPlanLines(svc: SupabaseClient, userId: string, role: string |
     if (message && a.suggestedPlan) out.nudges.push({ brokerId, firstName, message, suggestedName: a.suggestedPlan.name });
   });
   return out;
+}
+
+/** The set-up steps and the mid-trial card, by the dashboard home's own rule. Brokers only, as there. */
+async function loadGettingStarted(supabase: SupabaseClient, svc: SupabaseClient, listings: Listing[], userId: string): Promise<GettingStartedState> {
+  const [{ data: subscription }, { data: details }, access] = await Promise.all([
+    supabase.from("subscriptions").select("status, trial_ends_at").eq("broker_id", userId).maybeSingle(),
+    supabase.from("broker_details").select("logo_url").eq("id", userId).maybeSingle(),
+    getEffectiveAccessStatus(svc, userId),
+  ]);
+  return gettingStartedFor({
+    listings: listings.filter((l) => l.broker_id === userId),
+    logoUrl: (details as { logo_url: string | null } | null)?.logo_url ?? null,
+    subscription: subscription as { status: string | null; trial_ends_at: string | null } | null,
+    planCovered: access.status === "active",
+  });
 }
 
 /* ── photos ─────────────────────────────────────────────────────────── */

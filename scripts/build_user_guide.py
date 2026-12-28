@@ -6,6 +6,10 @@ The guide is generated straight out of the `sections` and `quickRef` arrays in
 src/app/dashboard/help/page.tsx, so the downloadable PDF can never drift away
 from what brokers see in the portal. Update the Help page, re-run this, commit.
 
+Once the new layout is live for brokers (both flags true in
+src/lib/layoutV2/config.ts), the same changes the Help page makes for it
+(src/lib/layoutV2/helpText.ts) are made here too.
+
 Usage:  python3 scripts/build_user_guide.py
 """
 
@@ -36,6 +40,7 @@ from reportlab.platypus import (
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HELP_PAGE = os.path.join(ROOT, "src", "app", "dashboard", "help", "page.tsx")
+LAYOUT_V2 = os.path.join(ROOT, "src", "lib", "layoutV2")
 OUT = os.path.join(ROOT, "public", "YachtPics_Portal_User_Guide.pdf")
 
 # Brand palette — mirrors DESIGN_SYSTEM.md
@@ -74,6 +79,41 @@ def strings_in(block: str):
     return [unescape(m) for m in re.findall(r'"((?:[^"\\]|\\.)*)"', block)]
 
 
+def layout_v2_live() -> bool:
+    """Both new-layout flags are true, exactly as the Help page tests it."""
+    src = open(os.path.join(LAYOUT_V2, "config.ts"), encoding="utf-8").read()
+    flags = [
+        re.search(rf"^export const {name}(?:: boolean)? = (true|false);", src, re.M)
+        for name in ("LISTING_LAYOUT_V2_FOR_BROKERS", "MY_LISTINGS_V2_FOR_BROKERS")
+    ]
+    if not all(flags):
+        sys.exit("Could not read the new-layout flags in src/lib/layoutV2/config.ts.")
+    return all(f.group(1) == "true" for f in flags)
+
+
+def help_list(name: str):
+    """One of the HELP_ lists in helpText.ts: one row of strings per line."""
+    src = open(os.path.join(LAYOUT_V2, "helpText.ts"), encoding="utf-8").read()
+    block = re.search(rf"export const {name}: string\[\]\[\] = \[\n(.*?)\n\];", src, re.S)
+    if not block:
+        sys.exit(f"Could not find {name} in src/lib/layoutV2/helpText.ts.")
+    return [strings_in(line) for line in block.group(1).split("\n")]
+
+
+def apply_layout_v2(sections, quick_ref):
+    """editSections / editQuickRef in helpText.ts, for the guide."""
+    edits, added = help_list("HELP_EDITS"), help_list("HELP_ADDED_STEPS")
+    out = []
+    for num, title, steps in sections:
+        for old, new in [(e[1], e[2]) for e in edits if e[0] == num]:
+            if sum(step.count(old) for step in steps) != 1:
+                sys.exit(f"helpText.ts: section {num} no longer has this text once: {old}")
+            steps = [step.replace(old, new) for step in steps]
+        out.append((num, title, steps + [a[1] for a in added if a[0] == num]))
+    places = {e[0]: e for e in help_list("HELP_QUICK_EDITS")}
+    return out, [places.get(row[0], row) for row in quick_ref] + help_list("HELP_QUICK_ADDED")
+
+
 def parse_help_page():
     src = open(HELP_PAGE, encoding="utf-8").read()
 
@@ -98,6 +138,8 @@ def parse_help_page():
 
     if not sections or not quick_ref:
         sys.exit("Parsed the Help page but found no content — check the file format.")
+    if layout_v2_live():
+        return apply_layout_v2(sections, quick_ref)
     return sections, quick_ref
 
 

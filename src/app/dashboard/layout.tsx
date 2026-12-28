@@ -8,6 +8,7 @@ import DemoBanner from "./_components/DemoBanner";
 import { isDemoUser, isMetaReviewUser, isWritableDemoUser } from "@/lib/demo";
 import { getAccessStatus, hasAccess, trialDaysFor } from "@/lib/subscriptionAccess";
 import { getCurrentUser } from "@/lib/getCurrentUser";
+import { layoutFor } from "@/lib/layoutV2/server";
 import { saveSignupDetails } from "@/lib/signupNoticeServer";
 import { officeAdminCoverFor, paidReelServiceBrokerIds, reelServiceGivesAccess } from "@/lib/brokerAccess";
 
@@ -165,6 +166,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
     } catch { /* hidden */ }
   }
 
+  // The new My Listings takes the dashboard home's place, so its viewers get
+  // the grouped menu. No read at all while it is admin-only.
+  const grouped = role !== "admin" && (await layoutFor("myListings", role)).v2;
+
   const userName =
     profile?.first_name
       ? `${profile.first_name} ${profile.last_name ?? ""}`.trim()
@@ -190,6 +195,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           isBrokerageAdmin={profile?.is_brokerage_admin ?? false}
           showReels={showReels}
           hideShowcase={isDemoUser(user)}
+          grouped={grouped}
         />
       )}
       <main className="flex-1 overflow-auto pb-20 md:pb-0 pt-12 md:pt-0">
