@@ -15,7 +15,7 @@ import { createClient as createSessionClient } from "@/lib/supabase/server";
 
 export { isDemoUser, isMetaReviewUser, isWritableDemoUser };
 
-/** The Meta review account's demo_accounts row (its email is written only by scripts/meta_review_seed.ts). */
+/** The Meta review account's demo_accounts row (its email is written only by src/lib/metaReview/seed.ts). */
 export function isMetaReviewRow(row: { email: string | null } | null | undefined): boolean {
   return !!row && (row.email ?? "").toLowerCase() === META_REVIEW_EMAIL;
 }

@@ -176,23 +176,18 @@ listing video, see or use anyone else's Page (including YachtPics' own and any
 office's), see another broker's reel, edit or upload anything, send any email,
 reach billing, or open the account through a `/demo/…` link.
 
-**Seed it** (writes live data; run by hand from the portal root, with Node 20.6+):
+**Seed it** (writes live data). The normal way is the Portal, which already has
+every key:
 
 1. Put a finished **vertical 9:16 MP4, 3–90 seconds** in the private R2 **video**
    bucket, e.g. `reel-service/samples/sample-yacht.mp4`.
 2. Make sure the read-only demo exists (its sample boat's first photos are copied).
-3. With `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, the R2 keys
-   (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_VIDEO_BUCKET`)
-   and `META_REVIEW_PASSWORD` (12+ characters; the password the reviewers get)
-   in `.env.local` or the shell, run:
-
-   ```
-   npx tsx --env-file=.env.local scripts/meta_review_seed.ts --reel-key=reel-service/samples/sample-yacht.mp4
-   ```
-
-   `--check-inputs` checks the inputs without touching anything. Running it
-   again is safe: it resets the password, the claims, the profile and the reel.
-   The password is only sent to Supabase Auth; it is never printed or stored.
+3. Signed in as an admin, open `https://portal.yachtpics.com/admin/meta-review`
+   (it isn't in the menu). Type the sample reel file and a password for the
+   reviewers (12+ characters), then press **Create or reset the account**. The
+   page lists each step when it finishes. Pressing it again is safe: it resets
+   the password, the claims, the profile and the reel. The password is only sent
+   to Supabase Auth, which stores a hash; keep your own copy for Meta's form.
 4. Sign in as the account once and check: the banner, Your reels → Publish,
    Profile → Social accounts → Connect.
 
@@ -200,12 +195,26 @@ The reel is filed under Reel Service month 2025-01, so it never shows on a
 current month of Admin → Reel Service; it does show in an admin's own
 Your reels list, as "Sample Yacht".
 
+**Alternative: the script.** The same code (`src/lib/metaReview/seed.ts`), run by
+hand from the portal root with Node 20.6+. With `NEXT_PUBLIC_SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY`, the R2 keys (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+`R2_SECRET_ACCESS_KEY`, `R2_VIDEO_BUCKET`) and `META_REVIEW_PASSWORD` in
+`.env.local` or the shell:
+
+```
+npx tsx --env-file=.env.local scripts/meta_review_seed.ts --reel-key=reel-service/samples/sample-yacht.mp4
+```
+
+`--check-inputs` checks the inputs without touching anything; `--sign-out` also
+ends every session of the account.
+
 **Remove it after approval.**
 
 1. Sign in as the account and disconnect any Page still listed (this also
    revokes the app's permission on that Facebook account), or delete its
    `social_connections` rows.
-2. In the Supabase SQL editor (replace the id; the seed prints it):
+2. In the Supabase SQL editor (replace the id: Supabase → Authentication → Users,
+   `meta-review@yachtpics.com`; the script prints it too):
    ```sql
    select public.demo_revoke_sessions_for('<user id>');
    delete from public.social_posts       where broker_id = '<user id>';
