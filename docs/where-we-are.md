@@ -9,7 +9,7 @@
 - **4. Help**: v2 wording in `src/lib/layoutV2/helpText.ts`, laid over today's text only when both flags are true; `build_user_guide.py` follows the same flags; PDF untouched.
 - **Checked**: tsc clean, `next build` compiled, `scripts/layout_v2_check.ts` 294 pass; subagent rendered old vs new source offline: 197 + 46 comparisons, 0 differences with flags false. **Not checked**: live Portal, real data, iPhone, the migration SQL, the POST route against a real database.
 - **FLIPPING DAY (only on Charlie's say-so)**: (1) apply the migration, run `select public.demo_apply_readonly_policies();`, check `select * from public.demo_readonly_gaps();` is empty; (2) in `config.ts` set both flags true and `LAYOUT_V2_LIVE_ON` to that day; (3) `npx tsx scripts/layout_v2_check.ts`; (4) `python3 scripts/build_user_guide.py` and commit the PDF in the same change; (5) update this note, push. After day 60 the switch line disappears by itself; remove the Help/PDF text about switching back when the old layout is retired.
-- **Open for Charlie**: plan-nudge and boat-show banners sit ABOVE "Recently photographed" in v2 when they apply, which bends his "stays first" rule: ask. He has not seen the grouped menu except in screenshots.
+- **Decided Dec 28**: the plan reminder and boat-show banners may stay ABOVE "Recently photographed" (Charlie: "can stay above"). **Still open**: his verdict on the grouped menu (he has only seen the two screenshots).
 
 ## Meta: reviewer account CREATED and screen recording take 2 DONE — Dec 28, 2026, 2:30 PM
 
