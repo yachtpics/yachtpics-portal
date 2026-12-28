@@ -61,7 +61,7 @@ export const HELP_EDITS: string[][] = [
 /** [section number, a step added at its end]. */
 export const HELP_ADDED_STEPS: string[][] = [
   ["01", "The menu is in three parts: Your boats, Your office, and You."],
-  ["01", "Prefer the way it was? At the bottom of My Listings or any listing, click Switch back to return to the previous layout. We remember your choice, and Try the new layout in the same place brings you forward again. You can switch back for 60 days after the new layout starts."],
+  ["01", "Prefer the way it was? At the bottom of My Listings or any listing, click Switch back to return to the previous layout. We remember your choice, and Try the new layout in the same place brings you forward again. You can switch back for 60 days after the new layout starts. A note at the top of My Listings explains the change."],
   ["03", "On My Listings, every boat has Download photos and Send on her row. More holds the rest: the slideshow link, her videos, and marking her active, archived or sold. Use All, Active, Sold and Archived, or the search box, to find a boat."],
 ];
 

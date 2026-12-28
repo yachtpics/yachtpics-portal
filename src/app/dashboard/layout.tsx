@@ -167,7 +167,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   // The new My Listings takes the dashboard home's place, so its viewers get
-  // the grouped menu. No read at all while it is admin-only.
+  // the grouped menu. Admins have their own.
   const grouped = role !== "admin" && (await layoutFor("myListings", role)).v2;
 
   const userName =

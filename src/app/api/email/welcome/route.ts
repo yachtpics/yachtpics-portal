@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
         <tr>
           <td style="padding:14px 0;border-bottom:1px solid #f3f4f6;vertical-align:top;">
             <span style="display:inline-block;background:#c39e4e;color:#050b14;font-size:12px;font-weight:700;width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;margin-right:12px;">2</span>
-            <span style="font-size:14px;color:#374151;line-height:1.5;"><strong style="color:#111827;">Create a slideshow</strong> — scroll down to the Client Slideshow section and click &ldquo;Create Slideshow.&rdquo; This generates a shareable link your clients can open on any device — no login required.</span>
+            <span style="font-size:14px;color:#374151;line-height:1.5;"><strong style="color:#111827;">Create a slideshow</strong> — open the listing and click &ldquo;Publish slideshow&rdquo; under Send to a client. This generates a shareable link your clients can open on any device — no login required.</span>
           </td>
         </tr>
         <tr>

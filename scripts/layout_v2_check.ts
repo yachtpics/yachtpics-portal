@@ -11,7 +11,7 @@ import { groupNavItems, navItemsFor } from "../src/app/dashboard/_components/nav
 import { gettingStartedFor } from "../src/lib/gettingStarted";
 import {
   LAYOUT_SWITCH_BACK_DAYS, LAYOUT_V2_LIVE_ON, LISTING_LAYOUT_V2_FOR_BROKERS, MY_LISTINGS_V2_FOR_BROKERS,
-  effectiveLayout, switchBackOpen, type LayoutRules,
+  effectiveLayout, layoutChoice, layoutRules, mayChooseLayout, savedChoiceFrom, switchBackOpen, type LayoutRules,
 } from "../src/lib/layoutV2/config";
 import {
   BROKERAGE_HELP_EDITS, BROKERAGE_HELP_QUICK_EDITS, HELP_ADDED_STEPS, HELP_EDITS, HELP_QUICK_ADDED, HELP_QUICK_EDITS,
@@ -58,6 +58,40 @@ check("open on the first day (Eastern)", switchBackOpen({ ...inside, now: at("20
 // Jan 15 is day 1, so day 60 is Mar 15; it closes at midnight Eastern.
 check("open late on day 60", switchBackOpen({ ...inside, now: at("2027-03-16T03:59:00Z") }), true);
 check("closed on day 61", switchBackOpen({ ...inside, now: at("2027-03-16T04:01:00Z") }), false);
+
+// ── the page's answer: layout, switch line, and the "new layout" note ──
+// The same two steps as layoutFor in server.ts: may they choose, then what their row says.
+type Row = Record<string, unknown> | null;
+const answer = (role: string | null, row: Row, r: LayoutRules, demo = false, wants = false) => {
+  const c = layoutChoice({ isAdmin: role === "admin" }, mayChooseLayout(role, demo, r) ? savedChoiceFrom(row) : null, wants, r);
+  return [c.v2, c.offer, c.note];
+};
+const SEEN = "2027-01-20T12:00:00Z";
+["broker", "assistant"].forEach((role) => {
+  check(`${role}, no row: note`, answer(role, null, inside), [true, "previous", true]);
+  check(`${role}, clicked Got it: no note`, answer(role, { use_previous: false, seen_note_at: SEEN }, inside), [true, "previous", false]);
+  check(`${role}, row without the seen_note_at column: note`, answer(role, { use_previous: false }, inside), [true, "previous", true]);
+  check(`${role}, came back to the new layout, never dismissed: note`, answer(role, { use_previous: false, seen_note_at: null }, inside), [true, "previous", true]);
+  [null, SEEN].forEach((seen) => check(`${role}, switched back, seen ${seen}: only "Try the new layout"`, answer(role, { use_previous: true, seen_note_at: seen }, inside), [false, "v2", false]));
+  check(`${role}, switched back, column missing`, answer(role, { use_previous: true }, inside), [false, "v2", false]);
+  check(`${role}, day 60: note`, answer(role, null, { ...inside, now: at("2027-03-16T03:59:00Z") }), [true, "previous", true]);
+  check(`${role}, day 61: no note, no line`, answer(role, null, { ...inside, now: at("2027-03-16T04:01:00Z") }), [true, null, false]);
+  check(`${role}, flags off: nothing`, answer(role, null, off), [false, null, false]);
+  check(`${role} on a demo, filming or Meta review sign-in: new layout, no note, no line`, answer(role, null, inside, true), [true, null, false]);
+  check(`${role}, live today: note`, answer(role, null, { ...layoutRules("myListings"), now: at(`${LAYOUT_V2_LIVE_ON ?? LIVE}T23:00:00Z`) }), [true, "previous", true]);
+});
+check("choice couldn't be read: no note, no line", layoutChoice({ isAdmin: false }, null, false, inside), { v2: true, offer: null, note: false });
+[off, inside, after].forEach((r) => {
+  check("admin: never a note or a line", answer("admin", null, r), [true, null, false]);
+  check("admin ?layout=current: the same", answer("admin", null, r, false, true), [false, null, false]);
+  check("admin, even handed a row", layoutChoice({ isAdmin: true }, savedChoiceFrom({ use_previous: true }), false, r), { v2: true, offer: null, note: false });
+});
+check("client, no role: no choice", [mayChooseLayout("client", false, inside), mayChooseLayout(null, false, inside)], [false, false]);
+const noteSource = readFileSync(join(__dirname, "../src/app/dashboard/_components/NewLayoutNote.tsx"), "utf8");
+// The note names the last day outright (LAYOUT_V2_LIVE_ON + LAYOUT_SWITCH_BACK_DAYS - 1), so it stays true whenever it is read.
+const lastDay = new Date(Date.parse(`${LAYOUT_V2_LIVE_ON}T12:00:00Z`) + (LAYOUT_SWITCH_BACK_DAYS - 1) * 86_400_000)
+  .toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+check("the note names the last day to switch back", noteSource.indexOf(`through ${lastDay}`) >= 0, true);
 
 // ── the constants agree with each other ──
 check("both flags flip together", LISTING_LAYOUT_V2_FOR_BROKERS, MY_LISTINGS_V2_FOR_BROKERS);

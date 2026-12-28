@@ -10,8 +10,8 @@ export type Verdict = { isAdmin: boolean } & LayoutChoice;
 export const AdminVerdictContext = createContext<(verdict: Verdict) => void>(() => {});
 
 /** Rendered by page.tsx's AdminCheck on the server: carries its answer to the page. Draws nothing. */
-export function AdminVerdict({ isAdmin, v2, offer }: Verdict) {
+export function AdminVerdict({ isAdmin, v2, offer, note }: Verdict) {
   const report = useContext(AdminVerdictContext);
-  useEffect(() => { report({ isAdmin, v2, offer }); }, [report, isAdmin, v2, offer]);
+  useEffect(() => { report({ isAdmin, v2, offer, note }); }, [report, isAdmin, v2, offer, note]);
   return null;
 }

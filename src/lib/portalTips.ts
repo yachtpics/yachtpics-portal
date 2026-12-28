@@ -40,7 +40,7 @@ export const TIPS: Tip[] = [
     subject: "Tip: the one step before you can send a listing",
     headline: "Publish, then share in seconds",
     body: [
-      "Before you can send a listing to a client, publish its slideshow. Open the listing, find the Client Slideshow section, and click Create Slideshow — that turns your photos and video into a clean, full-screen gallery with its own link.",
+      "Before you can send a listing to a client, its slideshow has to be published. Open the listing and publish it — that turns your photos and video into a clean, full-screen gallery with its own link.",
       "Take a minute to set it up first: drag the photos into the order you want, hide any you'd rather not show, and tap the ★ on your best shot to make it the cover. That's the gallery — and the first impression — your buyer sees.",
       "Once it's published, Send to Client lights up: email it (branded, with documents), copy the link, or share the QR code. No publish, no link — so this is always step one.",
     ],
@@ -257,7 +257,7 @@ export const TIPS: Tip[] = [
     subject: "Tip: know exactly who opened it",
     headline: "Put a name on every send",
     body: [
-      "When you use Send to Client there's now a field for the client's name. Fill it in and the alert you get back says who: \"Mark opened your slideshow\" — and Sent History shows how many times.",
+      "When you use Send to Client there's now a field for the client's name. Fill it in and the alert you get back says who: \"Mark opened your slideshow\" — and the listing's send history shows how many times.",
       "It takes two seconds and it turns a notification into a reason to pick up the phone.",
     ],
     ctaLabel: "Send a listing",
@@ -279,7 +279,7 @@ export const TIPS: Tip[] = [
     subject: "Tip: your photos, straight into a folder",
     headline: "Downloading your photos just got simpler",
     body: [
-      "In Chrome or Edge on a computer, Download All now puts the photos straight into a folder you choose \u2014 named for the boat, numbered in listing order, with nothing to unzip. Your computer asks you to pick a folder and to let the Portal save there; Downloads is fine.",
+      "In Chrome or Edge on a computer, downloading a boat's photos now puts them straight into a folder you choose \u2014 named for the boat, numbered in listing order, with nothing to unzip. Your computer asks you to pick a folder and to let the Portal save there; Downloads is fine.",
       "Web & MLS (2048px) is the default and the right size for listing sites and email. Choose Full resolution only for print, and click \u201cor as a .zip\u201d if you\u2019d rather have a single file to send.",
     ],
     ctaLabel: "Open a listing",
@@ -291,7 +291,7 @@ export const TIPS: Tip[] = [
     headline: "Leave her dock card aboard",
     body: [
       "Every boat with a published slideshow has a printable dock card: her photograph, her specifications, your name, and a QR code that opens her slideshow and video on a buyer\u2019s phone.",
-      "Open a listing and choose Dock card in the Client Slideshow section, 5\u00d77 or Letter. Set it at the boarding steps or in the salon for showings. Every scan is counted on her Seller Report.",
+      "Open a listing and choose Dock card, 5\u00d77 or Letter. Set it at the boarding steps or in the salon for showings. Every scan is counted on her Seller Report.",
     ],
     ctaLabel: "Print a dock card",
     ctaPath: "/dashboard/listings",

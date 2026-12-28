@@ -18,9 +18,8 @@ const VERDICT_WAIT_MS = 6000;
 /**
  * The broker listing page: one set of state and actions (useBrokerListing),
  * one set of dialogs, and one of two layouts. Brokers and assistants get the
- * current layout until LISTING_LAYOUT_V2_FOR_BROKERS flips, then the new one
- * unless they have switched back; an admin, once the server has confirmed it,
- * gets the new one (or ?layout=current). The rule: effectiveLayout in config.ts.
+ * new one (LISTING_LAYOUT_V2_FOR_BROKERS) unless they have switched back; an
+ * admin, once the server has confirmed it, gets it too (or ?layout=current). The rule: effectiveLayout in config.ts.
  */
 export default function BrokerListingPage({ wantsCurrent, adminCheck }: {
   wantsCurrent: boolean;
@@ -34,7 +33,7 @@ export default function BrokerListingPage({ wantsCurrent, adminCheck }: {
   const waiting = verdict === null && (m.isAdmin ? !wantsCurrent : switchBackOpen(layoutRules("listing")));
   useEffect(() => {
     if (!waiting) return;
-    const t = window.setTimeout(() => setVerdict((v) => v ?? { isAdmin: false, v2: LISTING_LAYOUT_V2_FOR_BROKERS, offer: null }), VERDICT_WAIT_MS);
+    const t = window.setTimeout(() => setVerdict((v) => v ?? { isAdmin: false, v2: LISTING_LAYOUT_V2_FOR_BROKERS, offer: null, note: false }), VERDICT_WAIT_MS);
     return () => window.clearTimeout(t);
   }, [waiting]);
 
@@ -98,16 +97,18 @@ export default function BrokerListingPage({ wantsCurrent, adminCheck }: {
           </div>
         )}
 
-        {isAdmin && !LISTING_LAYOUT_V2_FOR_BROKERS && (
+        {isAdmin && (
           <PreviewStrip
             className={v2 ? "mx-auto max-w-5xl" : ""}
-            text={v2 ? "New layout preview. Brokers still see the current page." : "This is the page brokers see today."}
+            text={LISTING_LAYOUT_V2_FOR_BROKERS
+              ? (v2 ? "This is the page brokers see now." : "This is the previous layout.")
+              : (v2 ? "New layout preview. Brokers still see the current page." : "This is the page brokers see today.")}
             href={v2 ? `${path}?${LAYOUT_PARAM}=${LAYOUT_CURRENT}` : path}
-            link={v2 ? "View the current layout" : "Back to the new layout"}
+            link={!v2 ? "Back to the new layout" : LISTING_LAYOUT_V2_FOR_BROKERS ? "View the previous layout" : "View the current layout"}
           />
         )}
 
-        {v2 ? <ListingLayoutV2 m={loaded} /> : <CurrentLayout m={loaded} />}
+        {v2 ? <ListingLayoutV2 m={loaded} note={verdict?.note ?? false} /> : <CurrentLayout m={loaded} />}
         <LayoutSwitch offer={verdict?.offer ?? null} />
 
         <ListingDialogs m={loaded} />

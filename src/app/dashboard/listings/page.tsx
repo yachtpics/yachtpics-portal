@@ -14,7 +14,7 @@ import { allowanceMessage, listingAllowance, officeCounterLine } from "@/lib/lis
 import { signResizedPaths } from "@/lib/photoStore";
 import { claimedCountsByListing, remainingOf } from "@/lib/reelAllowance";
 import { reelPromoActive } from "@/lib/reelPromo";
-import { LAYOUT_CURRENT, MY_LISTINGS_V2_FOR_BROKERS } from "@/lib/layoutV2/config";
+import { LAYOUT_CURRENT } from "@/lib/layoutV2/config";
 import { layoutFor } from "@/lib/layoutV2/server";
 import LayoutSwitch from "../_components/LayoutSwitch";
 import { loadMyListings } from "./_components/v2/loadMyListings";
@@ -79,8 +79,8 @@ export default async function ListingsPage({ searchParams = {} }: { searchParams
     return { ...l, broker_name: brokerName };
   });
 
-  // The new layout (src/lib/layoutV2/config.ts): admins only for now. It loads
-  // the rest of what it needs itself; everything below is today's page.
+  // The new layout (src/lib/layoutV2/config.ts). It loads the rest of what it
+  // needs itself; everything below is the previous page.
   const isAdmin = profile?.role === "admin";
   const layout = await layoutFor("myListings", profile?.role, searchParams.layout === LAYOUT_CURRENT);
   if (layout.v2) {
@@ -88,7 +88,7 @@ export default async function ListingsPage({ searchParams = {} }: { searchParams
       supabase, user, role: profile?.role ?? null, listings, currentShows,
       coBrokerIds: (coRows ?? []).map((r) => r.listing_id as string),
     });
-    return <MyListingsV2 data={boats} preview={isAdmin && !MY_LISTINGS_V2_FOR_BROKERS} offer={layout.offer} showParam={searchParams.show} />;
+    return <MyListingsV2 data={boats} preview={isAdmin} offer={layout.offer} note={layout.note} showParam={searchParams.show} />;
   }
 
   // Which listings are marked for a current show — read under the user's RLS
@@ -229,7 +229,7 @@ export default async function ListingsPage({ searchParams = {} }: { searchParams
 
   return (
     <div className="px-6 py-8 max-w-5xl mx-auto">
-      {isAdmin && !MY_LISTINGS_V2_FOR_BROKERS && <PreviewStrip current />}
+      {isAdmin && <PreviewStrip current />}
       <div className="mb-8 pb-6 border-b border-hairline flex items-center justify-between gap-4">
         <div>
           <h1 className="text-display text-ink-900">

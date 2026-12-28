@@ -8,6 +8,7 @@ import { ReelAfterDownloadCard, reelNudgeApplies } from "@/components/ListingRea
 import { DownloadToast, UncategorizedPrompt, UploadFailedNotice, UploadProgress } from "@/components/listing-photos";
 import { hasAccess } from "@/lib/subscriptionAccess";
 import type { LoadedListing } from "../useBrokerListing";
+import NewLayoutNote from "../../../../_components/NewLayoutNote";
 import AdvertiseSection from "./AdvertiseSection";
 import JumpBar, { SECTIONS } from "./JumpBar";
 import ListingHeader from "./ListingHeader";
@@ -24,7 +25,7 @@ const ANCHORS = SECTIONS.map((s) => s.id).concat(["photos", "videos", "documents
  * (useBrokerListing), each job offered once.
  * Who gets it: src/lib/layoutV2/config.ts.
  */
-export default function ListingLayoutV2({ m }: { m: LoadedListing }) {
+export default function ListingLayoutV2({ m, note }: { m: LoadedListing; /** Say that the layout is new. */ note: boolean }) {
   const { id, reelAllowance, downloadedOk, reelNudgeDismissed, dismissReelNudge, photoActions, downloadMessages, coverSlot } = m;
   const root = useRef<HTMLDivElement>(null);
   const [durations, setDurations] = useState<Record<string, number>>({});
@@ -61,6 +62,7 @@ export default function ListingLayoutV2({ m }: { m: LoadedListing }) {
 
   return (
     <div ref={root} className="mx-auto max-w-5xl max-sm:-mt-4">
+      <NewLayoutNote show={note} className="mb-4 sm:mb-5" />
       <ListingHeader m={m} durations={durations} />
 
       {/* A refused slot is shown as a toast (below), wherever it happened. */}

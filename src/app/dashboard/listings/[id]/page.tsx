@@ -37,5 +37,5 @@ async function AdminCheck({ wantsCurrent }: { wantsCurrent: boolean }) {
     }
   } catch { /* not confirmed: what a broker without a saved choice gets */ }
   if (!layout) layout = await layoutFor("listing", null);
-  return <AdminVerdict isAdmin={role === "admin"} v2={layout.v2} offer={layout.offer} />;
+  return <AdminVerdict isAdmin={role === "admin"} v2={layout.v2} offer={layout.offer} note={layout.note} />;
 }

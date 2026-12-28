@@ -33,7 +33,8 @@ check("Thanksgiving unchanged (no token)",
 const c = CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN;
 check("type", c.type, "announcement_christmas_2026");
 check("approval key", announcementApproveKey(c), "announcement_christmas_2026_approved");
-check("first on the page", ANNOUNCEMENT_CAMPAIGNS[0].type, c.type);
+check("newest first on the page: the layout note, then Christmas, then New Year", ANNOUNCEMENT_CAMPAIGNS.slice(0, 3).map((x) => x.type),
+  ["announcement_new_layout_2026_12", c.type, "announcement_new_year_2027"]);
 check("found by type (test / approve / send now)", getAnnouncementCampaign(c.type) === c, true);
 check("types are unique", new Set(ANNOUNCEMENT_CAMPAIGNS.map((x) => x.type)).size, ANNOUNCEMENT_CAMPAIGNS.length);
 check("same audience as Thanksgiving",

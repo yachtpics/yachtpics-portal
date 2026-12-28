@@ -3,26 +3,23 @@ import { getCurrentUser } from "@/lib/getCurrentUser";
 import { isDemoUser } from "@/lib/demo";
 import { createClient } from "@/lib/supabase/server";
 import {
-  LISTING_LAYOUT_V2_FOR_BROKERS, MY_LISTINGS_V2_FOR_BROKERS, effectiveLayout, layoutRules, switchBackOpen, type LayoutPage,
+  LISTING_LAYOUT_V2_FOR_BROKERS, MY_LISTINGS_V2_FOR_BROKERS, layoutChoice, layoutRules, mayChooseLayout, savedChoiceFrom,
+  type LayoutChoice, type LayoutPage, type SavedLayoutChoice,
 } from "./config";
 
-export type LayoutChoice = {
-  v2: boolean;
-  /** Brokers and assistants, while switching back is open: which way the page's quiet line goes. null = no line. */
-  offer: "previous" | "v2" | null;
-};
+export type { LayoutChoice } from "./config";
 
 /**
  * The viewer's own saved choice, read under their own sign-in (RLS). null = it
  * can't be read, for instance because the table isn't there yet: the page then
  * treats them as having no choice, and offers no switch it couldn't save.
+ * "*", not column names: naming a column that isn't there yet fails the read.
  */
-const readPreference = cache(async (userId: string): Promise<{ usePrevious: boolean } | null> => {
+const readPreference = cache(async (userId: string): Promise<SavedLayoutChoice | null> => {
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("layout_preferences").select("use_previous").eq("profile_id", userId).maybeSingle();
-    if (error) return null;
-    return { usePrevious: (data as { use_previous?: boolean } | null)?.use_previous === true };
+    const { data, error } = await supabase.from("layout_preferences").select("*").eq("profile_id", userId).maybeSingle();
+    return error ? null : savedChoiceFrom(data);
   } catch {
     return null;
   }
@@ -31,13 +28,10 @@ const readPreference = cache(async (userId: string): Promise<{ usePrevious: bool
 /** Which layout the signed-in viewer gets on this page. `role` is the one the caller read from their profile. */
 export async function layoutFor(page: LayoutPage, role: string | null | undefined, wantsCurrent = false): Promise<LayoutChoice> {
   const rules = layoutRules(page);
-  const viewer = { isAdmin: role === "admin" };
-  // Only a broker or assistant has a choice, and only while it's open. The
-  // shared demo, filming and Meta review sign-ins never do.
-  const user = (role === "broker" || role === "assistant") && switchBackOpen(rules) ? await getCurrentUser() : null;
-  const pref = user && !isDemoUser(user) ? await readPreference(user.id) : null;
-  const v2 = effectiveLayout(viewer, pref, wantsCurrent, rules) === "v2";
-  return { v2, offer: pref ? (v2 ? "previous" : "v2") : null };
+  // The first test spares everyone without a choice the look-up of who they are.
+  const user = mayChooseLayout(role, false, rules) ? await getCurrentUser() : null;
+  const pref = user && mayChooseLayout(role, isDemoUser(user), rules) ? await readPreference(user.id) : null;
+  return layoutChoice({ isAdmin: role === "admin" }, pref, wantsCurrent, rules);
 }
 
 /**

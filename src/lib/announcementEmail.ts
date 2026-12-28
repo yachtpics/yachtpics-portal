@@ -2,8 +2,10 @@
 // Marketing-class email: it carries the unsubscribe footer and is sent only to
 // recipients who haven't opted out. Styling mirrors the welcome/trial emails.
 //
-// Newest: "New year, new listings" (Jan 2027), the one campaign that goes
-// ONLY to brokers whose trial ended without a plan (audience "lapsed_trials").
+// Newest: "The Portal has a new layout" (Dec 28 2026), to every broker and
+// assistant, sent from Dec 29 once approved. Also here: "New year, new
+// listings" (Jan 2027), the one campaign that goes ONLY to brokers whose trial
+// ended without a plan (audience "lapsed_trials").
 //
 // This file holds the CURRENT campaigns — the FLIBS 2026 "mark your show
 // boats" note (Oct 19), plus the general Walkthrough launch and the
@@ -613,10 +615,58 @@ export const NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = {
   html: announcementNewYearLapsedHtml,
 };
 
-/** In the order /admin/announce shows them. The Christmas note is first (Dec
- * 24-25), then the new-year lapsed-trial note (Jan 5); Thanksgiving closed Nov 27, the dock card Dec 1, FLIBS Oct 27 and the two Walkthrough
+/* ------------------------------------------------------------------ *
+ * The new Portal layout (live Dec 28 2026) — ALL ITS COPY IS HERE.
+ * Brokers AND assistants (audience "all"). Goes nowhere until Charlie approves
+ * it on /admin/announce; then the next daily run (13:00 UTC, 8am ET in winter)
+ * sends it, first possible Tue Dec 29, last Mon Jan 11. The button lands on My
+ * Listings (signed-out readers sign in first and are returned there).
+ * "60 days" counts from LAYOUT_V2_LIVE_ON (src/lib/layoutV2/config.ts), not
+ * from the day the email arrives.
+ * ------------------------------------------------------------------ */
+export const ANNOUNCEMENT_NEW_LAYOUT_TYPE = "announcement_new_layout_2026_12";
+export const ANNOUNCEMENT_NEW_LAYOUT_SUBJECT = "The Portal has a new layout";
+export const ANNOUNCEMENT_NEW_LAYOUT_SEND_AFTER = "2026-12-29T13:00:00Z";
+export const ANNOUNCEMENT_NEW_LAYOUT_SEND_BEFORE = "2027-01-12T13:00:00Z";
+const NEW_LAYOUT_PREHEADER = "Your boats first, fewer clicks, and a way back if you prefer the old one.";
+const NEW_LAYOUT_BUTTON_URL = "https://portal.yachtpics.com/dashboard/listings";
+
+export function announcementNewLayoutHtml(opts: { firstName: string; unsubToken?: string }): string {
+  const { firstName, unsubToken } = opts;
+  return announcementShell({
+    eyebrow: "New in the Portal",
+    headline: "The Portal has a new layout",
+    preheader: NEW_LAYOUT_PREHEADER,
+    unsubToken,
+    body: [
+      p(`Hi ${firstName},`),
+      p(`The next time you sign in, the Portal will look different. We rebuilt it around the three things you do most.`),
+      p(`<strong>Get your photos.</strong> Your newest delivery sits at the top of My Listings with one Download photos button. Photos and videos download separately.`),
+      p(`<strong>Send the slideshow.</strong> Every boat has Send right on its row.`),
+      p(`<strong>Find things faster.</strong> The menu is shorter, grouped under Your boats, Your office and You.`),
+      p(`Nothing was removed. Your listings, slideshows, reels and reports are where they were, only easier to reach.`),
+      p(`Prefer the way it was? Use &quot;Switch back&quot; at the bottom of My Listings or any listing page. It stays available through February 25, and we would like to hear what you would change.`),
+      button(NEW_LAYOUT_BUTTON_URL, "Open the Portal"),
+    ].join("\n\n      "),
+  });
+}
+
+export const NEW_LAYOUT_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = {
+  type: ANNOUNCEMENT_NEW_LAYOUT_TYPE,
+  subject: ANNOUNCEMENT_NEW_LAYOUT_SUBJECT,
+  sendAfter: ANNOUNCEMENT_NEW_LAYOUT_SEND_AFTER,
+  sendBefore: ANNOUNCEMENT_NEW_LAYOUT_SEND_BEFORE,
+  audience: "all",
+  excludeSentTypes: [],
+  label: "The new Portal layout",
+  description: "Tells every broker and assistant that the layout changed, what it is for, and how to switch back (through February 25, 60 days from December 28). Button opens My Listings.",
+  html: announcementNewLayoutHtml,
+};
+
+/** In the order /admin/announce shows them. The new-layout note is first (from
+ * Dec 29), then Christmas (Dec 24-25), New Year (Jan 1-2) and the new-year lapsed-trial note (Jan 5); Thanksgiving closed Nov 27, the dock card Dec 1, FLIBS Oct 27 and the two Walkthrough
  * campaigns Oct 16 — they stay listed for their counts. */
-export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_2027_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN, THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
+export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [NEW_LAYOUT_ANNOUNCEMENT_CAMPAIGN, CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_2027_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN, THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
 
 export function getAnnouncementCampaign(type: string | null | undefined): AnnouncementCampaign | null {
   if (!type) return null;
