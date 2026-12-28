@@ -3,6 +3,7 @@ import { logEmail } from "@/lib/logEmail";
 import { newEmailLogId, trackEmailHtml } from "@/lib/emailTracking";
 import { unsubscribeHeaders } from "@/lib/unsubscribe";
 import { TIPS, tipEmailType, tipApprovalKey, tipEmailHtml } from "@/lib/portalTips";
+import { loadTipHistory } from "@/lib/tipHistory";
 import { sendResendBatch, type BatchEmail } from "@/lib/sendEmailBatch";
 
 const FROM = "Charlie & Samantha at YachtPics <hello@yachtpics.com>";
@@ -43,20 +44,15 @@ export async function runTipsDrip(admin: SupabaseClient, sentBy: string): Promis
   const recipients = (profiles ?? []).filter((p) => !!p.display_email) as Recipient[];
 
   // Per-user tip history from the email log.
-  const tipTypes = TIPS.map((t) => tipEmailType(t.slug));
-  const { data: logs } = await admin
-    .from("email_log")
-    .select("recipient_id, email_type, sent_at")
-    .in("email_type", tipTypes)
-    .eq("status", "sent");
+  const logs = await loadTipHistory(admin);
   const received = new Map<string, Set<string>>();
   const lastSentAt = new Map<string, number>();
-  for (const l of logs ?? []) {
-    const rid = l.recipient_id as string | null;
+  for (const l of logs) {
+    const rid = l.recipient_id;
     if (!rid) continue;
     if (!received.has(rid)) received.set(rid, new Set());
-    received.get(rid)!.add(l.email_type as string);
-    const t = new Date(l.sent_at as string).getTime();
+    received.get(rid)!.add(l.email_type);
+    const t = new Date(l.sent_at).getTime();
     if (!lastSentAt.has(rid) || t > lastSentAt.get(rid)!) lastSentAt.set(rid, t);
   }
 

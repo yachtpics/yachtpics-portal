@@ -1,6 +1,7 @@
 import { requireAdminPage } from "@/lib/requireAdminPage";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { TIPS, tipEmailType, tipApprovalKey, tipEmailHtml } from "@/lib/portalTips";
+import { loadTipHistory } from "@/lib/tipHistory";
 import TipsControls, { type TipRow } from "./TipsControls";
 
 export const dynamic = "force-dynamic";
@@ -13,16 +14,21 @@ export default async function AdminTipsPage() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const [{ data: profiles }, { data: logs }, { data: settings }] = await Promise.all([
+  const [{ data: profiles }, logs, { data: settings }] = await Promise.all([
     service.from("profiles").select("id, display_email").in("role", ["broker", "assistant"]).eq("email_opt_out", false),
-    service.from("email_log").select("email_type").in("email_type", TIPS.map((t) => tipEmailType(t.slug))).eq("status", "sent"),
+    loadTipHistory(service),
     service.from("app_settings").select("key, value").in("key", TIPS.map((t) => tipApprovalKey(t.slug))),
   ]);
 
   const recipients = (profiles ?? []).filter((p) => p.display_email).length;
 
-  const sentByType = new Map<string, number>();
-  for (const l of logs ?? []) sentByType.set(l.email_type as string, (sentByType.get(l.email_type as string) ?? 0) + 1);
+  // People reached per tip, not emails: some were sent the same tip more than once.
+  const sentByType = new Map<string, Set<string>>();
+  for (const l of logs) {
+    if (!l.recipient_id) continue;
+    if (!sentByType.has(l.email_type)) sentByType.set(l.email_type, new Set());
+    sentByType.get(l.email_type)!.add(l.recipient_id);
+  }
 
   const approvedKeys = new Set((settings ?? []).filter((s) => s.value === true).map((s) => s.key));
 
@@ -31,7 +37,7 @@ export default async function AdminTipsPage() {
     subject: t.subject,
     headline: t.headline,
     approved: approvedKeys.has(tipApprovalKey(t.slug)),
-    sentCount: sentByType.get(tipEmailType(t.slug)) ?? 0,
+    sentCount: sentByType.get(tipEmailType(t.slug))?.size ?? 0,
     previewHtml: tipEmailHtml(t, { firstName: "Charlie", unsubToken: "preview" }),
   }));
 
