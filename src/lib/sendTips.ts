@@ -12,6 +12,13 @@ const DAY = 86_400_000;
 // minutes early.
 const PACE_MS = 6.5 * DAY;
 
+// One-time note for people who were sent the same tip repeatedly (Aug-Dec 2026,
+// see tipHistory.ts). Shown only if the last tip they got was a repeat from
+// before the fix, so their first new tip carries it and later ones never do.
+const REPEAT_FIXED_AT = Date.parse("2026-12-29T00:00:00Z");
+const REPEAT_NOTICE =
+  "You&rsquo;ve seen our last tip more than once. That was our error, and it&rsquo;s fixed. Here&rsquo;s a new one.";
+
 type Recipient = {
   id: string;
   first_name: string | null;
@@ -47,13 +54,20 @@ export async function runTipsDrip(admin: SupabaseClient, sentBy: string): Promis
   const logs = await loadTipHistory(admin);
   const received = new Map<string, Set<string>>();
   const lastSentAt = new Map<string, number>();
+  const lastType = new Map<string, string>();
+  const copies = new Map<string, number>(); // "recipient|tip" -> times sent
   for (const l of logs) {
     const rid = l.recipient_id;
     if (!rid) continue;
     if (!received.has(rid)) received.set(rid, new Set());
     received.get(rid)!.add(l.email_type);
     const t = new Date(l.sent_at).getTime();
-    if (!lastSentAt.has(rid) || t > lastSentAt.get(rid)!) lastSentAt.set(rid, t);
+    if (!lastSentAt.has(rid) || t > lastSentAt.get(rid)!) {
+      lastSentAt.set(rid, t);
+      lastType.set(rid, l.email_type);
+    }
+    const key = `${rid}|${l.email_type}`;
+    copies.set(key, (copies.get(key) ?? 0) + 1);
   }
 
   // Which tips are approved to send.
@@ -62,6 +76,9 @@ export async function runTipsDrip(admin: SupabaseClient, sentBy: string): Promis
     .select("key, value")
     .in("key", TIPS.map((t) => tipApprovalKey(t.slug)));
   const approved = new Set((settings ?? []).filter((s) => s.value === true).map((s) => s.key));
+
+  const gotRepeat = (rid: string) =>
+    (lastSentAt.get(rid) ?? Infinity) < REPEAT_FIXED_AT && (copies.get(`${rid}|${lastType.get(rid)}`) ?? 0) > 1;
 
   const now = Date.now();
   const result: TipsResult = { recipients: recipients.length, sent: 0, failed: 0, pacedSkipped: 0, finishedSkipped: 0, notApprovedSkipped: 0 };
@@ -89,7 +106,7 @@ export async function runTipsDrip(admin: SupabaseClient, sentBy: string): Promis
       from: FROM,
       to: r.display_email as string,
       subject: tip.subject,
-      html: trackEmailHtml(tipEmailHtml(tip, { firstName: r.first_name ?? "there", unsubToken: token }), logIds[i]),
+      html: trackEmailHtml(tipEmailHtml(tip, { firstName: r.first_name ?? "there", unsubToken: token, notice: gotRepeat(r.id) ? REPEAT_NOTICE : undefined }), logIds[i]),
       headers: token ? unsubscribeHeaders(token) : undefined,
     };
   });
