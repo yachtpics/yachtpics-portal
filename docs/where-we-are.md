@@ -1,5 +1,9 @@
 # Where we are — October 6, 2026
 
+## Meta business verification: APPROVED — "YACHTPICS ENTERPRISES LLC is now verified" (email from Meta for Business to charlie@yachtpics.com, Dec 27, 2026, 7:44 PM ET; read Dec 28)
+
+- Blocker gone. Left for Meta: create the reviewer account at `/admin/meta-review` (see next section), record, test `business_management`, request permissions and submit.
+
 ## Meta reviewer login: now created from the Portal at `/admin/meta-review` (password box + button) · PUSHED Dec 27, 2026 (night) · account NOT created yet · Screen recorder added to the admin menu
 
 - **Why**: the Dec 21 seed script needs the R2 keys (the demo boat's photos are on R2). The ThinkPad's `.env.local` has the Supabase keys but no R2 keys, and its clone was behind. So the seed moved into `src/lib/metaReview/seed.ts`; `scripts/meta_review_seed.ts` is a thin wrapper; new admin route `/api/admin/meta-review/seed` (GET state, POST `{ password, reelKey }`, `requireAdmin()`, `maxDuration = 300`) and page `/admin/meta-review` (not in the menu).
