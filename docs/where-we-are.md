@@ -1,6 +1,6 @@
 # Where we are — October 6, 2026
 
-## Daily "Portal open items" email + "No invoice needed" switch — code PUSHED Dec 28, 2026 · migration `20261228_listing_no_invoice_needed.sql` NOT APPLIED YET (Charlie said yes at 12:10 PM; the apply prompt could not be shown to him, so it has not run) · no real send yet · Help unchanged (owner/admin only)
+## Daily "Portal open items" email + "No invoice needed" switch — code PUSHED Dec 28, 2026 · migration `20261228_listing_no_invoice_needed.sql` APPLIED Dec 28, 12:20 PM with Charlie's go-ahead (columns + trigger verified); Heron's Catch, Dunia and Janie II marked · no real send yet · Help unchanged (owner/admin only)
 
 - **Why**: the morning brief (another session) could not tell a delivered boat from a forgotten one. It will read this email out of Outlook instead of Zoho. Subject carries the counts: `Portal open items: 0 unsent · 1 unbilled · 3 unpaid`, or `Portal open items: nothing open`. Sent EVERY day, body "Nothing open." when empty; a failed read sends `Portal open items: could not be read`. Silence only ever means the job did not run.
 - **When**: 6:30 AM Eastern all year. `vercel.json` has two schedules (10:30 and 11:30 UTC) on `/api/cron/open-items`; the route sends only in the 6 AM Eastern hour and skips if a DAILY send is already logged today (`email_log.email_type = 'open_items_digest'`, `metadata.trigger`). A manual send never cancels the morning one. Resend, from hello@yachtpics.com to charlie@yachtpics.com, text + simple HTML (no tables).
