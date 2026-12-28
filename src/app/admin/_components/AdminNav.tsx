@@ -29,6 +29,7 @@ import {
   Tag,
   Anchor,
   ListChecks,
+  ClipboardList,
   HardDrive,
   CalendarRange,
   Film,
@@ -49,6 +50,8 @@ interface NavItem {
   short?: string;
   /** Only for logins that keep a book in Billing (billing_staff). */
   billingOnly?: boolean;
+  /** Only for the owner's login (billing_staff.is_owner). */
+  ownerOnly?: boolean;
 }
 
 const navItems: NavItem[] = [
@@ -66,6 +69,7 @@ const navItems: NavItem[] = [
   // Billing replaced "Shoots & Invoices" (/admin/shoots, removed Nov 7 — the
   // old shoots and invoices tables were never used).
   { label: "Billing", href: "/admin/billing", icon: Receipt, billingOnly: true },
+  { label: "Open items", href: "/admin/open-items", icon: ClipboardList, short: "Open", ownerOnly: true },
   { label: "Metrics", href: "/admin/metrics", icon: BarChart3 },
   { label: "Video metrics", href: "/admin/video-metrics", icon: Film, short: "Videos" },
   { label: "Jobs", href: "/admin/jobs", icon: ListChecks },
@@ -101,6 +105,7 @@ const NAV_PRIORITY = [
   "/admin/assistants",
   "/admin/listings",
   "/admin/billing",
+  "/admin/open-items",
   "/admin/photo-categories",
   "/admin/shows",
   "/admin/metrics",
@@ -134,9 +139,9 @@ function isActive(pathname: string, href: string) {
   return !navItems.some((n) => n.href !== href && n.href.startsWith(href) && pathname.startsWith(n.href));
 }
 
-export default function AdminNav({ showBilling = false }: { showBilling?: boolean }) {
+export default function AdminNav({ showBilling = false, showOwner = false }: { showBilling?: boolean; showOwner?: boolean }) {
   const pathname = usePathname();
-  const visible = (items: NavItem[]) => items.filter((n) => !n.billingOnly || showBilling);
+  const visible = (items: NavItem[]) => items.filter((n) => (!n.billingOnly || showBilling) && (!n.ownerOnly || showOwner));
   const router = useRouter();
 
   const handleSignOut = async () => {

@@ -19,6 +19,7 @@ import { SITE_MEDIA_OPTIONS, type SiteMedia } from "@/lib/siteMedia";
 import DeleteListingButton from "./DeleteListingButton";
 import DownloadLinkManager from "./DownloadLinkManager";
 import BillForBoatButton from "./BillForBoatButton";
+import NoInvoiceNeeded from "./NoInvoiceNeeded";
 import ListingEngagement from "@/components/ListingEngagement";
 import SortableVideoList from "@/components/SortableVideoList";
 import { YouTubeVideoControl, useYouTubeListing } from "@/components/admin/YouTubeUpload";
@@ -123,7 +124,7 @@ const EMAIL_TYPE_LABELS: Record<string, string> = {
 
 type Lead = { id: string; name: string | null; email: string | null; phone: string | null; message: string | null; status: string; created_at: string };
 
-export default function AdminListingDetail({ listing, photos: initialPhotos, videos: initialVideos = [], globalCustomCategories = [], downloads = [], sentEmails = [], canShare = false, brokerOptions = [], sitePages = [], coBrokers = [], leads = [], fromBroker = false, pocketSetBy = null, canBill = false, ownerLinkLive = true, siteBlock = null, firstSendLine = null }: { listing: Listing; photos: Photo[]; videos?: Video[]; globalCustomCategories?: string[]; downloads?: DownloadRecord[]; sentEmails?: SentEmail[]; canShare?: boolean; brokerOptions?: { id: string; name: string }[]; sitePages?: { label: string; filename: string }[]; coBrokers?: { id: string; name: string }[]; leads?: Lead[]; fromBroker?: boolean; pocketSetBy?: string | null; canBill?: boolean; ownerLinkLive?: boolean; /** Why she can't go on yachtpics.com (only the broker's own photos). */ siteBlock?: string | null; firstSendLine?: string | null }) {
+export default function AdminListingDetail({ listing, photos: initialPhotos, videos: initialVideos = [], globalCustomCategories = [], downloads = [], sentEmails = [], canShare = false, brokerOptions = [], sitePages = [], coBrokers = [], leads = [], fromBroker = false, pocketSetBy = null, canBill = false, ownerLinkLive = true, siteBlock = null, firstSendLine = null, noInvoiceNeeded = null }: { listing: Listing; photos: Photo[]; videos?: Video[]; globalCustomCategories?: string[]; downloads?: DownloadRecord[]; sentEmails?: SentEmail[]; canShare?: boolean; brokerOptions?: { id: string; name: string }[]; sitePages?: { label: string; filename: string }[]; coBrokers?: { id: string; name: string }[]; leads?: Lead[]; fromBroker?: boolean; pocketSetBy?: string | null; canBill?: boolean; ownerLinkLive?: boolean; /** Why she can't go on yachtpics.com (only the broker's own photos). */ siteBlock?: string | null; firstSendLine?: string | null; /** null: the column isn't there yet, so no checkbox. */ noInvoiceNeeded?: boolean | null }) {
   const supabase = createClient();
   const [status, setStatus] = useState(listing.status);
   const [isShared, setIsShared] = useState(listing.is_shared === true);
@@ -826,6 +827,7 @@ export default function AdminListingDetail({ listing, photos: initialPhotos, vid
               {brokerName}
             </Link>
           </p>
+          {noInvoiceNeeded !== null && <NoInvoiceNeeded listingId={listing.id} initial={noInvoiceNeeded} />}
           {canShare && (
             <button
               onClick={toggleShare}

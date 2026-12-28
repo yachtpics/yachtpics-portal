@@ -265,8 +265,15 @@ export default async function AdminListingPage({ params, searchParams }: { param
     .from("listings").select("first_send_until").eq("id", params.id).maybeSingle();
   const firstSendLine = firstSendErr ? null : firstSendAdminLine(firstSend?.first_send_until);
 
+  // "No invoice needed" (open items email). Also on its own: until migration
+  // 20261228 is applied the column is missing and the checkbox stays hidden.
+  const { data: noInvoice, error: noInvoiceErr } = await serviceSupabase
+    .from("listings").select("no_invoice_needed_at").eq("id", params.id).maybeSingle();
+  const noInvoiceNeeded = noInvoiceErr ? null : !!noInvoice?.no_invoice_needed_at;
+
   return (
     <AdminListingDetail
+      noInvoiceNeeded={noInvoiceNeeded}
       firstSendLine={firstSendLine}
       ownerLinkLive={ownerLinkLive}
       siteBlock={siteGate.ok ? null : siteGate.message}

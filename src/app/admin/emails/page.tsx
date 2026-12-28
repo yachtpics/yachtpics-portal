@@ -30,6 +30,7 @@ const TYPE_LABELS: Record<string, string> = {
   client_send: "Sent to client",
   client_send_bounced: "Client email bounced",
   first_send_ending: "First-send window ending",
+  open_items_digest: "Open items email",
 };
 
 const DAYS_OPTIONS = [
