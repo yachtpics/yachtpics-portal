@@ -1,6 +1,9 @@
 # Where we are — October 6, 2026
 
-## Google asked for a reply: reviewer login BUILT and PUSHED Dec 28, 2026 (night) · account NOT created yet · reply to Google NOT sent yet
+## Google asked for a reply: reviewer login live, account CREATED and WALKED THROUGH Dec 28, 9:14 PM · reply DRAFTED in Outlook drafts, NOT SENT (Charlie adds the password and sends)
+
+- **Dec 28, 9 PM**: Charlie confirmed both redirect addresses on the OAuth client (admin and `/api/youtube/callback`; Fable read the screen, "OAuth client saved"), created `google-review@yachtpics.com` on `/admin/meta-review`, and walked the reviewer path with his own Google account: connect, upload (done, YouTube id `cVRtZ7sl5Ek`, Unlisted), disconnect. Then he disconnected and reconnected both admin channels (rows re-created 9:25 PM). Draft reply to `api-oauth-dev-verification-reply+3oeif6hocjo4l1d@google.com` (cc yachtpicscc@gmail.com), subject "Re: [Action Needed] Your Google APIs Verification Request", is in his Outlook drafts with a `[ADD PASSWORD HERE BEFORE SENDING]` placeholder. Keep the account and its password unchanged during the review. Not confirmed: that the Meta reviewer login still works after the shared-code change (check before the Dec 30 Meta submission).
+
 
 - **Google's email** (Dec 28, 4:11 PM, to yachtpicscc@gmail.com, cc charlie@yachtpics.com, thread "[Action Needed] Your Google APIs Verification Request", project yachtpics-portal 445410072488): the automated checklist. Not a rejection. It says to reply to that email to proceed, noting any changes, and to send test credentials with step-by-step login instructions. Fable read the whole checklist against the Portal: branding/production/privacy/per-click uploads are fine; two gaps, both fixed in this push.
 - **Gap 1, name match**: homepage header now reads "YachtPics Portal" (was "YachtPics") and the footer link reads "Privacy Policy" (`src/app/page.tsx`).
