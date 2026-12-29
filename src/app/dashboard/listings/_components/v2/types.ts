@@ -10,6 +10,8 @@ export type Boat = RowListing & {
   photos: number | null;
   videos: { id: string; filename: string | null }[];
   note: BoatNote | null;
+  /** "Seen 214 times in 30 days". Left out while the viewer isn't shown it (src/lib/exposure/config.ts). */
+  seen?: string;
   /** Belongs to someone other than the viewer: say whose. */
   showBroker: boolean;
   isCoBroker: boolean;

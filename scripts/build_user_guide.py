@@ -41,6 +41,7 @@ from reportlab.platypus import (
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HELP_PAGE = os.path.join(ROOT, "src", "app", "dashboard", "help", "page.tsx")
 LAYOUT_V2 = os.path.join(ROOT, "src", "lib", "layoutV2")
+EXPOSURE = os.path.join(ROOT, "src", "lib", "exposure")
 OUT = os.path.join(ROOT, "public", "YachtPics_Portal_User_Guide.pdf")
 
 # Brand palette — mirrors DESIGN_SYSTEM.md
@@ -91,12 +92,12 @@ def layout_v2_live() -> bool:
     return all(f.group(1) == "true" for f in flags)
 
 
-def help_list(name: str):
-    """One of the HELP_ lists in helpText.ts: one row of strings per line."""
-    src = open(os.path.join(LAYOUT_V2, "helpText.ts"), encoding="utf-8").read()
-    block = re.search(rf"export const {name}: string\[\]\[\] = \[\n(.*?)\n\];", src, re.S)
+def help_list(name: str, folder: str = LAYOUT_V2):
+    """One of the lists in a helpText.ts: one row of strings per line."""
+    src = open(os.path.join(folder, "helpText.ts"), encoding="utf-8").read()
+    block = re.search(rf"export const {name}: string\[\]\[\] = \[\n(.*?)\n?\];", src, re.S)
     if not block:
-        sys.exit(f"Could not find {name} in src/lib/layoutV2/helpText.ts.")
+        sys.exit(f"Could not find {name} in {folder}/helpText.ts.")
     return [strings_in(line) for line in block.group(1).split("\n")]
 
 
@@ -112,6 +113,20 @@ def apply_layout_v2(sections, quick_ref):
         out.append((num, title, steps + [a[1] for a in added if a[0] == num]))
     places = {e[0]: e for e in help_list("HELP_QUICK_EDITS")}
     return out, [places.get(row[0], row) for row in quick_ref] + help_list("HELP_QUICK_ADDED")
+
+
+def apply_exposure(sections, quick_ref):
+    """exposureHelp in src/lib/exposure/helpText.ts: the lines of the switches that are on."""
+    src = open(os.path.join(EXPOSURE, "config.ts"), encoding="utf-8").read()
+    for name in ("EXPOSURE_FOR_BROKERS", "WEBSITE_INQUIRY_ON_BOAT_PAGES", "BROKER_DIGEST_ENABLED"):
+        flag = re.search(rf"^export const {name}: boolean = (true|false);", src, re.M)
+        if not flag:
+            sys.exit(f"Could not read {name} in src/lib/exposure/config.ts.")
+        if flag.group(1) == "true":
+            added = help_list(f"{name}_STEPS", EXPOSURE)
+            sections = [(num, title, steps + [a[1] for a in added if a[0] == num]) for num, title, steps in sections]
+            quick_ref = quick_ref + [row for row in help_list(f"{name}_QUICK", EXPOSURE) if row]
+    return sections, quick_ref
 
 
 def parse_help_page():
@@ -139,8 +154,8 @@ def parse_help_page():
     if not sections or not quick_ref:
         sys.exit("Parsed the Help page but found no content — check the file format.")
     if layout_v2_live():
-        return apply_layout_v2(sections, quick_ref)
-    return sections, quick_ref
+        sections, quick_ref = apply_layout_v2(sections, quick_ref)
+    return apply_exposure(sections, quick_ref)
 
 
 def esc(text: str) -> str:

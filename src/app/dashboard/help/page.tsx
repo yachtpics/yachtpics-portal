@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { paidReelServiceBrokerIds } from "@/lib/brokerAccess";
+import { exposureHelp } from "@/lib/exposure/helpText";
 import { HELP_ADDED_STEPS, HELP_EDITS, HELP_QUICK_ADDED, HELP_QUICK_EDITS, editQuickRef, editSections } from "@/lib/layoutV2/helpText";
 import { helpForLayoutV2 } from "@/lib/layoutV2/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
@@ -420,8 +421,10 @@ async function reelServiceForViewer(): Promise<boolean> {
 
 export default async function HelpPage() {
   const [reelService, layoutV2] = await Promise.all([reelServiceForViewer(), helpForLayoutV2()]);
-  const steps = layoutV2 ? editSections(sections, HELP_EDITS, HELP_ADDED_STEPS) : sections;
-  const rows = layoutV2 ? editQuickRef(quickRef, HELP_QUICK_EDITS, HELP_QUICK_ADDED) : quickRef;
+  // Lines for features still switched off (src/lib/exposure/config.ts): none until then.
+  const more = exposureHelp();
+  const steps = editSections(layoutV2 ? editSections(sections, HELP_EDITS, HELP_ADDED_STEPS) : sections, [], more.steps);
+  const rows = editQuickRef(layoutV2 ? editQuickRef(quickRef, HELP_QUICK_EDITS, HELP_QUICK_ADDED) : quickRef, [], more.quick);
   const shown = reelService ? steps.concat([REEL_SERVICE_SECTION]) : steps;
   const quickRows = reelService ? rows.concat([REEL_SERVICE_QUICKREF]) : rows;
   return (

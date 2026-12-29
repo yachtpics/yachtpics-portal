@@ -123,11 +123,16 @@ Object.keys(emails).forEach((k) => {
   eq(`${k}: and nowhere else`, count(emails[k], PORTAL_CREDIT), 1);
 });
 // The ones written inside their routes: one call per email in the file.
+{
+  // Buyer inquiries: one email for the slideshow's form and the boat page's.
+  const s = read("src/lib/inquiryNotify.ts");
+  eq("inquiryNotify: one line per email", [(s.match(/portalCredit(Footer)?Html\(/g) ?? []).length, count(s, "<!DOCTYPE html>")], [1, 1]);
+}
 const ROUTES: [string, number][] = [
   ["admin/invite-assistant", 1], ["admin/resend-invite", 1], ["admin/assistants", 1], ["admin/invite-broker", 3], ["auth/magic-link", 1],
   ["assistant/invite-broker", 1], ["email/welcome", 2], ["email/send-to-client", 1], ["email/notify-broker", 1], ["email/notify-assistant", 1],
   ["email/notify-brokerage-admin", 1], ["admin/download-links/send", 1], ["admin/galleries/[id]/send-slideshow", 1], ["admin/galleries/[id]/invite", 1],
-  ["client/galleries/[id]/send-slideshow", 1], ["s/[slug]/inquire", 1], ["b/[slug]/lead", 1], ["listings/[id]/reel-link", 1],
+  ["client/galleries/[id]/send-slideshow", 1], ["b/[slug]/lead", 1], ["listings/[id]/reel-link", 1],
 ];
 ROUTES.forEach(([r, n]) => {
   const s = read(`src/app/api/${r}/route.ts`);

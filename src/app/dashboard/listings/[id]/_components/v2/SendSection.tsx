@@ -3,11 +3,13 @@
 import { useState } from "react";
 import ListingEngagement from "@/components/ListingEngagement";
 import { Badge, Button, Card, Disclosure, MenuButton, buttonClasses, cx } from "@/components/ui";
+import { EXPOSURE_FOR_BROKERS } from "@/lib/exposure/config";
 import { PLAN_GATE_LINE } from "@/lib/planValue";
 import InquiryList from "../InquiryList";
 import SentHistoryList from "../SentHistoryList";
 import SlideshowPlanNotice from "../SlideshowPlanNotice";
 import type { LoadedListing } from "../useBrokerListing";
+import SeenSummary from "./SeenSummary";
 import { ANCHOR, QUIET_LINK, TOUCH, TOUCH_INSIDE } from "./styles";
 
 /** Latest sends shown beside the slideshow; the rest are under "All sends". */
@@ -20,6 +22,11 @@ export default function SendSection({ m }: { m: LoadedListing }) {
   const [open, setOpen] = useState<Record<string, boolean>>({ inquiries: newLeads > 0 });
   const toggle = (key: string) => (next: boolean) => setOpen((o) => ({ ...o, [key]: next }));
 
+  const seeEngagement = () => {
+    toggle("engagement")(true);
+    window.setTimeout(() => document.getElementById("engagement")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
+
   return (
     <section id="send" aria-labelledby="send-title" className={`mt-12 ${ANCHOR}`}>
       <div id="slideshow" className={ANCHOR}>
@@ -30,7 +37,7 @@ export default function SendSection({ m }: { m: LoadedListing }) {
       <Card className="mt-4">
         <div className="grid lg:grid-cols-[1.2fr_1fr] divide-y lg:divide-y-0 lg:divide-x divide-hairline">
           <Slideshow m={m} />
-          <WhoHasLooked m={m} />
+          <WhoHasLooked m={m} onSeeEngagement={seeEngagement} />
         </div>
         <div className="border-t border-hairline divide-y divide-hairline">
           <Disclosure id="sent-history" title="All sends" note={clientSends.length} open={!!open.sends} onToggle={toggle("sends")}>
@@ -133,11 +140,12 @@ function outcome(send: Send, m: LoadedListing): { text: string; className: strin
   return { text: "Not yet opened", className: "text-ink-600" };
 }
 
-function WhoHasLooked({ m }: { m: LoadedListing }) {
+function WhoHasLooked({ m, onSeeEngagement }: { m: LoadedListing; onSeeEngagement: () => void }) {
   const { id, clientSends, slideshowOpen } = m;
   return (
     <div className="min-w-0 p-5 sm:p-6">
       <h3 className="label-caps text-ink-600">Who has looked</h3>
+      {(EXPOSURE_FOR_BROKERS || m.isAdmin) && <SeenSummary listingId={id} onSeeEngagement={onSeeEngagement} />}
       {clientSends.length === 0 ? (
         <p className="mt-3 text-sm text-ink-600">Nobody yet. Each client you send to shows here, with whether they opened it.</p>
       ) : (

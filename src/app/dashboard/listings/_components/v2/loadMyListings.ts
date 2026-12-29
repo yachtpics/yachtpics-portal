@@ -3,6 +3,9 @@ import type { BoatShow } from "@/lib/boatShows";
 import { formatDateET } from "@/lib/datetime";
 import { isDemoUser } from "@/lib/demo";
 import { firstSendUntilMany } from "@/lib/firstSendServer";
+import { EXPOSURE_FOR_BROKERS } from "@/lib/exposure/config";
+import { loadExposure } from "@/lib/exposure/summary";
+import { seenLine } from "@/lib/exposure/words";
 import { getEffectiveAccessStatus } from "@/lib/brokerAccess";
 import { gettingStartedFor, type GettingStartedState } from "@/lib/gettingStarted";
 import { allowanceMessage, listingAllowance, officeCounterLine } from "@/lib/listingAllowance";
@@ -48,7 +51,9 @@ export async function loadMyListings({ supabase, user, role, listings, coBrokerI
   const coSet = new Set(coBrokerIds);
   const now = Date.now();
 
-  const [access, covers, files, plan, shows, recent, gettingStarted, activity] = await Promise.all([
+  const mineP = loadMine(supabase, listings, coSet, user.id, role);
+
+  const [access, covers, files, plan, shows, recent, gettingStarted, activity, exposure] = await Promise.all([
     loadAccess(svc, listings, user.id, role),
     loadCovers(supabase, listings.map((l) => l.id)),
     loadFiles(supabase, listings.length),
@@ -57,12 +62,15 @@ export async function loadMyListings({ supabase, user, role, listings, coBrokerI
     // Not for the read-only demo: those are other brokers' boats.
     isDemoUser(user) ? Promise.resolve([] as RecentBoat[]) : loadRecent(supabase, svc),
     role === "broker" ? loadGettingStarted(supabase, svc, listings, user.id) : Promise.resolve(null),
-    loadMine(supabase, listings, coSet, user.id, role).then((mine) => loadActivity(svc, mine, now)),
+    mineP.then((mine) => loadActivity(svc, mine, now)),
+    // Only the boats whose Engagement opens for this viewer, as for the numbers.
+    EXPOSURE_FOR_BROKERS || role === "admin" ? mineP.then((mine) => loadExposure(svc, mine.map((l) => l.id))) : Promise.resolve(null),
   ]);
 
   const boats: Boat[] = listings.map((l) => {
     const f = files?.get(l.id) ?? null;
     const photos = files ? f?.photos ?? 0 : null;
+    const seen = seenLine(exposure?.get(l.id));
     return {
       ...l,
       cover: covers.get(l.id) ?? null,
@@ -73,6 +81,7 @@ export async function loadMyListings({ supabase, user, role, listings, coBrokerI
       isCoBroker: coSet.has(l.id),
       locked: access.locked.has(l.id),
       shows: shows.chips.get(l.id) ?? [],
+      ...(seen ? { seen } : {}),
     };
   });
 

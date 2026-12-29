@@ -68,6 +68,7 @@ export default function BoatRow({ boat }: { boat: Boat }) {
               {boat.note && <span className={cx("max-sm:block", boat.note.good ? "font-semibold text-success-700" : "text-ink-600")}>{boat.note.text}</span>}
             </p>
           )}
+          {boat.seen && <p className="mt-0.5 text-sm text-ink-600">{boat.seen}</p>}
         </div>
       </Link>
 

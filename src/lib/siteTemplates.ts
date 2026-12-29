@@ -7,6 +7,8 @@
 // slideshow while the old Juicebox galleries stay exactly where they are.
 
 import { photoAlt, oneLine, customMetaDescription, descriptionParagraphs } from "./siteAltText";
+import { WEBSITE_INQUIRY_ON_BOAT_PAGES } from "./exposure/config";
+import { ASK_CSS, askBlock, askScript } from "./exposure/boatPageBlock";
 
 const GA_ID = "G-5FZT6F7ES3";
 const SITE = "https://www.yachtpics.com";
@@ -213,7 +215,7 @@ export type SiteVideo = {
 };
 
 /** One boat: the portal slideshow, rendered static, inside the website's chrome. */
-export function boatPage(d: BoatPageData): string {
+export function boatPage(d: BoatPageData, opts: { /** "Ask about this boat" and the view count. */ ask: boolean } = { ask: WEBSITE_INQUIRY_ON_BOAT_PAGES }): string {
   const ours = d.photographedByUs !== false;
   const make = displayMake(d.make);
   const specs = [
@@ -418,9 +420,9 @@ ${nav(2)}
         </div>
         <div class="yp-contact">
           ${d.brokerPhone ? `<a href="tel:${esc(d.brokerPhone)}">${esc(d.brokerPhone)}</a>` : ""}
-          ${d.brokerEmail ? `<a href="mailto:${esc(d.brokerEmail)}">${esc(d.brokerEmail)}</a>` : ""}
+          ${d.brokerEmail && !opts.ask ? `<a href="mailto:${esc(d.brokerEmail)}">${esc(d.brokerEmail)}</a>` : ""}
         </div>
-      </div>
+      </div>${opts.ask ? askBlock({ hasGalleryLink: !!d.slideshowUrl, hasPhone: !!d.brokerPhone }) : ""}
       <div class="yp-about">
         ${introHtml}
         ${specPairs.length ? `<dl class="yp-specs">${specPairs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
@@ -473,7 +475,7 @@ ${nav(2)}
 .yp-contact{display:flex;flex-direction:column;gap:4px;font-size:15px}
 .yp-contact a{border-bottom:1px solid var(--gold-soft)}
 @media(max-width:560px){.yp-stage{height:56vh}}
-</style>
+${opts.ask ? ASK_CSS : ""}</style>
 
 <script>
 (function(){
@@ -562,7 +564,7 @@ ${nav(2)}
   }, {passive:true});
 })();
 </script>
-${foot()}`;
+${opts.ask ? askScript({ page: d.sitePage, slug: d.slug }) : ""}${foot()}`;
 }
 
 /**
