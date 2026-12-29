@@ -32,20 +32,21 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * while one is on its way is refused with a plain sentence.
  *
  * Phase 1: admins only (PUBLISH_FOR_BROKERS). Never the read-only demo or the
- * filming account (demoGuard, and publishViewer's `panel`). The one exception
- * is the Meta review account (Dec 21): its own delivered sample reel to its
- * own Page / Instagram, Post now only.
+ * filming account (demoGuard, and publishViewer's `panel`). The exceptions are
+ * the review accounts, each with its own delivered sample reel, Post now only:
+ * Meta's (Dec 21) to its own Page / Instagram, Google's (Dec 28) to its own
+ * YouTube channel.
  */
 export async function POST(req: NextRequest) {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  // Every demo account is refused except the Meta review account, which is on
-  // META_REVIEW_ALLOW (src/lib/demo.ts) and is scoped by publishViewer below.
-  const blocked = demoGuard(user, { allowMetaReview: true });
+  // Every demo account is refused except the two review accounts (META_REVIEW_ALLOW /
+  // GOOGLE_REVIEW_ALLOW, src/lib/demo.ts), which publishViewer scopes below.
+  const blocked = demoGuard(user, { allowReview: ["meta", "google"] });
   if (blocked) return blocked;
 
-  const v = await publishViewer({ allowMetaReview: true });
+  const v = await publishViewer({ allowReview: ["meta", "google"] });
   if (!v) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   if (!v.panel) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 

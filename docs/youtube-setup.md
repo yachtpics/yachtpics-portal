@@ -104,3 +104,5 @@ YouTube used to lock every upload from an unaudited app to **Private**. It rever
 ## What brokers DO need: Google's sign-in verification
 
 While the app's sign-in screen is in **Testing**, only the test users you list can connect, and Google ends each connection after **7 days**. To open YouTube to brokers, the sign-in screen has to be verified and published (Google calls it brand verification plus sensitive scope verification; Google says it can take up to 10 days). The step-by-step packet is the doc "Google sign-in verification: submission packet" (linked from `docs/where-we-are.md`). In short: verify yachtpics.com in Google Search Console, fill in Branding (home page, privacy policy, logo), record a short screen video of connect + upload, paste the two permission justifications, submit.
+
+**The login for Google's reviewers** (`google-review@yachtpics.com`): see "Google review account" in `docs/meta-setup.md`. It also needs the redirect address `https://portal.yachtpics.com/api/youtube/callback` in the Google Cloud client.

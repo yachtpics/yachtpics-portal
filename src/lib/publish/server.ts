@@ -24,6 +24,7 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { assertListingAccess } from "@/lib/assertListingAccess";
+import type { ReviewKind } from "@/lib/demo";
 import { demoGuard } from "@/lib/demoServer";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { enqueueJob, jobsBaseUrl, kickWorker } from "@/lib/jobs/queue";
@@ -57,12 +58,12 @@ export type PublishViewer = {
   brokerageId: string | null;
   isOfficeAdmin: boolean;
   /**
-   * The Meta review account on a route that opted in (src/lib/demo.ts,
-   * META_REVIEW_ALLOW): its own delivered Reel Service reel, its own Pages,
-   * Facebook / Instagram only, Post now only.
+   * A review account on a route that opted its kind in (src/lib/demo.ts): its
+   * own delivered Reel Service reel only, Post now only. "meta": its own
+   * Pages, Facebook / Instagram only. "google": its own YouTube channel only.
    */
-  metaReview: boolean;
-  /** The panel is shown to this viewer at all. Never true for a demo account, except `metaReview`. */
+  review: ReviewKind | null;
+  /** The panel is shown to this viewer at all. Never true for a demo account, except `review`. */
   panel: boolean;
   /** Which channel types are open to this viewer (connections and config aside). */
   types: Record<ChannelType, boolean>;
@@ -77,13 +78,14 @@ export type PublishViewer = {
  *             (the read-only demo AND the filming account).
  *   youtube — admin now; brokers when PUBLISH_FOR_BROKERS.
  *
- * `allowMetaReview: true` (ONLY on routes in META_REVIEW_ALLOW): the Meta
- * review account gets panel = true with Facebook / Instagram as
- * socialViewer's `allowed`, and never YouTube. Decided here from the
+ * `allowReview` (a kind ONLY on routes on its allowlist, META_REVIEW_ALLOW /
+ * GOOGLE_REVIEW_ALLOW): the Meta review account gets panel = true with
+ * Facebook / Instagram as socialViewer's `allowed`, and never YouTube; the
+ * Google one gets YouTube only. Neither ever has an office. Decided here from the
  * verified user (socialViewer → getUser()), never from a client flag.
  */
-export async function publishViewer(opts: { allowMetaReview?: boolean } = {}): Promise<PublishViewer | null> {
-  const social = await socialViewer({ allowMetaReview: opts.allowMetaReview });
+export async function publishViewer(opts: { allowReview?: readonly ReviewKind[] } = {}): Promise<PublishViewer | null> {
+  const social = await socialViewer({ allowReview: opts.allowReview });
   if (!social) return null;
   const svc = social.svc;
   const { data: me } = await svc
@@ -95,9 +97,9 @@ export async function publishViewer(opts: { allowMetaReview?: boolean } = {}): P
   const isAdmin = social.isAdmin;
   const isBroker = role === "broker" || !role;
   const demo = social.demo;
-  const metaReview = social.metaReview;
-  const { panel, types } = publishAccess({ isAdmin, isBroker, demo, metaReview, socialAllowed: social.allowed });
-  const brokerageId = (me?.brokerage_id as string | null) ?? null;
+  const review = social.review;
+  const { panel, types } = publishAccess({ isAdmin, isBroker, demo, review, socialAllowed: social.allowed });
+  const brokerageId = review ? null : ((me?.brokerage_id as string | null) ?? null);
   return {
     userId: social.userId,
     isAdmin,
@@ -105,7 +107,7 @@ export async function publishViewer(opts: { allowMetaReview?: boolean } = {}): P
     demo,
     brokerageId,
     isOfficeAdmin: me?.is_brokerage_admin === true && !!brokerageId,
-    metaReview,
+    review,
     panel,
     types,
     svc,
@@ -150,9 +152,9 @@ export async function resolveSource(v: PublishViewer, ref: SourceRef): Promise<R
   if (!UUID.test(ref.id)) return refuse(400, "Unknown video.");
   const svc = v.svc;
 
-  // The Meta review account: its OWN delivered Reel Service reel, nothing else
+  // A review account: its OWN delivered Reel Service reel, nothing else
   // (no listing videos, no listing reels, no assistant links).
-  if (v.metaReview) {
+  if (v.review) {
     if (ref.kind !== "reel_service_job") return refuse(404, "Reel not found.");
     const { data: own } = await svc
       .from("reel_service_jobs")
@@ -220,7 +222,7 @@ function socialSourceProblem(v: PublishViewer, src: ResolvedSource): string | nu
   if (src.kind === "listing_video") return "Facebook and Instagram take reels. Make a reel of this boat to post it there.";
   if (v.isAdmin) return null;
   if (src.kind === "listing_reel") return "Only YachtPics can post this reel to Facebook or Instagram for now.";
-  if (!(SOCIAL_PUBLISHING_FOR_BROKERS || v.metaReview) || src.brokerId !== v.userId || src.jobStatus !== "delivered") {
+  if (!(SOCIAL_PUBLISHING_FOR_BROKERS || v.review === "meta") || src.brokerId !== v.userId || src.jobStatus !== "delivered") {
     return "Only your own delivered reels can be posted.";
   }
   return null;
@@ -322,7 +324,7 @@ async function socialConnectionsFor(v: PublishViewer, src: ResolvedSource): Prom
     rows = (own ?? []) as unknown as ConnectionLite[];
     // An office Page, for a source of a broker in the same office. Never for
     // the Meta review account: its own Pages only.
-    if (office && v.brokerageId && !v.metaReview) {
+    if (office && v.brokerageId && !v.review) {
       const { data: owner } = await svc.from("profiles").select("brokerage_id").eq("id", src.brokerId).maybeSingle();
       if (owner?.brokerage_id && owner.brokerage_id === v.brokerageId) {
         const { data: off } = await svc.from("social_connections").select(cols).eq("brokerage_id", v.brokerageId).order("connected_at", { ascending: true });
@@ -381,6 +383,11 @@ export type TargetsAnswer = {
   youtube: YouTubePrefill | null;
   /** Facebook / Instagram scheduling is offered (Meta posting is open for this source). */
   canSchedule: boolean;
+  /**
+   * Google review account only: YouTube is the one place this can go, so the
+   * dialog ticks it, calls the caption a description and starts on Unlisted.
+   */
+  youtubeOnly?: boolean;
 };
 
 /**
@@ -458,7 +465,7 @@ export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: {
           });
         } else {
           // The Meta review account posts now only (publishSocial refuses a time).
-          canSchedule = !v.metaReview;
+          canSchedule = !v.review;
           const stale = await metaReconnectIds(v.svc, conns);
           conns.forEach((c) => {
             const page = c.page_name ?? "Facebook Page";
@@ -486,7 +493,7 @@ export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: {
     }
   }
 
-  return { open: v.panel, targets, youtube, canSchedule };
+  return { open: v.panel, targets, youtube, canSchedule, youtubeOnly: v.review === "google" ? true : undefined };
 }
 
 // ─── status ─────────────────────────────────────────────────────────────────
@@ -495,12 +502,16 @@ const UPLOAD_STATUS_COLUMNS = "id, channel_id, job_id, status, bytes_sent, bytes
 type UploadLite = Pick<UploadRow, "id" | "channel_id" | "job_id" | "status" | "bytes_sent" | "bytes_total" | "youtube_url" | "error" | "created_at" | "updated_at" | "finished_at">;
 
 /** youtube_uploads for a source (newest first). Reels need the migration; before it there are none. */
-async function uploadsForSource(svc: SupabaseClient, src: ResolvedSource): Promise<UploadLite[]> {
+async function uploadsForSource(v: PublishViewer, src: ResolvedSource): Promise<UploadLite[]> {
+  const svc = v.svc;
   if (!(await youtubeReadiness(svc)).ready) return [];
   let q = svc.from("youtube_uploads").select(UPLOAD_STATUS_COLUMNS).order("created_at", { ascending: false }).limit(30);
   if (src.kind === "listing_video") q = q.eq("video_id", src.id);
   else if (await youtubeUploadSourceReady(svc)) q = q.eq("source_kind", src.kind).eq("source_id", src.id);
   else return [];
+  // A review account sees only the uploads it started itself (an admin could
+  // have sent the same sample reel to a YachtPics channel).
+  if (v.review) q = q.eq("started_by", v.userId);
   const { data, error } = await q;
   if (error) return [];
   const rows = (data ?? []) as unknown as UploadLite[];
@@ -527,11 +538,13 @@ export async function sourceStatus(v: PublishViewer, src: ResolvedSource, opts: 
 
   // YouTube
   if (v.types.youtube) {
-    const ups = await uploadsForSource(svc, src);
+    const ups = await uploadsForSource(v, src);
     const chIds = ups.map((u) => u.channel_id).filter((x): x is string => !!x).filter((x, i, a) => a.indexOf(x) === i);
     const chans: Record<string, ChannelRowLite> = {};
     if (chIds.length) {
-      const { data } = await svc.from("youtube_channels").select("id, title, handle, needs_reconnect").in("id", chIds);
+      let cq = svc.from("youtube_channels").select("id, title, handle, needs_reconnect").in("id", chIds);
+      if (v.review) cq = cq.eq("owner_id", v.userId);
+      const { data } = await cq;
       ((data ?? []) as ChannelRowLite[]).forEach((c) => { chans[c.id] = c; });
     }
     ups.forEach((u) => {
@@ -638,8 +651,12 @@ export type PublishBody = {
 
 export type TargetResult = { type: ChannelType; connectionId: string; ok: boolean; error?: string };
 
-/** Most Facebook / Instagram posts the Meta review account may start in 24 hours. */
-export const META_REVIEW_DAILY_POSTS = 20;
+/**
+ * Most posts (meta) / uploads (google) a review account may start in 24 hours.
+ * YouTube's is lower: every upload comes out of the whole Portal's daily
+ * allowance (docs/youtube-setup.md).
+ */
+export const REVIEW_DAILY_LIMIT: Record<ReviewKind, number> = { meta: 20, google: 10 };
 
 const ALREADY_SOCIAL = "This is already on its way there. Wait for it to finish, or cancel the scheduled post first.";
 const ALREADY_YOUTUBE = "This video is already on its way to that YouTube channel. Wait for that upload to finish.";
@@ -668,16 +685,17 @@ export function publishBodyProblem(body: PublishBody): string | null {
 export type RequestLike = { nextUrl?: { origin: string }; url?: string };
 
 export async function publish(req: RequestLike, v: PublishViewer, src: ResolvedSource, body: PublishBody): Promise<TargetResult[]> {
-  if (v.metaReview && body.scheduledFor) {
+  if (v.review && body.scheduledFor) {
     return body.targets.map((t) => ({ type: t.type, connectionId: t.connectionId, ok: false, error: "Scheduling is switched off on this account. Choose Post now." }));
   }
-  // The Meta review account: a daily cap, so a leaked password can't turn it
-  // into a posting machine (a review needs a handful of posts).
-  if (v.metaReview) {
+  // A review account: a daily cap, so a leaked password can't turn it into a
+  // posting machine (a review needs a handful of posts).
+  if (v.review) {
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    const { count } = await v.svc.from("social_posts").select("id", { count: "exact", head: true })
-      .eq("broker_id", v.userId).gte("created_at", since);
-    if ((count ?? 0) >= META_REVIEW_DAILY_POSTS) {
+    const { count } = v.review === "google"
+      ? await v.svc.from("youtube_uploads").select("id", { count: "exact", head: true }).eq("started_by", v.userId).gte("created_at", since)
+      : await v.svc.from("social_posts").select("id", { count: "exact", head: true }).eq("broker_id", v.userId).gte("created_at", since);
+    if ((count ?? 0) >= REVIEW_DAILY_LIMIT[v.review]) {
       return body.targets.map((t) => ({ type: t.type, connectionId: t.connectionId, ok: false, error: "This account has posted enough for today. Try again tomorrow." }));
     }
   }
@@ -761,7 +779,7 @@ async function publishToYouTube(req: RequestLike, v: PublishViewer, src: Resolve
   const pre = src.listingId ? await listingPrefill(svc, src.listingId) : null;
   const title = sanitizeTitle(body.youtube?.title) || pre?.title || "Listing video";
   const description = sanitizeDescription(captionFor(body, t));
-  const privacy: YouTubePrivacy = isYouTubePrivacy(body.youtube?.privacy) ? body.youtube!.privacy as YouTubePrivacy : "public";
+  const privacy: YouTubePrivacy = isYouTubePrivacy(body.youtube?.privacy) ? body.youtube!.privacy as YouTubePrivacy : v.review ? "unlisted" : "public";
 
   // The file. listing_video: the videos row (as Upload to YouTube does).
   // Reels: copied onto the row so the job never depends on the source again.
@@ -783,8 +801,10 @@ async function publishToYouTube(req: RequestLike, v: PublishViewer, src: Resolve
     storageHost = "r2";
   }
 
+  let chQ = svc.from("youtube_channels").select("id, title, handle, needs_reconnect").eq("id", t.connectionId);
+  if (v.review) chQ = chQ.eq("owner_id", v.userId);
   const [{ data: channel, error: chErr }, active] = await Promise.all([
-    svc.from("youtube_channels").select("id, title, handle, needs_reconnect").eq("id", t.connectionId).maybeSingle(),
+    chQ.maybeSingle(),
     activeUploadFor(svc, src, t.connectionId, videoPath, sourceCols),
   ]);
   if (chErr) return fail(isMissingYouTubeSchema(chErr) ? YOUTUBE_NOT_SET_UP : chErr.message);
@@ -859,14 +879,18 @@ export type BrokerYouTubeGate =
  * publishViewer opens YouTube to them (PUBLISH_FOR_BROKERS), with Google set
  * up and migration 20261201 applied. Admins connect the YachtPics house
  * channels in Admin → YouTube instead, so they are sent there.
+ *
+ * `allowReview: ["google"]` (ONLY on the /api/youtube/* routes in
+ * GOOGLE_REVIEW_ALLOW, src/lib/demo.ts) also lets the Google review account
+ * in, as a plain broker of its own rows, one channel at a time.
  */
-export async function brokerYouTubeGate(): Promise<BrokerYouTubeGate> {
+export async function brokerYouTubeGate(opts: { allowReview?: readonly ReviewKind[] } = {}): Promise<BrokerYouTubeGate> {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, status: 401, code: "signin", error: "Not signed in" };
-  const blocked = demoGuard(user);
+  const blocked = demoGuard(user, { allowReview: opts.allowReview });
   if (blocked) return { ok: false, status: 403, code: "demo", error: "The demo is read-only.", response: blocked };
-  const v = await publishViewer();
+  const v = await publishViewer({ allowReview: opts.allowReview });
   if (!v) return { ok: false, status: 401, code: "signin", error: "Not signed in" };
   if (v.isAdmin) return { ok: false, status: 403, code: "admin", error: "Connect YachtPics channels in Admin → YouTube." };
   if (!v.types.youtube) return { ok: false, status: 403, code: "not_open", error: YOUTUBE_NOT_OPEN };
@@ -874,4 +898,17 @@ export async function brokerYouTubeGate(): Promise<BrokerYouTubeGate> {
   const ready = await youtubeReadiness(v.svc);
   if (!ready.ready || !(await youtubeChannelScopeReady(v.svc))) return { ok: false, status: 409, code: "migration", error: PUBLISH_NOT_SET_UP };
   return { ok: true, v };
+}
+
+/**
+ * A review account connects ONE channel at a time. Its connected channel that
+ * isn't `channelId` (YouTube's id), if any; without `channelId`, any channel
+ * that still works. null for everyone else.
+ */
+export async function otherReviewChannel(v: PublishViewer, channelId?: string): Promise<{ id: string } | null> {
+  if (!v.review) return null;
+  let q = v.svc.from("youtube_channels").select("id").eq("owner_id", v.userId).limit(1);
+  q = channelId ? q.neq("channel_id", channelId) : q.eq("needs_reconnect", false);
+  const { data } = await q.maybeSingle();
+  return (data as { id: string } | null) ?? null;
 }

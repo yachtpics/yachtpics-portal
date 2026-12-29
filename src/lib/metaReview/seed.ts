@@ -1,8 +1,10 @@
 /**
- * Seed (or re-assert) the META REVIEW account — the login Meta's App Review
- * reviewers use to connect their own Facebook Page and publish a sample reel.
- * See docs/meta-setup.md, "Meta review account", and META_REVIEW_ALLOW in
- * src/lib/demo.ts.
+ * Seed (or re-assert) a REVIEW account — the login an outside reviewer uses:
+ *   kind "meta"    Meta's App Review: connect a Facebook Page, publish a sample reel
+ *   kind "google"  Google's OAuth verification: connect a YouTube channel, upload it
+ * One implementation for both; only the names, the email and the claim differ
+ * (REVIEW_ACCOUNTS in src/lib/demo.ts). See docs/meta-setup.md, "Meta review
+ * account" and "Google review account".
  *
  * SERVER ONLY, service role. Two callers:
  *   POST /api/admin/meta-review/seed   the /admin/meta-review page (the normal way)
@@ -10,8 +12,8 @@
  *
  * What it does (each step re-asserts, so a re-run repairs anything changed and
  * duplicates nothing):
- *   1. the auth user META_REVIEW_EMAIL, app_metadata { demo: true, meta_review: true }
- *      (demo_rw forced false), email confirmed, MFA factors removed;
+ *   1. the auth user (the account's email), app_metadata { demo: true, <its claim>: true }
+ *      (demo_rw and the other review claim forced false), email confirmed, MFA factors removed;
  *   2. its profile: a broker, no office, out of every email audience, already
  *      "welcomed"; broker details; a comped subscription;
  *   3. its demo_accounts row (writable = false), so every "leave the demo
@@ -19,7 +21,8 @@
  *   4. one private listing "Sample Yacht" with copies of the first few photos
  *      of the read-only demo's boat, in the account's own folder;
  *   5. one DELIVERED Reel Service reel on that listing pointing at the R2 key.
- * It never writes to the read-only demo, the filming account or anyone else.
+ * It never writes to the read-only demo, the filming account, the other review
+ * account or anyone else.
  *
  * The password goes to Supabase Auth only (which stores a hash). Never put it
  * in a step, an error message, a log line or a table.
@@ -27,27 +30,26 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { CopyObjectCommand } from "@aws-sdk/client-s3";
 import {
-  META_REVIEW_COMPANY, META_REVIEW_EMAIL, META_REVIEW_FIRST_NAME, META_REVIEW_LAST_NAME, META_REVIEW_LISTING_NAME,
-  isDemoUser, isMetaReviewUser,
+  REVIEW_ACCOUNTS, REVIEW_CLAIM, REVIEW_KINDS, REVIEW_LISTING_NAME, isDemoUser, reviewKindOf, type ReviewKind,
 } from "@/lib/demo";
-import { isMetaReviewRow, readDemoAccountRows } from "@/lib/demoServer";
+import { readDemoAccountRows, reviewKindOfRow } from "@/lib/demoServer";
 import { allRows, findUserByEmail } from "@/lib/jobs/demoSeed";
 import { ensureDerivatives } from "@/lib/photoDerivatives";
 import { PHOTO_BUCKET, R2_PHOTO_BUCKET, r2PhotoKey, r2PhotosConfigured, noteR2PhotoExists } from "@/lib/photoStore";
 import { r2, r2VideoConfigured, r2VideoSize } from "@/lib/r2";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const REEL_CAPTION = `${META_REVIEW_LISTING_NAME}. A sample reel, posted from the YachtPics Portal.`;
+const REEL_CAPTION = `${REVIEW_LISTING_NAME}. A sample reel, posted from the YachtPics Portal.`;
 
-export const META_REVIEW_DEFAULT_PHOTOS = 6;
+export const REVIEW_DEFAULT_PHOTOS = 6;
 /** Before the Reel Service existed, so the reel never shows on a current month of Admin → Reel Service. */
-export const META_REVIEW_DEFAULT_PERIOD = "2025-01";
+export const REVIEW_DEFAULT_PERIOD = "2025-01";
 
-export type MetaReviewInputs = { password: string; reelKey: string; photos: number; period: string };
+export type ReviewInputs = { password: string; reelKey: string; photos: number; period: string };
 
 /** What each input is called in the messages (the script names its variables and flags). */
-export type MetaReviewInputWords = { noPassword: string; password: string; noReel: string; photos: string; period: string };
-const PORTAL_WORDS: MetaReviewInputWords = {
+export type ReviewInputWords = { noPassword: string; password: string; noReel: string; photos: string; period: string };
+const PORTAL_WORDS: ReviewInputWords = {
   noPassword: "Type a password for the reviewers.",
   password: "The password",
   noReel: "Type the sample reel file.",
@@ -56,7 +58,7 @@ const PORTAL_WORDS: MetaReviewInputWords = {
 };
 
 /** Every problem with the inputs (empty = fine). Never echoes the password. */
-export function inputProblems(i: MetaReviewInputs, words: MetaReviewInputWords = PORTAL_WORDS): string[] {
+export function inputProblems(i: ReviewInputs, words: ReviewInputWords = PORTAL_WORDS): string[] {
   const out: string[] = [];
   if (!i.password) out.push(words.noPassword);
   else if (i.password.length < 12) out.push(`${words.password} must be at least 12 characters.`);
@@ -77,28 +79,31 @@ function fail(m: string): never {
 
 // ─── 1. identity ────────────────────────────────────────────────────────────
 
-async function ensureUser(svc: SupabaseClient, password: string, step: Step): Promise<User> {
+async function ensureUser(svc: SupabaseClient, kind: ReviewKind, password: string, step: Step): Promise<User> {
+  const who = REVIEW_ACCOUNTS[kind];
+  const claim = REVIEW_CLAIM[kind];
   const rows = await readDemoAccountRows(svc);
   if (rows === null) fail("demo_accounts is missing — apply migration 20261110_demo_link.sql first.");
-  const mine = rows.filter((r) => isMetaReviewRow(r))[0];
+  const mine = rows.filter((r) => reviewKindOfRow(r) === kind)[0];
   let user: User | null = null;
   if (mine) {
     const { data } = await svc.auth.admin.getUserById(mine.user_id);
     user = data?.user ?? null;
   }
-  if (!user) user = await findUserByEmail(svc, META_REVIEW_EMAIL);
-  if (user && !isMetaReviewUser(user)) {
-    // An existing login that isn't the Meta review account: never take it over.
-    fail(`${META_REVIEW_EMAIL} belongs to a login without the meta_review claim — not touching it. Check it by hand.`);
+  if (!user) user = await findUserByEmail(svc, who.email);
+  if (user && reviewKindOf(user) !== kind) {
+    // An existing login that isn't this review account: never take it over.
+    fail(`${who.email} belongs to a login without the ${claim} claim — not touching it. Check it by hand.`);
   }
-  // Never the read-only demo's or the filming account's login.
-  if (user && rows.some((r) => r.user_id === user!.id && !isMetaReviewRow(r))) fail("That login is another demo account — refusing.");
+  // Never the read-only demo's, the filming account's or the other review account's login.
+  if (user && rows.some((r) => r.user_id === user!.id && reviewKindOfRow(r) !== kind)) fail("That login is another demo account — refusing.");
 
-  const appMeta = { demo: true, demo_rw: false, meta_review: true };
-  const userMeta = { role: "broker", first_name: META_REVIEW_FIRST_NAME, last_name: META_REVIEW_LAST_NAME };
+  const appMeta: Record<string, boolean> = { demo: true, demo_rw: false };
+  REVIEW_KINDS.forEach((k) => { appMeta[REVIEW_CLAIM[k]] = k === kind; });
+  const userMeta = { role: "broker", first_name: who.firstName, last_name: who.lastName };
   if (!user) {
     const { data, error } = await svc.auth.admin.createUser({
-      email: META_REVIEW_EMAIL, password, email_confirm: true, app_metadata: appMeta, user_metadata: userMeta,
+      email: who.email, password, email_confirm: true, app_metadata: appMeta, user_metadata: userMeta,
     });
     if (error || !data?.user) fail(`createUser: ${error?.message ?? "no user returned"}`);
     user = data.user;
@@ -107,7 +112,7 @@ async function ensureUser(svc: SupabaseClient, password: string, step: Step): Pr
     step("Found the existing login.");
   }
   const { data: upd, error: upErr } = await svc.auth.admin.updateUserById(user.id, {
-    email: META_REVIEW_EMAIL,
+    email: who.email,
     email_confirm: true,
     password,
     app_metadata: { ...(user.app_metadata ?? {}), ...appMeta },
@@ -115,7 +120,7 @@ async function ensureUser(svc: SupabaseClient, password: string, step: Step): Pr
     ban_duration: "none",
   });
   if (upErr || !upd?.user) fail(`updateUserById: ${upErr?.message ?? "no user returned"}`);
-  if (!isMetaReviewUser(upd.user) || !isDemoUser(upd.user)) fail("The login didn't keep the claims — stopping.");
+  if (reviewKindOf(upd.user) !== kind || !isDemoUser(upd.user)) fail("The login didn't keep the claims — stopping.");
   try {
     const { data: factors } = await svc.auth.admin.mfa.listFactors({ userId: user.id });
     for (const f of factors?.factors ?? []) {
@@ -123,20 +128,21 @@ async function ensureUser(svc: SupabaseClient, password: string, step: Step): Pr
       step("Removed an MFA factor someone added.");
     }
   } catch { /* MFA not enabled on the project */ }
-  step("Email, password and claims set (demo, meta_review; not demo_rw).");
+  step(`Email, password and claims set (demo, ${claim}; not demo_rw).`);
   return upd.user;
 }
 
 // ─── 2–3. profile, subscription, demo_accounts ──────────────────────────────
 
-async function ensureProfile(svc: SupabaseClient, userId: string, sourceListingId: string, step: Step): Promise<void> {
+async function ensureProfile(svc: SupabaseClient, kind: ReviewKind, userId: string, sourceListingId: string, step: Step): Promise<void> {
+  const who = REVIEW_ACCOUNTS[kind];
   const { data: prof } = await svc.from("profiles").select("welcomed_at").eq("id", userId).maybeSingle();
   const { error: pErr } = await svc.from("profiles").upsert({
     id: userId,
     role: "broker",
-    first_name: META_REVIEW_FIRST_NAME,
-    last_name: META_REVIEW_LAST_NAME,
-    display_email: META_REVIEW_EMAIL,
+    first_name: who.firstName,
+    last_name: who.lastName,
+    display_email: who.email,
     email_opt_out: true,
     notify_on_view: false,
     // No office: the Publish panel would otherwise offer office Pages.
@@ -146,14 +152,14 @@ async function ensureProfile(svc: SupabaseClient, userId: string, sourceListingI
     welcomed_at: (prof?.welcomed_at as string | null) ?? new Date().toISOString(),
   }, { onConflict: "id" });
   if (pErr) fail(`profiles: ${pErr.message}`);
-  const { error: bdErr } = await svc.from("broker_details").upsert({ id: userId, brokerage_name: META_REVIEW_COMPANY }, { onConflict: "id" });
+  const { error: bdErr } = await svc.from("broker_details").upsert({ id: userId, brokerage_name: who.company }, { onConflict: "id" });
   if (bdErr) step(`broker_details not saved (${bdErr.message}) — the account shows no company.`);
   // Comped: active with no Stripe subscription (isComped) — no trial banner, no billing.
   const { error: sErr } = await svc.from("subscriptions")
     .upsert({ broker_id: userId, status: "active", stripe_subscription_id: null, stripe_price_id: null, current_period_end: null }, { onConflict: "broker_id" });
   if (sErr) fail(`subscriptions: ${sErr.message}`);
 
-  const row = { user_id: userId, email: META_REVIEW_EMAIL, writable: false, source_listing_id: sourceListingId, updated_at: new Date().toISOString() };
+  const row = { user_id: userId, email: who.email, writable: false, source_listing_id: sourceListingId, updated_at: new Date().toISOString() };
   let { error: aErr } = await svc.from("demo_accounts").upsert(row, { onConflict: "user_id" });
   if (aErr && /writable/i.test(aErr.message)) {
     const { writable: _w, ...rest } = row; void _w;
@@ -168,7 +174,7 @@ async function ensureProfile(svc: SupabaseClient, userId: string, sourceListingI
 const LISTING_COPY_KEYS = ["vessel_type", "year", "length_ft", "beam_ft", "draft_ft", "staterooms", "heads", "engines", "fuel_type", "hero_fit"];
 
 async function ensureListing(svc: SupabaseClient, userId: string, sourceId: string, step: Step): Promise<string> {
-  const { data: own } = await svc.from("listings").select("id").eq("broker_id", userId).eq("vessel_name", META_REVIEW_LISTING_NAME)
+  const { data: own } = await svc.from("listings").select("id").eq("broker_id", userId).eq("vessel_name", REVIEW_LISTING_NAME)
     .order("created_at", { ascending: true }).limit(1);
   let listingId = ((own ?? []) as { id: string }[])[0]?.id ?? null;
   const privateFlags: Record<string, unknown> = {
@@ -182,7 +188,7 @@ async function ensureListing(svc: SupabaseClient, userId: string, sourceId: stri
     if (error || !src) fail(`The read-only demo's boat (${sourceId}) wasn't found — run demo_seed first.`);
     const copy: Record<string, unknown> = {};
     LISTING_COPY_KEYS.forEach((k) => { if (Object.prototype.hasOwnProperty.call(src, k)) copy[k] = (src as Record<string, unknown>)[k]; });
-    let attempt: Record<string, unknown> = { ...copy, ...privateFlags, broker_id: userId, vessel_name: META_REVIEW_LISTING_NAME };
+    let attempt: Record<string, unknown> = { ...copy, ...privateFlags, broker_id: userId, vessel_name: REVIEW_LISTING_NAME };
     for (let i = 0; i < 10 && !listingId; i++) {
       const { data, error: insErr } = await svc.from("listings").insert(attempt).select("id").single();
       if (!insErr && data) { listingId = data.id as string; break; }
@@ -198,7 +204,7 @@ async function ensureListing(svc: SupabaseClient, userId: string, sourceId: stri
       fail(`listing: ${msg}`);
     }
     if (!listingId) fail("listing: too many retries");
-    step(`Listing "${META_REVIEW_LISTING_NAME}" created.`);
+    step(`Listing "${REVIEW_LISTING_NAME}" created.`);
   } else {
     // Re-assert private (drop columns this database doesn't have).
     let patch = { ...privateFlags };
@@ -212,7 +218,7 @@ async function ensureListing(svc: SupabaseClient, userId: string, sourceId: stri
       delete next[name];
       patch = next;
     }
-    step(`Listing "${META_REVIEW_LISTING_NAME}" found; kept private.`);
+    step(`Listing "${REVIEW_LISTING_NAME}" found; kept private.`);
   }
   await svc.from("demo_accounts").update({ listing_id: listingId, updated_at: new Date().toISOString() }).eq("user_id", userId);
   return listingId;
@@ -305,10 +311,11 @@ async function ensureReel(svc: SupabaseClient, userId: string, listingId: string
 
 // ─── all five steps ─────────────────────────────────────────────────────────
 
-export type MetaReviewSeedResult = { userId: string; listingId: string; reelJobId: string; steps: string[]; reelBytes: number | null };
+export type ReviewSeedResult = { userId: string; listingId: string; reelJobId: string; steps: string[]; reelBytes: number | null };
 
 /** Runs every step. Throws an Error with a plain message when it has to stop. */
-export async function seedMetaReviewAccount(opts: {
+export async function seedReviewAccount(opts: {
+  kind: ReviewKind;
   svc: SupabaseClient;
   password: string;
   reelKey: string;
@@ -318,10 +325,10 @@ export async function seedMetaReviewAccount(opts: {
   signOut?: boolean;
   /** Called with each step as it finishes. */
   log?: (step: string) => void;
-}): Promise<MetaReviewSeedResult> {
-  const { svc, password, reelKey } = opts;
-  const photos = opts.photos ?? META_REVIEW_DEFAULT_PHOTOS;
-  const period = opts.period ?? META_REVIEW_DEFAULT_PERIOD;
+}): Promise<ReviewSeedResult> {
+  const { kind, svc, password, reelKey } = opts;
+  const photos = opts.photos ?? REVIEW_DEFAULT_PHOTOS;
+  const period = opts.period ?? REVIEW_DEFAULT_PERIOD;
   const problems = inputProblems({ password, reelKey, photos, period });
   if (problems.length) fail(problems.join(" "));
 
@@ -330,11 +337,11 @@ export async function seedMetaReviewAccount(opts: {
 
   const rows = await readDemoAccountRows(svc);
   if (rows === null) fail("demo_accounts is missing — apply migration 20261110_demo_link.sql first.");
-  const demo = rows.filter((r) => !r.writable && !isMetaReviewRow(r))[0];
+  const demo = rows.filter((r) => !r.writable && !reviewKindOfRow(r))[0];
   if (!demo?.listing_id) fail("The read-only demo has no sample boat — run demo_seed first (its photos are copied from there).");
 
-  const user = await ensureUser(svc, password, step);
-  await ensureProfile(svc, user.id, demo.listing_id, step);
+  const user = await ensureUser(svc, kind, password, step);
+  await ensureProfile(svc, kind, user.id, demo.listing_id, step);
   const listingId = await ensureListing(svc, user.id, demo.listing_id, step);
   await ensurePhotos(svc, user.id, listingId, demo.listing_id, photos, step);
   const reel = await ensureReel(svc, user.id, listingId, reelKey, period, step);
@@ -348,20 +355,21 @@ export async function seedMetaReviewAccount(opts: {
 
 // ─── what's there now (read only) ───────────────────────────────────────────
 
-export type MetaReviewState = { exists: boolean; email: string; hasListing: boolean; hasReel: boolean; reelKey: string | null };
+export type ReviewState = { exists: boolean; email: string; hasListing: boolean; hasReel: boolean; reelKey: string | null };
 
 /** Looks the account up the way the seed does. Reads only; throws on a database error. */
-export async function readMetaReviewState(svc: SupabaseClient): Promise<MetaReviewState> {
-  const state: MetaReviewState = { exists: false, email: META_REVIEW_EMAIL, hasListing: false, hasReel: false, reelKey: null };
-  const mine = ((await readDemoAccountRows(svc)) ?? []).filter((r) => isMetaReviewRow(r))[0];
+export async function readReviewState(svc: SupabaseClient, kind: ReviewKind): Promise<ReviewState> {
+  const who = REVIEW_ACCOUNTS[kind];
+  const state: ReviewState = { exists: false, email: who.email, hasListing: false, hasReel: false, reelKey: null };
+  const mine = ((await readDemoAccountRows(svc)) ?? []).filter((r) => reviewKindOfRow(r) === kind)[0];
   let user: User | null = null;
   if (mine) user = (await svc.auth.admin.getUserById(mine.user_id)).data?.user ?? null;
-  if (!user) user = await findUserByEmail(svc, META_REVIEW_EMAIL);
-  if (!user || !isMetaReviewUser(user)) return state;
+  if (!user) user = await findUserByEmail(svc, who.email);
+  if (!user || reviewKindOf(user) !== kind) return state;
   state.exists = true;
 
   const { data: listings, error: lErr } = await svc.from("listings").select("id").eq("broker_id", user.id)
-    .eq("vessel_name", META_REVIEW_LISTING_NAME).order("created_at", { ascending: true }).limit(1);
+    .eq("vessel_name", REVIEW_LISTING_NAME).order("created_at", { ascending: true }).limit(1);
   if (lErr) fail(`listing: ${lErr.message}`);
   const listingId = ((listings ?? []) as { id: string }[])[0]?.id;
   if (!listingId) return state;

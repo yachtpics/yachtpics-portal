@@ -8,7 +8,7 @@ import {
   createInstagramReelContainer, facebookPermalink, facebookVideoStatus, publishFacebookReel,
   publishInstagramContainer, setFacebookVideoThumbnail, waitForInstagramContainer,
 } from "./publish";
-import { isDemoUser, isMetaReviewUser } from "@/lib/demo";
+import { isDemoUser, reviewKindOf, type ReviewKind } from "@/lib/demo";
 import { socialAccess } from "./access";
 
 /**
@@ -23,23 +23,24 @@ export function serviceClient(): SupabaseClient {
 }
 
 /**
- * `metaReview` — the Meta review account (src/lib/demo.ts) on a route that
- * opted in with { allowMetaReview: true }. It is never an admin. Routes that
+ * `review` — a review account (src/lib/demo.ts) on a route that opted its
+ * kind in with { allowReview: [...] }. It is never an admin. Routes that
  * see it scope everything to the account's own rows (they already do for any
  * non-admin) and must not offer scheduling.
  */
-export type SocialViewer = { userId: string; isAdmin: boolean; allowed: boolean; demo: boolean; metaReview: boolean; svc: SupabaseClient };
+export type SocialViewer = { userId: string; isAdmin: boolean; allowed: boolean; demo: boolean; review: ReviewKind | null; svc: SupabaseClient };
 
 /**
  * The signed-in viewer and whether Social accounts is open to them. null = not signed in.
  *
- * `allowMetaReview: true` — pass it ONLY on the routes in META_REVIEW_ALLOW
+ * `allowReview: ["meta"]` — pass it ONLY on the routes in META_REVIEW_ALLOW
  * (src/lib/demo.ts). Then, and only then, the Meta review account (verified
  * here from getUser(), never from anything the browser sends) is `allowed`
  * when Meta is configured, as a plain broker of its own rows. Without it the
- * account is refused like any read-only demo.
+ * account is refused like any read-only demo. The Google review account is
+ * never `allowed` here (no Facebook / Instagram), whatever is passed.
  */
-export async function socialViewer(opts: { allowMetaReview?: boolean } = {}): Promise<SocialViewer | null> {
+export async function socialViewer(opts: { allowReview?: readonly ReviewKind[] } = {}): Promise<SocialViewer | null> {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -47,10 +48,10 @@ export async function socialViewer(opts: { allowMetaReview?: boolean } = {}): Pr
   const { data: me } = await svc.from("profiles").select("role").eq("id", user.id).maybeSingle();
   const demo = isDemoUser(user);
   const a = socialAccess({
-    metaConfigured: metaAppIdConfigured(), demo, metaReviewUser: isMetaReviewUser(user),
-    role: (me?.role as string | null | undefined) ?? null, allowMetaReview: !!opts.allowMetaReview,
+    metaConfigured: metaAppIdConfigured(), demo, reviewUser: reviewKindOf(user),
+    role: (me?.role as string | null | undefined) ?? null, allowReview: opts.allowReview ?? [],
   });
-  return { userId: user.id, isAdmin: a.isAdmin, allowed: a.allowed, demo, metaReview: a.metaReview, svc };
+  return { userId: user.id, isAdmin: a.isAdmin, allowed: a.allowed, demo, review: a.review, svc };
 }
 
 /** Columns safe to send to a browser — never page_token_enc. */

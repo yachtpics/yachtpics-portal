@@ -6,7 +6,7 @@ import { ANGLE_LABEL, loadReelServiceEnrolment, plannedListingIds, type ReelServ
 import { paidReelServiceBrokerIds } from "@/lib/brokerAccess";
 import ReelList, { type DeliveredReel } from "./ReelList";
 import { REEL_SERVICE_PRICE } from "@/lib/plans";
-import { isMetaReviewUser } from "@/lib/demo";
+import { reviewKindOf } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +27,11 @@ export default async function YourReelsPage() {
   const svc = createServiceClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   const { data: me } = await svc.from("profiles").select("role").eq("id", user.id).maybeSingle();
   const role = me?.role ?? "broker";
-  // The Meta review account (Meta's App Review, src/lib/demo.ts) gets a
+  // A review account (Meta's or Google's reviewers, src/lib/demo.ts) gets a
   // Publish button on its own sample reel; nobody else does here (brokers wait
   // for PUBLISH_FOR_BROKERS). Showing it decides nothing: /api/publish* check
   // the verified user again.
-  const metaReview = isMetaReviewUser(user) && role === "broker";
+  const review = !!reviewKindOf(user) && role === "broker";
 
   let brokerIds: string[] | null = [user.id];
   if (role === "assistant") {
@@ -119,7 +119,7 @@ export default async function YourReelsPage() {
           {" "}Add a boat (${REEL_SERVICE_PRICE}/mo) or cancel one from the boat&rsquo;s page &mdash; or <a href="/dashboard/reel-service" className="text-accent-700 hover:underline">pick a boat here</a>.
         </p>
       )}
-      <ReelList reels={reels} publish={metaReview} />
+      <ReelList reels={reels} publish={review} />
     </div>
   );
 }

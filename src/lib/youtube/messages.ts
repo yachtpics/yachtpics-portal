@@ -18,6 +18,8 @@ export const YOUTUBE_CONNECT_ERRORS: Record<string, string> = {
   save: "Couldn't save the channel. Try again.",
   // Brokers' own channels (/api/youtube/*, Publish panel, Dec 1).
   not_open: "Connecting a YouTube channel here isn't open yet.",
+  // The Google review account.
+  one_channel: "This account connects one YouTube channel at a time. Disconnect the channel below, then connect yours.",
   admin: "YachtPics channels are connected in Admin → YouTube.",
 };
 

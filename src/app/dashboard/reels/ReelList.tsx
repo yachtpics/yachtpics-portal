@@ -20,7 +20,7 @@ async function freshLinks(id: string): Promise<{ url: string; downloadUrl: strin
 }
 
 /**
- * `publish` — only for the Meta review account (Meta's App Review; set by the
+ * `publish` — only for the review accounts (Meta's and Google's reviewers; set by the
  * page from the verified user): a Publish button that opens the Publish panel
  * for this reel, and no caption Rewrite / Change (that account can't save).
  */

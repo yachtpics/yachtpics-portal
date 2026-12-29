@@ -61,21 +61,24 @@ export const FILMING_MAX_PHOTOS = 300;
 export const FILMING_MAX_BYTES = 5 * 1024 * 1024 * 1024;
 
 /**
- * The META REVIEW account (Dec 21, 2026) — the login Meta's App Review
- * reviewers use. A read-only demo account (`{ demo: true, meta_review: true }`,
- * never demo_rw) seeded by scripts/meta_review_seed.ts, with one narrow
- * exception: META_REVIEW_ALLOW below. See docs/meta-setup.md, "Meta review
- * account".
+ * The REVIEW accounts — the logins outside reviewers use to test one connection:
+ *   meta    Meta's App Review (Dec 21, 2026)      docs/meta-setup.md, "Meta review account"
+ *   google  Google's OAuth verification (Dec 28)  docs/meta-setup.md, "Google review account"
+ * Each is a read-only demo account ({ demo: true, <claim>: true }, never
+ * demo_rw) seeded by src/lib/metaReview/seed.ts, with one narrow exception:
+ * its own allowlist below (META_REVIEW_ALLOW / GOOGLE_REVIEW_ALLOW). Neither
+ * gets anything on the other's list. REVIEW_ACCOUNTS (below the lists) is the
+ * one place that says who each account is.
  */
-export const META_REVIEW_EMAIL = "meta-review@yachtpics.com";
-export const META_REVIEW_FIRST_NAME = "Meta";
-export const META_REVIEW_LAST_NAME = "Reviewer";
-export const META_REVIEW_COMPANY = "Sample Brokerage";
-export const META_REVIEW_LISTING_NAME = "Sample Yacht";
-/** The Meta review account's banner line. */
-export const META_REVIEW_BANNER_TEXT = "Meta review account. Connect a Facebook Page and publish the sample reel.";
-/** Toast for a refused action on the Meta review account (same 403 body as the demo's). */
-export const META_REVIEW_BLOCKED_MESSAGE = "That's switched off on the Meta review account.";
+export const REVIEW_KINDS = ["meta", "google"] as const;
+export type ReviewKind = (typeof REVIEW_KINDS)[number];
+export function isReviewKind(x: unknown): x is ReviewKind {
+  return typeof x === "string" && (REVIEW_KINDS as readonly string[]).indexOf(x) >= 0;
+}
+/** The app_metadata key that marks each account. */
+export const REVIEW_CLAIM: Record<ReviewKind, "meta_review" | "google_review"> = { meta: "meta_review", google: "google_review" };
+/** The sample boat both accounts show (each has its own copy). */
+export const REVIEW_LISTING_NAME = "Sample Yacht";
 
 /** Where "Request access →" goes — the same place /see's button links. */
 export const DEMO_REQUEST_ACCESS_PATH = "/auth/signup";
@@ -97,22 +100,34 @@ export function isWritableDemoUser(user: { app_metadata?: Record<string, unknown
 }
 
 /**
- * True for the META REVIEW account: the demo claim AND `meta_review === true`,
- * and NOT the writable demo (a user carrying both is treated as neither
- * exception: still a demo, refused by both allowlists' guards). Server code
- * must only trust this on a user from getUser() (verified).
+ * Which review account an app_metadata object belongs to, or null: the demo
+ * claim, NOT the writable demo, and exactly ONE review claim. Anything mixed
+ * (demo_rw + a review claim, or both review claims) is no exception at all:
+ * still a demo, refused by every allowlist's guard.
  */
-export function isMetaReviewUser(user: { app_metadata?: Record<string, unknown> | null } | null | undefined): boolean {
-  return isDemoUser(user) && !isWritableDemoUser(user) && !!user && !!user.app_metadata && user.app_metadata.meta_review === true;
+function reviewKindOfMetadata(meta: Record<string, unknown> | null | undefined): ReviewKind | null {
+  if (!meta || meta.demo !== true || meta.demo_rw === true) return null;
+  const hits = REVIEW_KINDS.filter((k) => meta[REVIEW_CLAIM[k]] === true);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/**
+ * Which review account this user is ("meta" / "google"), or null for everyone
+ * else. Server code must only trust this on a user from getUser() (verified).
+ */
+export function reviewKindOf(user: { app_metadata?: Record<string, unknown> | null } | null | undefined): ReviewKind | null {
+  return user ? reviewKindOfMetadata(user.app_metadata) : null;
 }
 
 /**
  * The demo claims from an access token's PAYLOAD, without verifying the
  * signature. Malformed → all false. Edge-safe (atob + TextDecoder only).
- * `metaReview` follows isMetaReviewUser (never together with demoRw).
+ * `review` follows reviewKindOf (never together with demoRw).
  */
-export function accessTokenDemoClaims(token: string | null | undefined): { demo: boolean; demoRw: boolean; metaReview: boolean } {
-  const none = { demo: false, demoRw: false, metaReview: false };
+export type DemoClaims = { demo: boolean; demoRw: boolean; review: ReviewKind | null };
+export const NO_DEMO_CLAIMS: DemoClaims = { demo: false, demoRw: false, review: null };
+export function accessTokenDemoClaims(token: string | null | undefined): DemoClaims {
+  const none = NO_DEMO_CLAIMS;
   if (!token || typeof token !== "string") return none;
   const parts = token.split(".");
   if (parts.length !== 3) return none;
@@ -122,10 +137,10 @@ export function accessTokenDemoClaims(token: string | null | undefined): { demo:
     const bin = atob(padded);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const payload = JSON.parse(new TextDecoder().decode(bytes)) as { app_metadata?: { demo?: unknown; demo_rw?: unknown; meta_review?: unknown } };
-    const demo = !!payload && !!payload.app_metadata && payload.app_metadata.demo === true;
-    const demoRw = demo && payload.app_metadata!.demo_rw === true;
-    return { demo, demoRw, metaReview: demo && !demoRw && payload.app_metadata!.meta_review === true };
+    const payload = JSON.parse(new TextDecoder().decode(bytes)) as { app_metadata?: Record<string, unknown> };
+    const meta = payload ? payload.app_metadata : null;
+    const demo = !!meta && meta.demo === true;
+    return { demo, demoRw: demo && meta!.demo_rw === true, review: reviewKindOfMetadata(meta) };
   } catch {
     return none;
   }
@@ -230,9 +245,9 @@ export function demoRwAllowed(pathname: string, method: string): boolean {
  *      the meta_review claim (not a grant: the route verifies the user);
  *   2. RLS is untouched — every write here goes through the service role
  *      inside the route, after layer 3;
- *   3. each route opts in explicitly: socialViewer({ allowMetaReview: true }) /
- *      publishViewer({ allowMetaReview: true }) / demoGuard(user,
- *      { allowMetaReview: true }). Every other route keeps the default and
+ *   3. each route opts in explicitly: socialViewer({ allowReview: ["meta"] }) /
+ *      publishViewer({ allowReview: [..., "meta"] }) / demoGuard(user,
+ *      { allowReview: [..., "meta"] }). Every other route keeps the default and
  *      refuses the account like any read-only demo.
  * GET entries are listed too: the middleware never blocks a GET, but these
  * are the only GET routes that open anything to the account (every other
@@ -253,9 +268,69 @@ export const META_REVIEW_ALLOW: { pattern: RegExp; methods: string[]; why: strin
   { pattern: /^\/api\/publish\/status$/, methods: ["GET"], why: "the dialog's status poll (moves an Instagram reel on while it processes)" },
 ];
 
-export function metaReviewAllowed(pathname: string, method: string): boolean {
+/**
+ * The ONLY /api endpoints the GOOGLE REVIEW account may use beyond what every
+ * read-only demo may (Dec 28, 2026): connect ONE YouTube channel of its own
+ * through Google's real consent screen, upload its own sample reel to it
+ * ("post now" only), watch the status, disconnect. Same three layers and same
+ * rules as META_REVIEW_ALLOW; the routes opt in with "google" in allowReview,
+ * and the /api/youtube/* ones through brokerYouTubeGate({ allowReview: ["google"] }).
+ *
+ * Deliberately NOT here: everything Facebook / Instagram, every
+ * /api/admin/youtube/* route (the YachtPics channels), everything else.
+ */
+export const GOOGLE_REVIEW_ALLOW: { pattern: RegExp; methods: string[]; why: string }[] = [
+  { pattern: /^\/api\/youtube\/connect$/, methods: ["GET"], why: "start Connect a YouTube channel (state cookie, then Google's consent screen)" },
+  { pattern: /^\/api\/youtube\/callback$/, methods: ["GET"], why: "Google's OAuth callback (saves the channel under this account, tokens sealed)" },
+  { pattern: /^\/api\/youtube\/channels$/, methods: ["GET", "DELETE"], why: "show its own connected channel; disconnect it (revokes Google's permission)" },
+  { pattern: /^\/api\/publish\/targets$/, methods: ["GET"], why: "where to publish: its own YouTube channel only, own delivered sample reel only" },
+  { pattern: /^\/api\/publish$/, methods: ["POST"], why: "upload own sample reel to its own YouTube channel, now only" },
+  { pattern: /^\/api\/publish\/status$/, methods: ["GET"], why: "the dialog's status poll (upload progress and the YouTube link)" },
+];
+
+/** Who each review account is, what it says on screen and what it may reach. */
+export type ReviewAccount = {
+  /** "Meta review account" */
+  label: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  company: string;
+  bannerText: string;
+  /** The banner's link to Profile → Social accounts (the other link is Your reels). */
+  connectLabel: string;
+  /** Toast for a refused action (same 403 body as the demo's). */
+  blockedMessage: string;
+  allow: { pattern: RegExp; methods: string[]; why: string }[];
+};
+export const REVIEW_ACCOUNTS: Record<ReviewKind, ReviewAccount> = {
+  meta: {
+    label: "Meta review account",
+    email: "meta-review@yachtpics.com",
+    firstName: "Meta",
+    lastName: "Reviewer",
+    company: "Sample Brokerage",
+    bannerText: "Meta review account. Connect a Facebook Page and publish the sample reel.",
+    connectLabel: "Social accounts",
+    blockedMessage: "That's switched off on the Meta review account.",
+    allow: META_REVIEW_ALLOW,
+  },
+  google: {
+    label: "Google review account",
+    email: "google-review@yachtpics.com",
+    firstName: "Google",
+    lastName: "Reviewer",
+    company: "Sample Brokerage",
+    bannerText: "Google review account. Connect a YouTube channel, then upload the sample reel to it.",
+    connectLabel: "Connect YouTube",
+    blockedMessage: "That's switched off on the Google review account.",
+    allow: GOOGLE_REVIEW_ALLOW,
+  },
+};
+
+export function reviewAllowed(kind: ReviewKind, pathname: string, method: string): boolean {
   const m = method.toUpperCase();
-  return META_REVIEW_ALLOW.some((a) => a.methods.indexOf(m) >= 0 && a.pattern.test(pathname));
+  return REVIEW_ACCOUNTS[kind].allow.some((a) => a.methods.indexOf(m) >= 0 && a.pattern.test(pathname));
 }
 
 /**
@@ -265,7 +340,7 @@ export function metaReviewAllowed(pathname: string, method: string): boolean {
  * may; a demo session's write may only reach /api paths on its allowlists.
  */
 export function demoApiRequestAllowed(
-  claims: { demo: boolean; demoRw: boolean; metaReview: boolean },
+  claims: DemoClaims,
   pathname: string,
   method: string
 ): boolean {
@@ -275,6 +350,6 @@ export function demoApiRequestAllowed(
   if (!pathname.startsWith("/api/")) return false;
   if (demoPostAllowed(pathname)) return true;
   if (claims.demoRw && demoRwAllowed(pathname, m)) return true;
-  if (claims.metaReview && !claims.demoRw && metaReviewAllowed(pathname, m)) return true;
+  if (claims.review && !claims.demoRw && reviewAllowed(claims.review, pathname, m)) return true;
   return false;
 }

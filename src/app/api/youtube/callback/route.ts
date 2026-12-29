@@ -4,7 +4,7 @@ import { sealYouTubeToken } from "@/lib/youtube/crypto";
 import { exchangeCode, myChannel } from "@/lib/youtube/google";
 import { YOUTUBE_STATE_COOKIE, verifyState } from "@/lib/youtube/oauthState";
 import { isMissingYouTubeSchema, youtubeSiteOrigin } from "@/lib/youtube/server";
-import { brokerYouTubeGate } from "@/lib/publish/server";
+import { brokerYouTubeGate, otherReviewChannel } from "@/lib/publish/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +32,8 @@ export async function GET(req: NextRequest) {
     return res;
   };
 
-  const gate = await brokerYouTubeGate();
+  // Google review account: opted in (GOOGLE_REVIEW_ALLOW, src/lib/demo.ts).
+  const gate = await brokerYouTubeGate({ allowReview: ["google"] });
   if (!gate.ok) {
     if (gate.code === "signin") return NextResponse.redirect(new URL("/auth/login", origin));
     if (gate.response) return gate.response;
@@ -55,6 +56,11 @@ export async function GET(req: NextRequest) {
 
   const ch = await myChannel(t.access_token);
   if (!ch.channel) return done(ch.status === 200 ? "no_channel" : "channel_read");
+
+  // The Google review account keeps one channel. The new sign-in is dropped, not
+  // revoked: revoking would also end the connected channel's permission when both
+  // belong to the same Google account.
+  if (await otherReviewChannel(v, ch.channel.id)) return done("one_channel");
 
   const svc = v.svc;
   const { data: existing, error: readErr } = await svc

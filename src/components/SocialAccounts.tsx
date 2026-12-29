@@ -15,13 +15,14 @@ import { youtubeConnectError } from "@/lib/youtube/messages";
  * with Connect a YouTube channel. Shown only when GET /api/youtube/channels
  * says it is open (PUBLISH_FOR_BROKERS, Google set up, migration 20261201);
  * admins connect the YachtPics channels in Admin → YouTube instead, so for
- * them this part stays hidden. Today it renders nothing for anyone.
+ * them this part stays hidden. Today it shows only to the Google review
+ * account (src/lib/demo.ts), which connects one channel at a time.
  */
 
 type Connection = { id: string; page_id: string; page_name: string | null; ig_user_id: string | null; ig_username: string | null; connected_at: string };
 type PendingPage = { id: string; name: string; ig_user_id: string | null; ig_username: string | null; connected: boolean };
 type YouTubeChannel = { id: string; title: string | null; handle: string | null; thumbnailUrl: string | null; needsReconnect: boolean; scope: "mine" | "office" };
-type YouTubeState = { open: boolean; channels: YouTubeChannel[]; error?: string };
+type YouTubeState = { open: boolean; channels: YouTubeChannel[]; error?: string; /** Google review account: a single channel. */ oneAtATime?: boolean };
 
 type State = {
   configured: boolean; allowed: boolean; isAdmin: boolean; missing?: string[];
@@ -240,10 +241,16 @@ export default function SocialAccounts() {
               ))}
             </ul>
           )}
+          {yt.oneAtATime && yt.channels.length > 0 ? (
+            <p className="text-ink-500 text-xs">This account connects one channel at a time. To use a different one, disconnect this channel first.</p>
+          ) : (
+          <>
           <a href="/api/youtube/connect" className="inline-flex items-center gap-2 bg-ink-900 hover:bg-ink-800 text-white text-sm font-semibold px-4 py-2.5 rounded-ctl transition-colors duration-fast ease-quiet">
             {yt.channels.some((c) => c.scope === "mine") ? "Connect another YouTube channel" : "Connect a YouTube channel"}
           </a>
           <p className="text-ink-500 text-xs mt-2">Google asks which account and channel to use. One sign-in connects one channel.</p>
+          </>
+          )}
           <p className="text-ink-500 text-xs mt-2">
             By connecting a channel you agree to the{" "}
             <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" className="underline">YouTube Terms of Service</a>.

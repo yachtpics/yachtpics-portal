@@ -11,7 +11,7 @@ export default function Home() {
       {/* Header */}
       <header className="relative border-b border-hairline-inverse-soft px-6 sm:px-8 py-5 flex items-center justify-between gap-4">
         <span className="text-white text-lg font-light uppercase tracking-caps-wide leading-none">
-          YachtPics
+          YachtPics <span className="text-accent-300/90">Portal</span>
         </span>
         <Link
           href="/auth/login"
@@ -89,7 +89,7 @@ export default function Home() {
           </a>{" "}
           ·{" "}
           <Link href="/privacy" className="hover:text-ink-300 transition-colors duration-fast">
-            Privacy
+            Privacy Policy
           </Link>
         </p>
       </footer>

@@ -10,14 +10,15 @@
  */
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEMO_BLOCK_HEADER, DEMO_READ_ONLY_MESSAGE, META_REVIEW_EMAIL, isDemoUser, isMetaReviewUser, isWritableDemoUser } from "@/lib/demo";
+import { DEMO_BLOCK_HEADER, DEMO_READ_ONLY_MESSAGE, REVIEW_ACCOUNTS, REVIEW_KINDS, isDemoUser, isWritableDemoUser, reviewKindOf, type ReviewKind } from "@/lib/demo";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 
-export { isDemoUser, isMetaReviewUser, isWritableDemoUser };
+export { isDemoUser, isWritableDemoUser };
 
-/** The Meta review account's demo_accounts row (its email is written only by src/lib/metaReview/seed.ts). */
-export function isMetaReviewRow(row: { email: string | null } | null | undefined): boolean {
-  return !!row && (row.email ?? "").toLowerCase() === META_REVIEW_EMAIL;
+/** Which review account a demo_accounts row is, or null (its email is written only by src/lib/metaReview/seed.ts). */
+export function reviewKindOfRow(row: { email: string | null } | null | undefined): ReviewKind | null {
+  const email = (row?.email ?? "").toLowerCase();
+  return REVIEW_KINDS.filter((k) => REVIEW_ACCOUNTS[k].email === email)[0] ?? null;
 }
 
 /** The 403 every demo guard answers with (same body as the middleware's). */
@@ -36,17 +37,19 @@ export function demoForbidden(): NextResponse {
  * DEMO_RW_ALLOW (src/lib/demo.ts), and pair it with demoRwOwnListing() where
  * the route acts on a listing. The default keeps refusing both kinds.
  *
- * `allowMetaReview: true` lets the META REVIEW account (app_metadata.meta_review)
- * through — pass it ONLY on the routes listed in META_REVIEW_ALLOW
- * (src/lib/demo.ts), which then scope everything to the account's own rows.
+ * `allowReview: ["meta"]` / `["google"]` lets that REVIEW account through —
+ * name a kind ONLY on the routes on its own allowlist (META_REVIEW_ALLOW /
+ * GOOGLE_REVIEW_ALLOW, src/lib/demo.ts), which then scope everything to the
+ * account's own rows.
  */
 export function demoGuard(
   user: { app_metadata?: Record<string, unknown> | null } | null | undefined,
-  opts: { allowWritableDemo?: boolean; allowMetaReview?: boolean } = {}
+  opts: { allowWritableDemo?: boolean; allowReview?: readonly ReviewKind[] } = {}
 ): NextResponse | null {
   if (!isDemoUser(user)) return null;
   if (opts.allowWritableDemo && isWritableDemoUser(user)) return null;
-  if (opts.allowMetaReview && isMetaReviewUser(user)) return null;
+  const review = reviewKindOf(user);
+  if (review && opts.allowReview && opts.allowReview.indexOf(review) >= 0) return null;
   return demoForbidden();
 }
 

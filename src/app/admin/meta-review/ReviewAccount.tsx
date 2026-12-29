@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button, Input, Label } from "@/components/ui";
+import type { ReviewKind } from "@/lib/demo";
 
 const ENDPOINT = "/api/admin/meta-review/seed";
 
 type State = { exists: boolean; email: string; hasListing: boolean; hasReel: boolean; reelKey: string | null };
 type SeedAnswer = { ok?: boolean; error?: string; email?: string; steps?: string[]; reelBytes?: number | null };
 
-export default function MetaReviewAccount() {
+/** One review account: what exists now, and the form that creates or resets it. */
+export default function ReviewAccount({ kind, giveTo }: { kind: ReviewKind; giveTo: string }) {
   const [state, setState] = useState<State | null>(null);
   const [stateError, setStateError] = useState<string | null>(null);
   const [reelKey, setReelKey] = useState("");
@@ -21,7 +23,7 @@ export default function MetaReviewAccount() {
   const load = useCallback(async () => {
     setStateError(null);
     try {
-      const res = await fetch(ENDPOINT, { cache: "no-store" });
+      const res = await fetch(`${ENDPOINT}?kind=${kind}`, { cache: "no-store" });
       const data = (await res.json()) as State & { error?: string };
       if (!res.ok) throw new Error(data.error || "");
       setState(data);
@@ -30,7 +32,7 @@ export default function MetaReviewAccount() {
     } catch (e) {
       setStateError((e instanceof Error && e.message) || "Couldn't check the account. Reload the page to try again.");
     }
-  }, []);
+  }, [kind]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -44,7 +46,7 @@ export default function MetaReviewAccount() {
       const res = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password, reelKey }),
+        body: JSON.stringify({ kind, password, reelKey }),
       });
       const data = (await res.json().catch(() => null)) as SeedAnswer | null;
       if (res.ok && data?.ok) {
@@ -64,7 +66,7 @@ export default function MetaReviewAccount() {
   return (
     <div className="space-y-5">
       <div className="rounded-card border border-hairline bg-white p-5">
-        <h2 className="text-sm font-semibold text-ink-900 mb-3">Right now</h2>
+        <h3 className="text-sm font-semibold text-ink-900 mb-3">Right now</h3>
         {stateError ? (
           <p className="text-sm text-danger-700" role="alert">{stateError}</p>
         ) : !state ? (
@@ -80,22 +82,22 @@ export default function MetaReviewAccount() {
 
       <form onSubmit={submit} className="rounded-card border border-hairline bg-white p-5 space-y-4">
         <div>
-          <Label htmlFor="reel-key" className="mb-1.5">Sample reel file</Label>
-          <Input id="reel-key" value={reelKey} onChange={(e) => setReelKey(e.target.value)} placeholder="reel-service/…/….mp4"
+          <Label htmlFor={`${kind}-reel-key`} className="mb-1.5">Sample reel file</Label>
+          <Input id={`${kind}-reel-key`} value={reelKey} onChange={(e) => setReelKey(e.target.value)} placeholder="reel-service/…/….mp4"
             autoComplete="off" spellCheck={false} disabled={busy} required />
         </div>
         <div>
-          <Label htmlFor="review-password" className="mb-1.5">Password for the reviewers</Label>
+          <Label htmlFor={`${kind}-review-password`} className="mb-1.5">Password for the reviewers</Label>
           <div className="flex gap-2">
-            <Input id="review-password" type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password" spellCheck={false} disabled={busy} required aria-describedby="review-password-help" />
-            <Button variant="secondary" onClick={() => setShow((s) => !s)} aria-controls="review-password"
+            <Input id={`${kind}-review-password`} type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password" spellCheck={false} disabled={busy} required aria-describedby={`${kind}-review-password-help`} />
+            <Button variant="secondary" onClick={() => setShow((s) => !s)} aria-controls={`${kind}-review-password`}
               aria-label={show ? "Hide password" : "Show password"}>
               {show ? "Hide" : "Show"}
             </Button>
           </div>
-          <p id="review-password-help" className="mt-1.5 text-xs text-ink-500">
-            At least 12 characters. You will give this to Meta in the review form. It is stored only as a login password.
+          <p id={`${kind}-review-password-help`} className="mt-1.5 text-xs text-ink-500">
+            At least 12 characters. {giveTo} It is stored only as a login password.
           </p>
         </div>
         <Button type="submit" disabled={busy}>{busy ? "Working…" : "Create or reset the account"}</Button>

@@ -17,8 +17,8 @@ export const maxDuration = 30;
  * token or an upload session URL.
  */
 export async function GET(req: NextRequest) {
-  // Meta review account: opted in (META_REVIEW_ALLOW, src/lib/demo.ts).
-  const v = await publishViewer({ allowMetaReview: true });
+  // Review accounts: both opted in (META_REVIEW_ALLOW / GOOGLE_REVIEW_ALLOW, src/lib/demo.ts).
+  const v = await publishViewer({ allowReview: ["meta", "google"] });
   if (!v) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   if (!v.panel) return NextResponse.json({ status: [] });
   const kind = req.nextUrl.searchParams.get("kind");

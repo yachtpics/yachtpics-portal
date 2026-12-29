@@ -138,7 +138,7 @@ upload target both check for admin.
 the Portal, connect **their own** Facebook Page (and the Instagram professional
 account linked to it), and publish a sample reel. Nothing else.
 
-- Login `meta-review@yachtpics.com` (`META_REVIEW_EMAIL`, `src/lib/demo.ts`),
+- Login `meta-review@yachtpics.com` (`REVIEW_ACCOUNTS`, `src/lib/demo.ts`),
   email + password at `/auth/login`. No inbox needed: the address is never
   emailed (out of every audience, already "welcomed"), and emailed sign-in
   links are refused for any demo account.
@@ -148,8 +148,8 @@ account linked to it), and publish a sample reel. Nothing else.
   of counts, audiences, the showcase and the website. Restrictive RLS still
   refuses every direct database write from its session.
 - One narrow exception, `META_REVIEW_ALLOW` in `src/lib/demo.ts`, enforced in the
-  middleware and opted into by each route (`socialViewer / publishViewer({ allowMetaReview: true })`,
-  `demoGuard(user, { allowMetaReview: true })`; the default refuses):
+  middleware and opted into by each route (`allowReview: ["meta"]` on `socialViewer`, `publishViewer` and
+  `demoGuard`; the default refuses):
 
   | Route | Methods | For |
   |---|---|---|
@@ -183,7 +183,8 @@ every key:
    bucket, e.g. `reel-service/samples/sample-yacht.mp4`.
 2. Make sure the read-only demo exists (its sample boat's first photos are copied).
 3. Signed in as an admin, open `https://portal.yachtpics.com/admin/meta-review`
-   (it isn't in the menu). Type the sample reel file and a password for the
+   (it isn't in the menu; it holds both reviewer accounts, so use the **Meta
+   review account** section). Type the sample reel file and a password for the
    reviewers (12+ characters), then press **Create or reset the account**. The
    page lists each step when it finishes. Pressing it again is safe: it resets
    the password, the claims, the profile and the reel. The password is only sent
@@ -232,3 +233,131 @@ ends every session of the account.
 
 Note: `select public.demo_revoke_sessions();` (the "revoke a demo link" step)
 signs this account out too; the reviewer just signs in again.
+
+## Google review account (Dec 28, 2026)
+
+**What it is.** The login we give Google's OAuth verification team, so they can
+reach the real Google consent screen and use both YouTube permissions. It is
+the Meta review account's twin: same code, its own flag, its own short list of
+routes. Neither account can use the other's.
+
+- Login `google-review@yachtpics.com`, email + password at `/auth/login`. The
+  address is never emailed and needs no inbox.
+- A **read-only demo account** (`app_metadata { demo: true, google_review: true }`,
+  never `demo_rw`, never `meta_review`), role broker, never an admin.
+- The permissions Google is asked for are the ones brokers will get
+  (`YOUTUBE_SCOPES`, `src/lib/youtube/config.ts`), and no others:
+  - `https://www.googleapis.com/auth/youtube.upload`
+  - `https://www.googleapis.com/auth/youtube.readonly`
+- Its one exception is `GOOGLE_REVIEW_ALLOW` in `src/lib/demo.ts`, enforced in the
+  middleware and opted into by each route (`allowReview: ["google"]`):
+
+  | Route | Methods | For |
+  |---|---|---|
+  | `/api/youtube/connect` | GET | start Connect a YouTube channel |
+  | `/api/youtube/callback` | GET | Google's OAuth callback |
+  | `/api/youtube/channels` | GET, DELETE | show its channel; disconnect it |
+  | `/api/publish/targets` | GET | where to publish (its own channel only) |
+  | `/api/publish` | POST | upload its own sample reel, now only |
+  | `/api/publish/status` | GET | the dialog's status poll |
+
+**What it can do.** Connect one YouTube channel at a time (saved under its own
+id), upload its own sample reel to it (title, description, visibility; starts on
+Unlisted), see the progress and the link, and disconnect, which also revokes
+the permission at Google. At most 10 uploads in 24 hours, because they come out
+of the whole Portal's daily YouTube allowance.
+
+**What it cannot do.** Use Facebook or Instagram, schedule, see the YachtPics
+channels or anyone else's, see another broker's boat or reel, edit or upload
+anything else, send email, reach billing or any admin page.
+
+**Before anyone uses it (one time, Google Cloud).** This account connects through
+the broker address, not the admin one, so Google must know it. In Google Cloud →
+project **Yachtpics Portal** → **Clients** → the Portal's web client →
+**Authorized redirect URIs**, check that this line is there next to the admin one,
+and add it if it isn't:
+
+```
+https://portal.yachtpics.com/api/youtube/callback
+```
+
+Without it, Google stops at "Error 400: redirect_uri_mismatch" instead of the
+consent screen.
+
+**Seed it** (writes live data). Same as the Meta account:
+
+1. Signed in as an admin, open `https://portal.yachtpics.com/admin/meta-review`
+   (it isn't in the menu) and use the **Google review account** section.
+2. Type the sample reel file (the Meta account's file is fine) and a password
+   (12+ characters), then press **Create or reset the account**. Keep your own
+   copy of the password for the reply to Google.
+3. Walk the click path below once yourself, then **Disconnect**.
+   **Use a Google account that is NOT connected in Admin → YouTube.** Disconnect
+   revokes the app's permission for that whole Google account, which could also
+   cut off the YachtPics channels connected with it.
+
+By hand instead: set `GOOGLE_REVIEW_PASSWORD` and add `--kind=google` to the
+script command above.
+
+### The reviewer's click path
+
+Words in **bold** are exactly what the Portal's screens say (small headings such as
+**YouTube** and **Where to publish** show in capitals).
+
+1. Go to https://portal.yachtpics.com/auth/login. Type the email and password
+   under **Email** and **Password**, then click **Sign In**.
+2. The dark bar at the top of every page reads "Google review account. Connect a
+   YouTube channel, then upload the sample reel to it." Click **Connect YouTube**
+   in that bar. The **My Profile** page opens; scroll down to **Social accounts**.
+3. Under **YouTube**, click **Connect a YouTube channel**. (If a channel from an
+   earlier session is listed there, click **Disconnect** next to it first. The
+   account connects one channel at a time.)
+4. Google's sign-in opens. Choose a Google account that has a YouTube channel,
+   and the channel if Google asks. Until verification is finished, Google may show
+   "Google hasn't verified this app": click Advanced, then the link to continue
+   to YachtPics Portal.
+5. Google's consent screen lists the two YouTube permissions
+   (`youtube.upload` and `youtube.readonly`). Allow both and continue.
+6. Google returns to the **My Profile** page. **Social accounts** shows
+   "YouTube channel connected." and the channel's picture, name and handle. This
+   is `youtube.readonly` in use.
+7. In the bar at the top, click **Your reels**. The page shows one sample reel,
+   **Sample Yacht**. Click **Publish**.
+8. In the **Publish** window, the connected channel is already ticked under
+   **Where to publish**. Edit **YouTube title** and **Description** if you like,
+   and leave the visibility on **Unlisted** (the choices are **Public**,
+   **Unlisted** and **Private**). Click **Publish**.
+9. Under **Where it's published**, the status goes from **Waiting** to
+   **Posting**, **Processing** and then **Posted**, usually within a few minutes.
+   The upload is `youtube.upload` in use; the processing check is
+   `youtube.readonly`. When it says **Posted**, click **Open** to see the video on
+   YouTube. Click **Close** to close the window.
+10. To disconnect, click **Connect YouTube** in the bar at the top, scroll to
+    **Social accounts**, click **Disconnect** next to the channel, and confirm.
+    The page says "Disconnected" and the channel's name. The Portal deletes its
+    stored tokens and asks Google to revoke the permission. The uploaded video
+    stays on YouTube until it is deleted there.
+11. To leave, click **Sign out →** at the right of the bar.
+
+Good to know: reviewers share this one login, so a second reviewer sees the
+channel and the upload status the first one left behind.
+
+**Checks.** `npx tsx scripts/meta_review_check.ts` (both accounts' lists and
+guards) and `npx tsx scripts/google_review_flow_check.ts` (the real routes against
+a pretend database and a pretend Google). Neither contacts anything.
+
+**Remove it after approval.**
+
+1. Sign in as the account and disconnect any channel still listed.
+2. In the Supabase SQL editor (the id is in Supabase → Authentication → Users,
+   `google-review@yachtpics.com`):
+   ```sql
+   select public.demo_revoke_sessions_for('<user id>');
+   delete from public.youtube_uploads   where started_by = '<user id>';
+   delete from public.youtube_channels  where owner_id  = '<user id>';
+   delete from public.reel_service_jobs where broker_id = '<user id>';
+   delete from public.photos   where listing_id in (select id from public.listings where broker_id = '<user id>');
+   delete from public.listings where broker_id = '<user id>';
+   delete from public.demo_accounts where user_id = '<user id>';
+   ```
+3. Then steps 3 and 4 of the Meta account's list, for this login.

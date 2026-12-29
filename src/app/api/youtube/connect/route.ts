@@ -3,7 +3,7 @@ import { googleClientSecret } from "@/lib/youtube/config";
 import { buildYouTubeAuthUrl } from "@/lib/youtube/google";
 import { YOUTUBE_STATE_COOKIE, YOUTUBE_STATE_TTL_MS, makeState, newNonce } from "@/lib/youtube/oauthState";
 import { youtubeBrokerRedirectUri, youtubeSiteOrigin } from "@/lib/youtube/server";
-import { brokerYouTubeGate } from "@/lib/publish/server";
+import { brokerYouTubeGate, otherReviewChannel } from "@/lib/publish/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
  * path /api/youtube) and the browser goes to Google's consent screen.
  *
  * Closed until PUBLISH_FOR_BROKERS (brokerYouTubeGate): everyone else is sent
- * back to their Profile with ?youtube_error=<code>. Never the demo accounts.
+ * back to their Profile with ?youtube_error=<code>. Never the demo accounts, except
+ * the Google review account (GOOGLE_REVIEW_ALLOW).
  * The redirect URI https://portal.yachtpics.com/api/youtube/callback must be
  * registered in Google Cloud first.
  */
@@ -23,11 +24,19 @@ export async function GET(req: NextRequest) {
   const origin = youtubeSiteOrigin(req);
   const back = new URL("/dashboard/profile", origin);
   back.hash = "social-accounts";
-  const gate = await brokerYouTubeGate();
+  // Google review account: opted in (GOOGLE_REVIEW_ALLOW, src/lib/demo.ts).
+  const gate = await brokerYouTubeGate({ allowReview: ["google"] });
   if (!gate.ok) {
     if (gate.code === "signin") return NextResponse.redirect(new URL("/auth/login", origin));
     if (gate.response) return gate.response;
     back.searchParams.set("youtube_error", gate.code);
+    return NextResponse.redirect(back);
+  }
+
+  // The Google review account connects one channel at a time (again is fine
+  // when the connected one stopped working).
+  if (await otherReviewChannel(gate.v)) {
+    back.searchParams.set("youtube_error", "one_channel");
     return NextResponse.redirect(back);
   }
 

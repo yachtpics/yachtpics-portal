@@ -69,6 +69,8 @@ type TargetsAnswer = {
   targets: PublishTarget[];
   youtube: { title: string; description: string; listingHasLink: boolean; privateUntilAudit: boolean } | null;
   canSchedule: boolean;
+  /** Google review account: YouTube is the only place this can go. */
+  youtubeOnly?: boolean;
   error?: string;
 };
 
@@ -320,6 +322,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
         if (gone) return;
         if (!res.ok) { setT({ open: true, targets: [], youtube: null, canSchedule: false, error: d?.error ?? "Couldn't load where to publish." }); return; }
         setT(d);
+        if (d.youtubeOnly) setPrivacy("unlisted");
         if (d.youtube) {
           setYtTitle(wide?.youtubeTitle || d.youtube.title);
           setSetLink(!d.youtube.listingHasLink);
@@ -331,7 +334,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
         // opt-in.
         const ok = d.targets.filter((x) => x.connectionId && !x.reason);
         const first: Record<string, boolean> = {};
-        if (forYouTube) {
+        if (forYouTube || d.youtubeOnly) {
           const yts = ok.filter((x) => x.type === "youtube");
           const last = readLast();
           const pick = yts.filter((x) => x.connectionId === last)[0] ?? yts[0];
@@ -766,7 +769,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="label-caps">{forYouTube ? "Description" : "Caption"}</p>
+                <p className="label-caps">{forYouTube || t.youtubeOnly ? "Description" : "Caption"}</p>
                 {chosen.length > 1 && (
                   <label className="flex items-center gap-1.5 text-xs text-ink-600">
                     <input type="checkbox" className="h-3.5 w-3.5 accent-accent-500" checked={each} onChange={(e) => toggleEach(e.target.checked)} />

@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeNextPath } from '@/lib/safeNext'
-import { accessTokenDemoClaims, accessTokenHasDemoClaim, demoApiRequestAllowed, demoPostAllowed, DEMO_BLOCK_HEADER, DEMO_READ_ONLY_MESSAGE } from '@/lib/demo'
+import { accessTokenDemoClaims, accessTokenHasDemoClaim, demoApiRequestAllowed, demoPostAllowed, DEMO_BLOCK_HEADER, DEMO_READ_ONLY_MESSAGE, NO_DEMO_CLAIMS } from '@/lib/demo'
 import { CONTINUE_NONCE_COOKIE, CONTINUE_NONCE_MAX_AGE, newContinueNonce, parseContinueNonce } from '@/lib/authLinks'
 
 /**
@@ -73,11 +73,12 @@ function demoBlocked(): NextResponse {
  * demoGuard(user, { allowWritableDemo: true }) (layer 3), and direct
  * Supabase writes still meet layer 2. Everything else is refused as before.
  *
- * Meta review account (Dec 21): a token carrying app_metadata.meta_review
- * (and not demo_rw) passes for the method + path pairs on META_REVIEW_ALLOW
- * (src/lib/demo.ts) — connect its own Facebook Page, publish its own sample
- * reel. Not a grant either: those routes verify the user and opt in with
- * { allowMetaReview: true } themselves.
+ * Review accounts: a token carrying app_metadata.meta_review (Dec 21) or
+ * google_review (Dec 28), and not demo_rw, passes for the method + path pairs
+ * on its OWN list, META_REVIEW_ALLOW or GOOGLE_REVIEW_ALLOW (src/lib/demo.ts)
+ * — connect its own Facebook Page / YouTube channel, publish its own sample
+ * reel. Not a grant either: those routes verify the user and opt that kind in
+ * with { allowReview: [...] } themselves.
  *
  * Returns a response to send, or null to carry on.
  */
@@ -138,9 +139,9 @@ async function demoReadOnlyGate(
       session = r.data.session;
     }
   }
-  const claims = session ? accessTokenDemoClaims(session.access_token) : { demo: false, demoRw: false, metaReview: false };
-  // The filming account on its listing-workflow allowlist, or the Meta review
-  // account on its connect-and-publish allowlist (demoApiRequestAllowed):
+  const claims = session ? accessTokenDemoClaims(session.access_token) : NO_DEMO_CLAIMS;
+  // The filming account on its listing-workflow allowlist, or a review
+  // account on its own connect-and-publish allowlist (demoApiRequestAllowed):
   // carry on. Any other demo write is refused.
   if (claims.demo && !demoApiRequestAllowed(claims, path, method)) {
     const block = demoBlocked();
