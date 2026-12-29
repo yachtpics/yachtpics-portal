@@ -33,7 +33,8 @@ export default function PhotosAndVideo({ m, durations, onDuration }: {
   return (
     <section id="files" aria-labelledby="files-title" className={`mt-4 sm:mt-8 ${ANCHOR}`}>
       <Photos m={m} />
-      <div className="mt-6 grid gap-4 lg:grid-cols-2 items-start">
+      {/* Video gets the full width: a player you can actually watch in the page (Charlie, Dec 29). */}
+      <div className="mt-6 grid gap-4 items-start">
         <Videos m={m} durations={durations} onDuration={onDuration} />
         <Documents m={m} />
       </div>
@@ -201,7 +202,7 @@ function Videos({ m, durations, onDuration }: { m: LoadedListing; durations: Rec
         ) : (
           <SortableVideoList items={videos.filter((v) => !deletingVideoIds.has(v.id))} onMove={moveVideo}>
             {(video, handle) => (
-              <div className="flex flex-col sm:flex-row gap-4">
+              <div className="flex flex-col gap-3">
                 {video.url && (
                   <video
                     src={video.url}
@@ -211,7 +212,7 @@ function Videos({ m, durations, onDuration }: { m: LoadedListing; durations: Rec
                     preload="metadata"
                     aria-label={videoName(video)}
                     onLoadedMetadata={(e) => { const s = e.currentTarget.duration; if (Number.isFinite(s) && s > 0) onDuration(video.id, s); }}
-                    className="aspect-video w-full sm:w-52 shrink-0 self-start rounded-ctl bg-ink-950 object-contain"
+                    className="aspect-video w-full max-w-3xl rounded-ctl bg-ink-950 object-contain"
                   />
                 )}
                 <div className="min-w-0 flex-1">

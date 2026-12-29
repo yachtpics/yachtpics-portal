@@ -1,5 +1,9 @@
 # Where we are — October 6, 2026
 
+## New listing page: video player made large — Dec 29, 2026, 1:50 AM
+
+- Charlie: on the new layout the video was very small (a 208 px thumbnail-size player beside its details, in a half-width card); the old layout had it large under the photos. Now the Video card is full width and each player is up to 768 px wide with its details underneath (`v2/PhotosAndVideo.tsx`). It already had `playsInline` and plays in the page; he also asked that it only go full screen from the full-screen button — if it still jumps to full screen on some device, ask which one. tsc clean, `layout_v2_check` 330; not seen in a browser by Fable. Help unchanged (no wording affected).
+
 ## "Eyes on their listings": inquiry form, view counts and a weekly broker digest BUILT and PUSHED HIDDEN — Dec 29, 2026 (after midnight) · all three flags `false` · two migrations NOT APPLIED · nothing republished, nothing sent
 
 - **Why**: Charlie wants the Portal to deliver media AND get listings seen ("leads for brokers and more traffic to the website to make it a destination"). Facts found: 4 inquiries ever recorded (all from the slideshow's Request Info); yachtpics.com boat pages show the broker's phone and email as tel/mailto links, which leave no record; Recently Photographed has 141 opens and 66 boat clicks from 73 people since July 13 (27 / 18 / 16 people in the last 30 days), 151 boats on it, 25 opted out.
