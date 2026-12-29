@@ -247,7 +247,7 @@ export default async function ListingFlyerPage({ params }: { params: { id: strin
           </div>
         </div>
       ) : (
-        <PrintButton />
+        <PrintButton backHref={`/dashboard/listings/${params.id}`} />
       )}
     </div>
   );

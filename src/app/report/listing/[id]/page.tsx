@@ -303,7 +303,7 @@ export default async function SellerReportPage({ params }: { params: { id: strin
           </div>
         </div>
       ) : (
-        <PrintButton />
+        <PrintButton backHref={`/dashboard/listings/${params.id}`} />
       )}
       <p className="no-print" style={{ textAlign: "center", fontSize: 12, color: "#6d7581", margin: "14px 0 0" }}>
         Print or save as PDF, then forward it to the owner. Numbers update every time you open this page.
