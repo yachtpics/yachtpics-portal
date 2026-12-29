@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## To build later: one-tap "Ask a question" for known clients — added Dec 29, 2026 (Charlie said yes to listing it, not to building it yet)
+
+- Charlie's point: when a broker sends a slideshow straight to a client, the broker already knows who that is, so the Request Info form asking for name and email is pointless for that person.
+- Agreed plan: when the slideshow is opened from a link sent to a specific person (each send has its own tracked link), the button reads "Ask [broker's name] a question" and opens with only a message box; name and email come from the send record. Everyone else (forwarded links, dock card scans, social and website visitors) keeps the full Request Info form, since that is the only way a stranger becomes a name.
+- Not started. Broker-visible when built, so Help + PDF go in the same change. Check first how a forwarded copy of a tracked link behaves: the forwarded reader must not be sent as the original recipient without a way to say who they are.
+
 ## Billing "Every plan includes" now lists nine tools — Dec 29, 2026, 2 AM · Help + PDF updated
 
 - Charlie: the list under "Every plan includes" was short; a plan unlocks more. Checked the gates in code and added four that are really plan-gated and broker-visible: Know who opened it, Buyer inquiries, Spec sheets, Social posts (`PLAN_BENEFITS_MORE`, `PLAN_BENEFITS_ALL` in `src/lib/planValue.ts`). Decision: the original five stay the short version for sentences, emails, lock prompts, login and /see; all nine show on the Billing page (3-column grid) and in Help section 07. PDF rebuilt. Left off on purpose until they open to brokers: carousels, listing films, one-click publishing, the "seen" count, the weekly digest. tsc clean; not seen in a browser.
