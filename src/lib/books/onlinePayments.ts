@@ -17,20 +17,22 @@
  * source 'stripe' | 'paypal' and external_id = the PaymentIntent / capture
  * id. The unique index on (source, external_id) turns a second insert into a
  * no-op (23505), so a replayed webhook or a reloaded return page never
- * double-counts; only the FIRST insert sends the receipt or writes a note.
+ * double-counts; only the FIRST insert sends the receipt and the owner's
+ * "Paid" notice, or writes a note.
  * The amount charged is always the invoice's balance_due at that moment —
  * nothing is added or removed here (a card fee, if wanted, is a line).
  */
 import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { stripe } from "@/lib/stripe";
+import { logEmail } from "@/lib/logEmail";
 import { loadInvoiceById, PORTAL_ORIGIN, type InvoiceBundle } from "./invoices";
 import { postBillingEmail, emailShellHtml, esc } from "./invoiceEmail";
 import { sendReceiptEmail } from "./receiptEmail";
 import { loadClientContacts } from "./contacts";
 import { decryptSecret, secretsKeyConfigured } from "./secrets";
 import { approveLink, capturePaypalOrder, createPaypalOrder, firstCapture, getPaypalOrder, type PaypalCreds, type PaypalOrder } from "./paypal";
-import { fmtMoney, greetingFirstName, invoiceRecipients, paymentSourceLabel, todayET, type BillingInvoice, type PaymentMethod, type ProcessorKind, type ProcessorView } from "./types";
+import { fmtMoney, greetingFirstName, invoiceLabel, invoiceRecipients, METHOD_LABEL, paymentSourceLabel, todayET, type BillingInvoice, type PaymentMethod, type ProcessorKind, type ProcessorView } from "./types";
 
 export const BILLING_INVOICE_KIND = "billing_invoice";
 
@@ -82,7 +84,7 @@ export type RecordResult = { duplicate: boolean };
 
 /**
  * Insert the payment, recalculate, and — on the first insert only — send the
- * receipt and note any amount mismatch. Throws on a database error (the
+ * receipt, tell the invoice's login, and note any amount mismatch. Throws on a database error (the
  * Stripe webhook answers 500 so Stripe retries; the replay is then a no-op
  * insert followed by the same recalc).
  */
@@ -140,6 +142,9 @@ export async function recordOnlinePayment(
     const err = await sendReceiptEmail(fresh.bundle, to, { amount, paidOn: todayET(), method: p.method, via, source: p.source }, greet);
     if (err) console.warn(`[billing-pay] receipt for ${inv.id} failed: ${err}`);
   }
+  // Then tell the invoice's login, whether or not the client had an address for a receipt.
+  if ("bundle" in fresh) await notifyOwnerPaid(fresh.bundle, { amount, method: p.method, via, payerEmail: p.payerEmail });
+  else console.warn(`[billing-pay] paid notice for ${inv.id} skipped: invoice couldn't be re-read`);
   return { duplicate: false };
 }
 
@@ -285,9 +290,64 @@ export async function handleBillingCheckoutEvent(admin: SupabaseClient, event: S
   });
 }
 
+/** Where notices to the invoice's login go: its reply-to, else the brand's email, else Charlie. */
+function ownerNoticeTo(b: InvoiceBundle): string {
+  if (looksLikeEmail(b.settings.replyTo)) return b.settings.replyTo as string;
+  return looksLikeEmail(b.brand.email) ? (b.brand.email as string) : "charlie@yachtpics.com";
+}
+
+/**
+ * An online payment was recorded: tell the invoice's login. `b` is the
+ * invoice re-read after the payment, so balance_due is what's left. No PDF.
+ * Logged in email_log as `billing_paid_notice`. Best-effort, never throws.
+ */
+async function notifyOwnerPaid(
+  b: InvoiceBundle,
+  p: { amount: number; method: PaymentMethod; via: string; payerEmail?: string | null }
+): Promise<void> {
+  const { invoice: inv, client } = b;
+  try {
+    const to = ownerNoticeTo(b);
+    const label = invoiceLabel(inv);
+    const subject = `${inv.is_test ? "[Test] " : ""}Paid — Invoice ${label} · ${fmtMoney(p.amount)}`;
+    const name = client?.display_name?.trim() ?? "";
+    const company = client?.company_name?.trim() ?? "";
+    const who = [name, company !== name ? company : ""].filter(Boolean).join(", ");
+    // "Card via Stripe", but plain "PayPal" rather than "PayPal via PayPal".
+    const method = p.method === "paypal" ? METHOD_LABEL.paypal : `${METHOD_LABEL[p.method]} ${p.via}`.trim();
+    const rows: [string, string][] = [
+      ["Client", who],
+      ["Amount", fmtMoney(p.amount)],
+      ["Method", method],
+      ["Payer email", p.payerEmail?.trim() ?? ""],
+      ["Boat", inv.boat_name ?? ""],
+      ["Balance", inv.balance_due > 0.005 ? `${fmtMoney(inv.balance_due)} remaining` : "Paid in full"],
+    ];
+    const html = emailShellHtml(b, `<p style="margin:0 0 14px;font-size:18px;font-weight:600;color:#111827;">Paid &mdash; Invoice ${esc(label)}</p>
+<table role="presentation" style="border-collapse:collapse;font-size:14px;color:#111827;">
+${rows.filter((r) => r[1]).map((r) => `<tr><td style="padding:3px 18px 3px 0;color:#6b7280;">${r[0]}</td><td style="padding:3px 0;">${esc(r[1])}</td></tr>`).join("\n")}
+</table>
+<p style="margin:22px 0 0;"><a href="${esc(`${PORTAL_ORIGIN}/admin/billing/invoices/${inv.id}`)}" style="color:#111827;font-size:14px;">Open the invoice</a></p>`);
+    const r = await postBillingEmail(b, { to, subject, html, pdf: null });
+    if (!r.ok) console.warn(`[billing-pay] paid notice for ${inv.id} failed: ${r.message}`);
+    await logEmail({
+      emailType: "billing_paid_notice",
+      recipientEmail: to,
+      subject,
+      status: r.ok ? "sent" : "failed",
+      error: r.message,
+      sentBy: "billing_online",
+      listingId: inv.listing_id,
+      metadata: { invoiceId: inv.id, number: inv.number, brand: b.brand.key, ownerId: inv.owner_id, amount: p.amount, method: p.method },
+    });
+  } catch (e) {
+    console.warn(`[billing-pay] paid notice for ${inv.id} failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 /** A bank (ACH) payment bounced: nothing is recorded; tell the invoice's login. Best-effort. */
 async function notifyOwnerBankFailed(b: InvoiceBundle): Promise<void> {
-  const to = looksLikeEmail(b.settings.replyTo) ? (b.settings.replyTo as string) : looksLikeEmail(b.brand.email) ? (b.brand.email as string) : "charlie@yachtpics.com";
+  const to = ownerNoticeTo(b);
   const n = b.invoice.number ?? "(unnumbered)";
   const html = emailShellHtml(b, `<p style="margin:0 0 14px;font-size:18px;font-weight:600;color:#111827;">Bank payment failed — Invoice ${esc(n)}</p>
 <p style="margin:0 0 12px;font-size:15px;color:#374151;line-height:1.6;">A US bank account payment of ${esc(fmtMoney(b.invoice.balance_due))} for invoice ${esc(n)}${b.invoice.boat_name ? ` (${esc(b.invoice.boat_name)})` : ""} didn&rsquo;t go through. Nothing was recorded; the invoice is still open and the client can pay again from the invoice link.</p>
