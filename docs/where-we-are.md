@@ -1,5 +1,9 @@
 # Where we are — October 6, 2026
 
+## Open items email: first SCHEDULED run confirmed — Dec 29, 2026, 6:30 AM ET
+
+- The daily timer is proven. `email_log` has `open_items_digest`, status sent, trigger daily, at 11:30:11 UTC (6:30 AM Eastern), and it is in Charlie's Outlook inbox at 6:30 AM: "Portal open items: 0 unsent · 1 unbilled · 3 unpaid" (unbilled = Dunia · Neal Hall · 25 days). The morning brief can rely on it. Follow-up task done; nothing changed in code.
+
 ## My Listings (new layout): Recently photographed moved above the title — Dec 29, 2026, 2:20 AM · no Help change
 
 - Charlie opened the new My Listings and took the Recently photographed strip for his own boats, because it sat directly under the big "My Listings" title. Order is now: new-layout note, plan reminder / boat-show banners, Recently photographed strip, THEN the "My Listings" title with + New Listing, free-reel line, getting started, just delivered, numbers, his boats. (`MyListingsV2.tsx`; `RecentStrip` takes a `className`.) tsc clean, layout_v2_check 330 pass; not seen in a browser by Fable. Help does not describe the order, so no Help or PDF change.
