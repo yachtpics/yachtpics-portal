@@ -6,10 +6,10 @@ import type { RecentBoat } from "./types";
  * Boats YachtPics has just photographed: brokers watch this to see what is
  * about to come to market. Five across on a computer; the rest scroll sideways.
  */
-export default function RecentStrip({ boats }: { boats: RecentBoat[] }) {
+export default function RecentStrip({ boats, className = "mt-6" }: { boats: RecentBoat[]; className?: string }) {
   if (boats.length === 0) return null;
   return (
-    <section aria-labelledby="recent-title" className="mt-6">
+    <section aria-labelledby="recent-title" className={className}>
       <div className="flex items-center justify-between gap-3">
         <h2 id="recent-title" className="label-caps text-ink-600 max-sm:tracking-wider">Recently photographed<span className="max-[430px]:hidden"> &middot;</span><br className="min-[431px]:hidden" /> coming to market</h2>
         <Link href="/dashboard/showcase" className={`${QUIET_LINK} shrink-0 whitespace-nowrap`}>See all &rarr;</Link>

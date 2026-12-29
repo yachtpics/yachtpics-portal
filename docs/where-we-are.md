@@ -1,5 +1,10 @@
 # Where we are — October 6, 2026
 
+## My Listings (new layout): Recently photographed moved above the title — Dec 29, 2026, 2:20 AM · no Help change
+
+- Charlie opened the new My Listings and took the Recently photographed strip for his own boats, because it sat directly under the big "My Listings" title. Order is now: new-layout note, plan reminder / boat-show banners, Recently photographed strip, THEN the "My Listings" title with + New Listing, free-reel line, getting started, just delivered, numbers, his boats. (`MyListingsV2.tsx`; `RecentStrip` takes a `className`.) tsc clean, layout_v2_check 330 pass; not seen in a browser by Fable. Help does not describe the order, so no Help or PDF change.
+- Also tonight: deleted his two test inquiries on Pomboo (`listing_leads`, at his say-so). The only rows left are the two demo samples seeded by `demoSeed.ts`; there has been no real buyer inquiry yet.
+
 ## To build later: one-tap "Ask a question" for known clients — added Dec 29, 2026 (Charlie said yes to listing it, not to building it yet)
 
 - Charlie's point: when a broker sends a slideshow straight to a client, the broker already knows who that is, so the Request Info form asking for name and email is pointless for that person.

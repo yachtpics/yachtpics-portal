@@ -16,7 +16,8 @@ import type { MyListingsData } from "./types";
 const COLUMNS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"];
 
 /**
- * My Listings, new layout: what's coming to market, the boat just delivered,
+ * My Listings, new layout: what's coming to market, then the title and the
+ * broker's own boats: the boat just delivered,
  * three numbers, then every boat with its two everyday buttons in words.
  */
 export default function MyListingsV2({ data, preview, offer, note, showParam }: { data: MyListingsData; /** The way back to the previous layout, for whoever may take it. */ offer: LayoutChoice["offer"]; /** Say that the layout is new. */ note: boolean; /** An admin is looking: the strip to the other layout. */ preview: boolean; showParam?: string }) {
@@ -28,7 +29,20 @@ export default function MyListingsV2({ data, preview, offer, note, showParam }: 
       {preview && <PreviewStrip />}
       <NewLayoutNote show={note} className="mb-5" />
 
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      {(nudges.length > 0 || show) && (
+        <div className="mb-2 [&>*]:mb-3">
+          {nudges.map((n) => (
+            <PlanNudgeBanner key={n.brokerId} brokerId={n.brokerId} message={n.message} suggestedName={n.suggestedName} assistantFor={n.firstName} />
+          ))}
+          {show && <ShowBanner showKey={show.key} showShort={show.short} marked={show.marked} highlight={showParam === show.key} />}
+        </div>
+      )}
+
+      {/* Other brokers' boats sit ABOVE the "My Listings" title, so nobody takes
+          them for their own (Charlie, Dec 29). */}
+      <RecentStrip boats={recent} className="" />
+
+      <div className={cx("flex flex-wrap items-center justify-between gap-x-4 gap-y-3", recent.length > 0 && "mt-8")}>
         <h1 className="text-3xl sm:text-4xl font-light tracking-tight text-ink-950">{isAssistant ? "Listings" : "My Listings"}</h1>
         <Link href="/dashboard/listings/new" className={buttonClasses("strong", "md", TOUCH)}>+ New Listing</Link>
       </div>
@@ -44,17 +58,6 @@ export default function MyListingsV2({ data, preview, offer, note, showParam }: 
           {counters.map((c) => <p key={c.brokerId}>{c.text}</p>)}
         </div>
       )}
-
-      {(nudges.length > 0 || show) && (
-        <div className="mt-5 [&>*]:mb-3 -mb-3">
-          {nudges.map((n) => (
-            <PlanNudgeBanner key={n.brokerId} brokerId={n.brokerId} message={n.message} suggestedName={n.suggestedName} assistantFor={n.firstName} />
-          ))}
-          {show && <ShowBanner showKey={show.key} showShort={show.short} marked={show.marked} highlight={showParam === show.key} />}
-        </div>
-      )}
-
-      <RecentStrip boats={recent} />
 
       {(gettingStarted?.setUpSteps || gettingStarted?.trial) && (
         <div className="mt-5 space-y-4 [&>*]:mb-0"><GettingStarted {...gettingStarted} quiet /></div>
