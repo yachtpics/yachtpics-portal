@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { PLANS, REEL_SERVICE_PRICE, REEL_SERVICE_REELS_PER_BOAT, WEBSITE_PRICE, WEBSITE_INCLUDED_PLANS, planIncludesWebsite, planPriceWithWebsite } from "@/lib/plans";
 import HelpTip from "@/components/HelpTip";
-import { PLAN_BENEFITS, PLAN_BENEFITS_SENTENCE, PLAN_PUTS_TO_WORK } from "@/lib/planValue";
+import { PLAN_BENEFITS_ALL, PLAN_BENEFITS_SENTENCE, PLAN_PUTS_TO_WORK } from "@/lib/planValue";
 import { Badge } from "@/components/ui";
 import { getAccessStatus, planLabel, trialDaysFor } from "@/lib/subscriptionAccess";
 import { MY_LISTINGS_V2_FOR_BROKERS } from "@/lib/layoutV2/config";
@@ -446,8 +446,8 @@ export default function BillingPage() {
       {/* Every plan includes — the canonical list (src/lib/planValue.ts) */}
       <div className="mb-8">
         <h2 className="label-caps mb-3">Every plan includes</h2>
-        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {PLAN_BENEFITS.map((b) => (
+        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {PLAN_BENEFITS_ALL.map((b) => (
             <li key={b.key} className="bg-white border border-hairline rounded-card px-4 py-3">
               <p className="text-sm font-semibold text-ink-900">{b.label}</p>
               <p className="text-xs text-ink-500 mt-1 leading-relaxed">{b.detail}</p>

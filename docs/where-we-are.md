@@ -1,5 +1,10 @@
 # Where we are — October 6, 2026
 
+## Billing "Every plan includes" now lists nine tools — Dec 29, 2026, 2 AM · Help + PDF updated
+
+- Charlie: the list under "Every plan includes" was short; a plan unlocks more. Checked the gates in code and added four that are really plan-gated and broker-visible: Know who opened it, Buyer inquiries, Spec sheets, Social posts (`PLAN_BENEFITS_MORE`, `PLAN_BENEFITS_ALL` in `src/lib/planValue.ts`). Decision: the original five stay the short version for sentences, emails, lock prompts, login and /see; all nine show on the Billing page (3-column grid) and in Help section 07. PDF rebuilt. Left off on purpose until they open to brokers: carousels, listing films, one-click publishing, the "seen" count, the weekly digest. tsc clean; not seen in a browser.
+- His test broker login (yachtpicscc@gmail.com, id 07037def…) was switched from complimentary full access to "trial ended" at his request (subscriptions.status trialing, trial_ends_at Dec 28) so he can see the no-plan view. To restore: Admin → Brokers → Give full access.
+
 ## New listing page: video player made large — Dec 29, 2026, 1:50 AM
 
 - Charlie: on the new layout the video was very small (a 208 px thumbnail-size player beside its details, in a half-width card); the old layout had it large under the photos. Now the Video card is full width and each player is up to 768 px wide with its details underneath (`v2/PhotosAndVideo.tsx`). It already had `playsInline` and plays in the page; he also asked that it only go full screen from the full-screen button — if it still jumps to full screen on some device, ask which one. tsc clean, `layout_v2_check` 330; not seen in a browser by Fable. Help unchanged (no wording affected).

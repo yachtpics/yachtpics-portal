@@ -25,6 +25,23 @@ export const PLAN_BENEFITS: { key: string; label: string; detail: string }[] = [
   { key: "own", label: "Your own listings", detail: "Upload your own photos for boats we didn't shoot." },
 ];
 
+/**
+ * What a plan also unlocks (Dec 29). Shown ONLY where someone is weighing the
+ * decision and there is room for a full list: the Billing page and Help. The
+ * five above stay the short version for sentences, emails, gates and /see.
+ * Add a tool here the day it opens to brokers, never before (carousels,
+ * listing films and one-click publishing are still admin-only).
+ */
+export const PLAN_BENEFITS_MORE: { key: string; label: string; detail: string }[] = [
+  { key: "opens", label: "Know who opened it", detail: "Every send is tracked: who opened your slideshow, and when." },
+  { key: "inquiries", label: "Buyer inquiries", detail: "Request Info on a forwarded link, a dock card scan or a post comes straight to you." },
+  { key: "specsheets", label: "Spec sheets", detail: "A one-page printable sheet for every listing." },
+  { key: "socialposts", label: "Social posts", detail: "A branded, post-ready image for Instagram, Facebook or Stories, with a caption." },
+];
+
+/** Everything a plan unlocks, short list first. */
+export const PLAN_BENEFITS_ALL = PLAN_BENEFITS.concat(PLAN_BENEFITS_MORE);
+
 /** Optional extra line where there's room. */
 export const PLAN_WEBSITE_EXTRA = `Your own website — +$${WEBSITE_PRICE} a month, included with Elite.`;
 
