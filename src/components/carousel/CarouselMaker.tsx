@@ -6,12 +6,13 @@ import { Cormorant_Garamond } from "next/font/google";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useReelAllowance } from "@/components/ListingReadyStrip";
+import CoverSlotNotice from "@/components/CoverSlotNotice";
 import { loadBitmap } from "@/lib/canvasText";
 import { copyTextNow } from "@/lib/copyTextNow";
 import { canShareFiles, saveFilesAsZip, sharePhotoFiles, shouldUseShareSheet } from "@/lib/photoSave";
 import { YACHTPICS_PHONES, type YpPhone } from "@/lib/yachtpicsBrand";
-import { BILLING_PATH, PLAN_GATE_LINE, PLAN_GATE_LINK, assistantPlanCopy, type AssistantPlanCopy } from "@/lib/planValue";
+import { BILLING_PATH, PLAN_GATE_LINE, PLAN_GATE_LINK, type AssistantPlanCopy } from "@/lib/planValue";
+import { useCoverSlot, type ListingSlotInfo } from "@/lib/useCoverSlot";
 import {
   CAROUSEL_COVERS, CAROUSEL_LOOKS, CAROUSEL_MAX_SLIDES, CAROUSEL_MIN_SLIDES, CAROUSEL_PALETTE, SLIDE_H, SLIDE_JPEG_QUALITY, SLIDE_W,
   parseChoices, yachtpicsBranded, type CarouselChoices, type CarouselCover, type CarouselLook,
@@ -35,8 +36,9 @@ import { chosenAreOurs, fetchMediaCredit, notOursNote, type MediaCredit } from "
  * the broker changes what they like, then downloads or shares.
  *
  * Every slide is drawn in this browser (src/lib/carousel/draw.ts) and nothing
- * is saved on the server. Who may take slides away follows the reel
- * allowance, read (never spent) from GET /api/reels/claim.
+ * is saved on the server. A plan feature (Dec 30, 2026): slides can be taken
+ * away when the boat has a plan or a running trial, which the server page
+ * reads (src/lib/listingToolAccess.ts). Without one they carry the preview mark.
  */
 
 const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "600"], style: ["normal", "italic"], display: "swap" });
@@ -47,6 +49,12 @@ export type CarouselViewer = {
   /** The read-only demo: everything on screen, nothing to take away. */
   previewOnly: boolean;
   canWriteWithAi: boolean;
+  /** This boat has a plan or a running trial, read on the server. Admins: true. */
+  hasPlan: boolean;
+  /** Set for an assistant or colleague: the plan is the broker's, so the lock names them. */
+  gate: AssistantPlanCopy | null;
+  /** Office cover slots (src/lib/useCoverSlot.ts). Null for admins. */
+  slot: ListingSlotInfo | null;
 };
 
 /** The look, the cover style and the contact card, remembered in this browser. Nothing else is. */
@@ -173,20 +181,14 @@ export default function CarouselMaker({ listingId, source, viewer, onCreditChang
   const failedCount = ids.filter((id) => status[id] === "error").length;
   const loading = !fonts || (yp ? !marks || media === undefined : contactOn && !logo.settled) || slides.some((s, i) => !s && status[ids[i]] !== "error");
 
-  // ── Who may take it away: the reel maker's rule ─────────────────────────
-  const allowance = useReelAllowance(listingId);
-  // A hiccup reading the allowance is not a lapsed plan (null = not locked).
-  const locked = !viewer.isAdmin && !!allowance && !allowance.unlimited && (allowance.remaining ?? 0) <= 0;
+  // ── Who may take it away: a plan feature, as the listing film is ────────
+  const [slotLocked, setSlotLocked] = useState(false);
+  const coverSlot = useCoverSlot(listingId, { onLocked: () => setSlotLocked(true) });
+  const { setInfo: setSlotInfo } = coverSlot;
+  useEffect(() => { setSlotInfo(viewer.slot); }, [viewer.slot, setSlotInfo]);
+  const locked = slotLocked || (!viewer.isAdmin && !viewer.hasPlan);
   const canTake = !locked && !viewer.previewOnly;
-  const [gate, setGate] = useState<AssistantPlanCopy | null>(viewer.isAssistant ? assistantPlanCopy(null) : null);
-  useEffect(() => {
-    if (!viewer.isAssistant) return;
-    // An assistant's gate names the broker whose plan it is.
-    fetch(`/api/subscription/status?brokerId=${source.brokerId}&listingId=${listingId}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d?.brokerName) setGate(assistantPlanCopy(d.brokerName)); })
-      .catch(() => {});
-  }, [viewer.isAssistant, source.brokerId, listingId]);
+  const gate = viewer.gate;
 
   // ── Caption ─────────────────────────────────────────────────────────────
   const draft = draftCaption(listing, broker, yp);
@@ -270,6 +272,7 @@ export default function CarouselMaker({ listingId, source, viewer, onCreditChang
   }, [fonts, slides, contactOn, contactSlide, look]);
 
   async function downloadAll() {
+    if (!canTake || !(await coverSlot.ensure())) return;
     setBusy("zip");
     setError("");
     try {
@@ -282,6 +285,7 @@ export default function CarouselMaker({ listingId, source, viewer, onCreditChang
   }
 
   async function prepareShare() {
+    if (!canTake || !(await coverSlot.ensure())) return;
     setBusy("share");
     setError("");
     const v = version.current;
@@ -359,6 +363,17 @@ export default function CarouselMaker({ listingId, source, viewer, onCreditChang
   return (
     <div className="max-w-5xl">
       <Header listingId={listingId} name={name} />
+
+      <CoverSlotNotice info={coverSlot.info} error={coverSlot.error} onDismissError={coverSlot.dismissError} />
+      {locked && !viewer.previewOnly && (
+        <div className="mb-5 px-4 py-3 rounded-ctl text-sm bg-danger-50 border border-danger-200 text-danger-700">
+          <span className="font-semibold">This is a preview.</span>{" "}
+          Carousels, ready to download without the preview mark.{" "}
+          {gate
+            ? <span className="font-semibold">{gate.needs}.</span>
+            : <>{PLAN_GATE_LINE}{" "}<Link href={BILLING_PATH} className="font-semibold underline">{PLAN_GATE_LINK} →</Link></>}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mb-5">
         <div className="flex gap-2" role="group" aria-label="Look">

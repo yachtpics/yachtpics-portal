@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## Carousels are now a plan feature, same gate as the listing film — Dec 30, 2026, ~1:20 AM · Help + PDF updated
+
+- Charlie: "Carousels need to be on a plan." The carousel no longer follows the reel allowance (which let a no-plan broker download carousels indefinitely). `src/lib/listingToolAccess.ts` (new, server pages only) answers "does this boat have a plan" through `getListingAccess`; the film page and the carousel page both use it. Carousel: plan or running trial = download/share without limit; no plan = slides carry the preview mark, a "This is a preview" banner shows, and the buttons give way to the plan line (assistants see "Needs {broker}'s plan"). It now fails closed: a failed request in the browser cannot unlock it. Office cover slots are honored (`useCoverSlot.ensure()` before download/share, `CoverSlotNotice`).
+- Help step reworded (no more "until both reels have been used"); PDF rebuilt. tsc, lint, next build clean; carousel_check 364, listing_film_check 22,904 (one check added for the carousel gate), layout_v2_check 336. NOT seen in a browser.
+- Social Post still unlocks if its status request fails (same old gap); not changed.
+
 ## Weekly email gets its own unsubscribe — Dec 30, 2026, ~1:10 AM · digest still OFF
 
 - Charlie: "Weekly email should have its own unsubscribe." The digest's footer link and List-Unsubscribe header now carry `list=weekly` (`weeklyUnsubscribe*` in `src/lib/unsubscribe.ts`); `/unsubscribe` and `/api/unsubscribe` set `profiles.digest_opt_out` for that list and `email_opt_out` otherwise. Recipients must have both false (someone who left all Portal email gets neither). Page wording: "Stop the weekly email … Nothing else you get from the Portal changes." Tips/announcement unsubscribe is unchanged.

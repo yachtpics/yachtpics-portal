@@ -295,7 +295,10 @@ eq("the read-only demo never downloads", [takes("active", false, true), takes("n
 eq("nine composed moods for a broker, no finished tracks", [musicMoodsFor(false).length, musicMoodsFor(false).some(isFinishedMood)], [9, false]);
 const read = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
 const page = read("src/app/dashboard/listings/[id]/film/page.tsx"), maker = read("src/components/listing-film/ListingFilmMaker.tsx");
-ok("the server page answers the plan question, and the first-send window has no say", /getListingAccess\(/.test(page) && !/firstSend/.test(page + maker));
+// The film and the carousel ask the same server helper (src/lib/listingToolAccess.ts).
+const toolAccess = read("src/lib/listingToolAccess.ts"), carouselPage = read("src/app/dashboard/listings/[id]/carousel/page.tsx"), carouselMaker = read("src/components/carousel/CarouselMaker.tsx");
+ok("the server page answers the plan question, and the first-send window has no say", /listingToolAccess\(/.test(page) && /getListingAccess\(/.test(toolAccess) && !/firstSend/.test(page + maker + toolAccess));
+ok("the carousel is a plan feature too: asked on the server, never the reel allowance", /listingToolAccess\(/.test(carouselPage) && !/useReelAllowance|reels\/claim/.test(carouselMaker) && /!viewer\.isAdmin && !viewer\.hasPlan/.test(carouselMaker));
 ok("a locked film carries the mark, on every frame", /previewMark: locked/.test(maker) && /if \(previewMark\) drawPreviewMark\(ctx, fonts\);\s+await made\.video\.add/.test(read("src/lib/listingFilm/render.ts").replace(/\r/g, "")));
 
 // ── the file, written in pieces with its front written last ──
