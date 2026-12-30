@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## Lou Piergross's name corrected; first weekly issue is APPROVED — Dec 30, 2026, 10:30 AM
+
+- Charlie: one r. `profiles.last_name` for a5f666ec… changed "Piergrross" → "Piergross". The same fix was made in the stored snapshot of the Dec 31 weekly issue (the issue keeps its own copy of broker names).
+- Charlie APPROVED the Dec 31 issue at 9:49 AM (5 boats). It sends Thursday Dec 31 at 8:00 AM ET to about 196 brokers and assistants. This is the first real send; check `broker_digest_issues` / `email_log` (`broker_digest:2026-12-31`) afterward.
+- Still to do: Gray Fox's page on yachtpics.com (south_jersey_yacht_sales/74_viking_gray_fox) has the old spelling baked in until it is re-published (Admin → Gray Fox → Website page → Re-publish page).
+
 ## Weekly email: first scheduled build confirmed — Dec 30, 2026, 8:20 AM ET
 
 - The cron ran at 12:00 UTC (7 AM ET): `broker_digest_issues` has send_on 2026-12-31, status `ready`, 5 boats, not approved. The owner notice arrived in Outlook at 7:00 AM: "Just photographed is ready for your approval: 5 boats". So the timer and the notice are proven; a real send to brokers is not (nothing approved).
