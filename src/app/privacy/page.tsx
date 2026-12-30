@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "How YachtPics Enterprises LLC collects, uses and protects information in the YachtPics Portal.",
 };
 
-const UPDATED = "December 1, 2026";
+const UPDATED = "December 30, 2026";
 
 /** Public — no login (middleware only guards /dashboard, /admin, /client). */
 export default function PrivacyPage() {
@@ -117,6 +117,7 @@ export default function PrivacyPage() {
           <li><strong>Google (YouTube)</strong> — only when you connect a channel and ask us to upload.</li>
         </ul>
         <p>We may also disclose information if required by law, or to protect the rights, property or safety of YachtPics, our users or others.</p>
+        <p>When a government or law enforcement authority asks us for personal information, we review the request for validity first, disclose only the minimum necessary, and keep a record of it.</p>
       </LegalSection>
 
       <LegalSection title="Retention">
