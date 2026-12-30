@@ -5,7 +5,7 @@
 import { BlobSink } from "../src/lib/listingFilm/blobSink";
 import {
   FILM_CAP, FILM_CARD_SEC, FILM_CREDIT_SEC, FILM_MOTIONS, FILM_MUSIC_FADE, LISTING_FILM_FOR_BROKERS, MOTION_AMOUNT, TRANSITION_SEC,
-  brandingNote, filmBrandingsFor, listingFilmOpenFor, type FilmMotion,
+  brandingNote, filmBrandingsFor, filmDownload, listingFilmOpenFor, type FilmMotion,
 } from "../src/lib/listingFilm/config";
 import { chooseMoves, isDrift, lostShare, photoAt, type MoveKind } from "../src/lib/listingFilm/motion";
 import { BLACK_EVERY, WHITE_EVERY, WHITE_MAX, openAir } from "../src/lib/listingFilm/transitions";
@@ -14,7 +14,10 @@ import { clock, filmCuts, planListingFilm, sectionOf, type FilmPhoto, type FilmP
 import { boatPageUrl, filmFileName, filmScreen, filmTitle, filmYouTubeDescription, filmYouTubeTitle, type FilmBrand } from "../src/lib/listingFilm/words";
 import { YACHTPICS_CARD_LINES, YACHTPICS_PHONES } from "../src/lib/yachtpicsBrand";
 import { isFinishedMood } from "../src/lib/finishedTracks";
-import { MUSIC_MOODS, musicKey } from "../src/lib/reelMusic";
+import { MUSIC_MOODS, musicKey, musicMoodsFor } from "../src/lib/reelMusic";
+import { hasAccess, type AccessStatus } from "../src/lib/subscriptionAccess";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 let passed = 0, failed = 0;
 function ok(name: string, cond: boolean, got?: unknown) {
@@ -237,7 +240,7 @@ ok("YachtPics, credit off: nobody is named", !/whitfield|harbor|photographed for
 ok("YachtPics, not on the site: no link", !/https?:/.test(uncredited.all));
 eq("YachtPics: file name", filmFileName(row, "yachtpics"), "2024 Westport 135 Chaos - Listing film (YachtPics).mp4");
 eq("only admins may brand as YachtPics", [filmBrandingsFor({ isAdmin: true }), filmBrandingsFor({ isAdmin: false })], [["none", "broker", "yachtpics"], ["none", "broker"]]);
-ok("only None says YachtWorld is fine", /can go on YachtWorld/.test(brandingNote("none")) && ["broker", "yachtpics"].every((b) => /not for YachtWorld or YATCO/.test(brandingNote(b as "broker"))));
+ok("only None is offered for YachtWorld", /such as YachtWorld/.test(brandingNote("none")) && ["broker", "yachtpics"].every((b) => /not for YachtWorld or YATCO/.test(brandingNote(b as "broker"))));
 const theirs: FilmBrand = { kind: "yachtpics", photographed: false, credit: eleanor, phone: "charlie", pageUrl: PAGE };
 const notOurs = words(theirs), notOursCard = notOurs.screen.card;
 ok("YachtPics, not all our photos: never says we took them", !/photograph|photos? by/i.test(notOurs.all.replace("\"photographedFor\":\"\"", "")), notOurs.all);
@@ -281,8 +284,19 @@ const b = joinPiece(Float32Array.from([0.5, 0.5, 0.5]), a.tail, 3);
 eq("the ring-out is laid under the next piece", Array.from(b.out), [0.625, 0.5625, 0.5]);
 
 // ── who sees it ──
-eq("brokers don't have it yet", LISTING_FILM_FOR_BROKERS, false);
-eq("admins do", [listingFilmOpenFor({ isAdmin: true }), listingFilmOpenFor({ isAdmin: false })], [true, false]);
+eq("admins, brokers and assistants may open it", [LISTING_FILM_FOR_BROKERS, listingFilmOpenFor({ isAdmin: true }), listingFilmOpenFor({ isAdmin: false })], [true, true, true]);
+
+// ── who may download it ──
+const takes = (status: AccessStatus, isAdmin = false, previewOnly = false) => filmDownload({ isAdmin, previewOnly, hasPlan: hasAccess(status) });
+eq("a plan or a running trial downloads", (["active", "trial_active", "trial_expiring"] as AccessStatus[]).map((s) => takes(s)), ["open", "open", "open"]);
+eq("no plan, or a trial that ended: preview only", (["no_access", "trial_expired"] as AccessStatus[]).map((s) => takes(s)), ["locked", "locked"]);
+eq("an admin downloads on any boat", takes("no_access", true), "open");
+eq("the read-only demo never downloads", [takes("active", false, true), takes("no_access", false, true)], ["demo", "demo"]);
+eq("nine composed moods for a broker, no finished tracks", [musicMoodsFor(false).length, musicMoodsFor(false).some(isFinishedMood)], [9, false]);
+const read = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
+const page = read("src/app/dashboard/listings/[id]/film/page.tsx"), maker = read("src/components/listing-film/ListingFilmMaker.tsx");
+ok("the server page answers the plan question, and the first-send window has no say", /getListingAccess\(/.test(page) && !/firstSend/.test(page + maker));
+ok("a locked film carries the mark, on every frame", /previewMark: locked/.test(maker) && /if \(previewMark\) drawPreviewMark\(ctx, fonts\);\s+await made\.video\.add/.test(read("src/lib/listingFilm/render.ts").replace(/\r/g, "")));
 
 // ── the file, written in pieces with its front written last ──
 (async () => {

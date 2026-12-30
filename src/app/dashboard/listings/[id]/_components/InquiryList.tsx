@@ -21,7 +21,8 @@ export default function InquiryList({ m }: { m: LoadedListing }) {
                 {l.email && <a href={`mailto:${l.email}`} className="hover:text-accent-700">{l.email}</a>}
                 {l.phone && <a href={`tel:${l.phone}`} className="hover:text-accent-700">{l.phone}</a>}
                 <span className="text-ink-400">{new Date(l.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-                {l.source && !["slideshow", "link"].includes(l.source) && (
+                {l.source === "send" && <span className="text-accent-700 font-medium">From the link sent to them</span>}
+                {l.source && !["slideshow", "link", "send"].includes(l.source) && (
                   <span className="text-accent-700 font-medium uppercase">via {l.source}</span>
                 )}
               </div>

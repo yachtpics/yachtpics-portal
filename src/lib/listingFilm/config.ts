@@ -1,5 +1,5 @@
 /**
- * Listing film (Dec 23, 2026): a wide (16:9) walk-through video made from a
+ * Listing film (Dec 23, 2026): a wide (16:9) listing video made from a
  * listing's photos, for the broker's OWN YouTube channel and from there
  * YachtWorld / YATCO. Not a social reel. The one place for its switch, size
  * and pace. Safe to import anywhere (no secrets, no server-only imports, no DOM).
@@ -8,16 +8,30 @@
  * the broker's, or YachtPics' own (admins only). Never a price or a location.
  * Made in the browser; nothing is saved on the server unless an admin publishes it.
  *
- * Phase 1: ADMINS ONLY and unmetered. Before LISTING_FILM_FOR_BROKERS flips to
- * true: decide the plan gate and metering, and update the broker Help page and
- * the PDF guide in the same change (CLAUDE.md, Help page rule).
+ * Open to brokers and assistants since Dec 30, 2026. A plan feature, never
+ * metered: with access to the boat (a plan or a running trial) they download as
+ * many as they like; without it they can make one with the preview mark across
+ * it (filmDownload). Publishing it, YachtPics' branding and the finished tracks
+ * stay with admins.
  */
 
 /** Listing film for brokers. false = admins only. */
-export const LISTING_FILM_FOR_BROKERS = false;
+export const LISTING_FILM_FOR_BROKERS = true;
 
 export function listingFilmOpenFor(viewer: { isAdmin: boolean }): boolean {
   return viewer.isAdmin || LISTING_FILM_FOR_BROKERS;
+}
+
+/**
+ * May this viewer take the finished film away? "demo": the read-only demo and
+ * the review accounts look and never take. "locked": the boat has no plan, so
+ * the film is made with the preview mark. `hasPlan` is hasAccess() of THIS boat,
+ * read on the server; the first-send window (src/lib/firstSendWindow.ts)
+ * doesn't open it, as with every tool but its own three.
+ */
+export function filmDownload(viewer: { isAdmin: boolean; previewOnly: boolean; hasPlan: boolean }): "open" | "demo" | "locked" {
+  if (viewer.previewOnly) return "demo";
+  return viewer.isAdmin || viewer.hasPlan ? "open" : "locked";
 }
 
 export const FILM_W = 1920;
@@ -79,7 +93,7 @@ export const TRANSITION_SEC: Record<Transition, number> = { crossfade: FILM_DISS
 
 export type FilmBranding = "none" | "broker" | "yachtpics";
 export const FILM_BRANDINGS: { key: FilmBranding; label: string; note: string }[] = [
-  { key: "none", label: "None", note: "No YachtPics or broker branding, so it can go on YachtWorld and YATCO." },
+  { key: "none", label: "None", note: "No YachtPics or broker branding. The version for sites that don\u2019t allow it, such as YachtWorld and YATCO." },
   { key: "broker", label: "Broker", note: "Carries your name and contact details. For your own channel, not for YachtWorld or YATCO." },
   { key: "yachtpics", label: "YachtPics", note: "YachtPics branding. For YachtPics channels and ads, not for YachtWorld or YATCO." },
 ];

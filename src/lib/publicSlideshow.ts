@@ -396,6 +396,7 @@ export async function slideshowViewerData(listing: SlideshowListing) {
 
   const broker = {
     name: [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Broker",
+    firstName: profile?.first_name ?? null,
     brokerage: brokerDetails?.brokerage_name ?? null,
     phone: profile?.phone ?? null,
     website: brokerDetails?.brokerage_website ?? null,

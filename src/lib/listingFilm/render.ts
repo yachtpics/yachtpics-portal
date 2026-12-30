@@ -1,7 +1,7 @@
 import { ease } from "@/lib/canvasText";
 import { MUSIC_SAMPLE_RATE, musicCanCompose } from "@/lib/reelMusic";
 import { BlobSink } from "./blobSink";
-import { drawCredit, drawTitle, paintCard, type FilmFonts } from "./cards";
+import { drawCredit, drawPreviewMark, drawTitle, paintCard, type FilmFonts } from "./cards";
 import { FILM_CREDIT_SEC, FILM_DISSOLVE, FILM_FADE_OUT, FILM_FPS, FILM_H, FILM_W, TRANSITION_SEC, type FilmMotion, type Transition } from "./config";
 import { photoAt } from "./motion";
 import { composeFilmMusic, type FilmMusicPlan } from "./music";
@@ -175,10 +175,12 @@ export async function renderListingFilm(opts: {
   /** The photo at about the size of the frame. */
   loadPhoto: (id: string) => Promise<ImageBitmap>;
   music: FilmMusicPlan | null;
+  /** "Preview" across every frame: a viewer without a plan. */
+  previewMark: boolean;
   onProgress: (p: FilmProgress) => void;
   cancelled: () => boolean;
 }): Promise<FilmResult> {
-  const { items, photosSec, totalSec, motion, screen, logo, fonts, loadPhoto, music, onProgress, cancelled } = opts;
+  const { items, photosSec, totalSec, motion, screen, logo, fonts, loadPhoto, music, previewMark, onProgress, cancelled } = opts;
   if (items.length === 0) throw new Error("There are no photos in this film.");
   const notes: string[] = [];
   const stop = () => { if (cancelled()) throw new FilmCancelled("Cancelled."); };
@@ -296,6 +298,7 @@ export async function renderListingFilm(opts: {
         ctx.globalAlpha = 1;
       }
       cover(ctx, "#000", ease((t - (totalSec - FILM_FADE_OUT)) / (FILM_FADE_OUT - 1 / FILM_FPS)));
+      if (previewMark) drawPreviewMark(ctx, fonts);
 
       await made.video.add(t, 1 / FILM_FPS);
       if (f % 10 === 0) {

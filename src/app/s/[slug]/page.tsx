@@ -4,6 +4,7 @@ import { createClient as createServerClient } from "@/lib/supabase/server";
 import { headers } from "next/headers";
 import SlideshowViewer from "./SlideshowViewer";
 import { isDemoBroker } from "@/lib/demoServer";
+import { knownSend } from "@/lib/knownClientServer";
 import { assistantPlanCopy } from "@/lib/planValue";
 import {
   canViewSlideshow,
@@ -136,6 +137,10 @@ export default async function PublicSlideshowPage({
   // helper /yp/[token] uses, so both render identically.
   const { broker, photos: withUrls, videos, deckPlanUrl, bookends } = await slideshowViewerData(listing);
 
+  // Sent to one specific client: the viewer offers the short "Ask … a question"
+  // form. Only the yes/no goes to the page, never who.
+  const knownClient = !!sendToken && !!(await knownSend(serviceClient(), listing, sendToken));
+
   return (
     <SlideshowViewer
       listingId={listing.id}
@@ -147,6 +152,7 @@ export default async function PublicSlideshowPage({
       brokerId={listing.broker_id}
       source={source}
       sendToken={sendToken}
+      knownClient={knownClient}
       tourUrl={listing.tour_url ?? null}
       deckPlanUrl={deckPlanUrl}
       bookends={bookends}

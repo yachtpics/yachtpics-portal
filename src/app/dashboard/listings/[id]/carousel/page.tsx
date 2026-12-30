@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 /**
  * Carousel: a swipeable Instagram photo post from this listing's photos.
- * Admins only until CAROUSEL_FOR_BROKERS (src/lib/carousel/config.ts). Which
+ * Open to brokers by CAROUSEL_FOR_BROKERS (src/lib/carousel/config.ts). Which
  * listing they may see is row-level security's business, as on the reel page.
  */
 export default async function ListingCarouselPage({ params }: { params: { id: string } }) {

@@ -105,6 +105,21 @@ export function drawCredit(ctx: Ctx, c: FilmCredit, logo: Logo | null, fonts: Fi
   ctx.restore();
 }
 
+/** Across a film that can't be downloaded: the reel's and carousel's own mark, in the same words. */
+export function drawPreviewMark(ctx: Ctx, fonts: FilmFonts) {
+  ctx.save();
+  ctx.translate(FILM_W / 2, FILM_H / 2);
+  ctx.rotate(-Math.PI / 6);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(255,255,255,0.42)";
+  ctx.font = `600 170px ${fonts.serif}`;
+  ctx.fillText("Preview", 0, -34);
+  ctx.font = `500 42px ${fonts.sans}`;
+  ctx.fillText("Included with every Portal plan", 0, 70);
+  ctx.restore();
+}
+
 /** The closing card, painted once: a centered column, measured as it is built and set as one block. */
 export function paintCard(ctx: Ctx, card: FilmCard, logo: Logo | null, fonts: FilmFonts) {
   const blocks: { h: number; gap: number; draw: (y: number) => void }[] = [];

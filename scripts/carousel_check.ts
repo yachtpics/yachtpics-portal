@@ -137,7 +137,7 @@ eq("navy logo on Light: no plate", logoPlateColor(navy, 40, 40, "#f6f4ef"), null
 
 // ── who ──
 eq("admins may open it", carouselOpenFor({ isAdmin: true }), true);
-eq("brokers follow the switch", carouselOpenFor({ isAdmin: false }), CAROUSEL_FOR_BROKERS);
+eq("brokers and assistants may too", [CAROUSEL_FOR_BROKERS, carouselOpenFor({ isAdmin: false })], [true, true]);
 
 // ── YachtPics branding: admins only, whatever the broker switch says ──
 eq("admin, switched on", yachtpicsBranded({ isAdmin: true }, true), true);

@@ -5,15 +5,14 @@
  *
  * Everything is drawn in the browser and nothing is saved on the server.
  *
- * Phase 1: ADMINS ONLY. Before CAROUSEL_FOR_BROKERS flips to true, the broker
- * Help page and the PDF guide are updated in the same change (CLAUDE.md, Help
- * page rule).
+ * Open to brokers and assistants since Dec 30, 2026. Branding a carousel as
+ * YachtPics stays with admins (yachtpicsBranded).
  */
 
 import { YACHTPICS_COLORS } from "@/lib/yachtpicsBrand";
 
 /** Carousel for brokers. false = admins only. */
-export const CAROUSEL_FOR_BROKERS = false;
+export const CAROUSEL_FOR_BROKERS = true;
 
 /**
  * May this viewer open the tool? Taking slides off the page is a second

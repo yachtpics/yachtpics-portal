@@ -1,5 +1,22 @@
 # Where we are — October 6, 2026
 
+## Carousels and listing films OPEN TO BROKERS; one-tap "Ask a question" for known clients — Dec 30, 2026, ~1 AM · Help + PDF updated
+
+**Carousels + listing films** (Charlie: "Open carousels and listing films to brokers"; Opus subagent built, Fable reviewed)
+- `CAROUSEL_FOR_BROKERS = true`, `LISTING_FILM_FOR_BROKERS = true`. Entry points already existed behind the switches (Advertise tiles in the new layout, header buttons in the previous one).
+- Film gate (Fable's decision, told to Charlie): a plan feature, never metered. Plan or running trial = unlimited downloads. No plan = can make and watch one with a "Preview" mark drawn into every frame; button reads "See plans to download". Access is read on the server (`getListingAccess` in `film/page.tsx`, `filmDownload()` in `listingFilm/config.ts`). First-send window does not open it. Not a hard lock (made in the browser), same as reels.
+- Carousels keep the reel allowance gate. NOTE for Charlie (told): a carousel never uses up a reel, so a no-plan broker who hasn't taken both included reels on a boat can download carousels without limit, yet Billing lists Carousels as a plan benefit. Also: if the carousel's allowance check fails it unlocks (Social Post does the same). Demo films carry no preview mark (download hidden).
+- Still admin-only, verified by reading: publishing (PUBLISH_FOR_BROKERS / SOCIAL_PUBLISHING_FOR_BROKERS false; server 403s), finished (Treblo) tracks, YachtPics branding. Brokers get the Portal's nine composed moods or no music; branding None or Broker.
+- Help section 10: five new steps + two quick-reference rows; section 07 plan sentence; new-layout overlay; `PLAN_BENEFITS_MORE` now six (Billing shows 11). On-screen wording no longer says the film "can go on" YachtWorld/YATCO.
+- Verified: tsc, next build, listing_film_check 22,903, carousel_check 364, layout_v2_check 336, portal_credit 5,363, exposure 152. Subagent ran the film component in Chrome as each kind of viewer with stand-in photos, no music. NOT verified: a real no-plan broker on the live Portal, the carousel's locked state, a film with music as a broker.
+
+**One-tap ask** (Opus subagent built, Fable reviewed)
+- A link sent with Send to Client (token matches a `client_sends` row for that boat, not bounced, not a demo/review boat) shows "Ask {broker first name} a question" with only a message box. "Sending as {first name or j•••@domain}" is fetched when the form opens (`GET /api/s/[slug]/inquire?t=`); "Not you? Tell us who you are" switches to the full form. Name and email are taken from the send record on the server; anything typed in the request is ignored for the short form. Files: `src/lib/knownClient.ts`, `knownClientServer.ts`, the inquire route, `s/[slug]/page.tsx`, `SlideshowViewer.tsx`, `publicSlideshow.ts` (broker firstName), `InquiryList.tsx`, `scripts/known_client_ask_check.ts`.
+- `listing_leads.source`: `send` now means a known client used the short form (server-set); a full form from a sent link saves as `link`. No constraint on that column (checked live). No migration.
+- Limit: a forwarded reader who ignores "Not you?" can send as the original client (reply goes to the real client).
+- Existing issue left alone: the slideshow inquiry route does not check the insert result, so a failed save still says "Thanks".
+- NOT verified: the form in a browser, phone layout of the longer button. To test: Send to Client to your own address with a client name, open the link from the email.
+
 ## Small fixes from Charlie's list — Dec 30, 2026, 12:35 AM · Help + PDF updated
 
 - Area renamed "Forward Machine Space" → "Forward Machinery Space" (`photoCategories.ts`, `photoOrder.ts`; the old words still map in `aiPhotoLabels.ts` and `reelService.ts`); the 7 photos carrying the old label were updated in the database. "Expedition" and "Exploration" both stay as boat types (his answer).
@@ -32,7 +49,7 @@
 - Charlie opened the new My Listings and took the Recently photographed strip for his own boats, because it sat directly under the big "My Listings" title. Order is now: new-layout note, plan reminder / boat-show banners, Recently photographed strip, THEN the "My Listings" title with + New Listing, free-reel line, getting started, just delivered, numbers, his boats. (`MyListingsV2.tsx`; `RecentStrip` takes a `className`.) tsc clean, layout_v2_check 330 pass; not seen in a browser by Fable. Help does not describe the order, so no Help or PDF change.
 - Also tonight: deleted his two test inquiries on Pomboo (`listing_leads`, at his say-so). The only rows left are the two demo samples seeded by `demoSeed.ts`; there has been no real buyer inquiry yet.
 
-## To build later: one-tap "Ask a question" for known clients — added Dec 29, 2026 (Charlie said yes to listing it, not to building it yet)
+## (BUILT Dec 30, see top) One-tap "Ask a question" for known clients — added Dec 29, 2026
 
 - Charlie's point: when a broker sends a slideshow straight to a client, the broker already knows who that is, so the Request Info form asking for name and email is pointless for that person.
 - Agreed plan: when the slideshow is opened from a link sent to a specific person (each send has its own tracked link), the button reads "Ask [broker's name] a question" and opens with only a message box; name and email come from the send record. Everyone else (forwarded links, dock card scans, social and website visitors) keeps the full Request Info form, since that is the only way a stranger becomes a name.

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Cormorant_Garamond } from "next/font/google";
+import CoverSlotNotice from "@/components/CoverSlotNotice";
 import PublishDialog, { PublishSummary } from "@/components/PublishDialog";
 import { Button, Card, buttonClasses } from "@/components/ui";
 import { loadBitmap } from "@/lib/canvasText";
@@ -10,7 +11,7 @@ import { halved, type SlideImage } from "@/lib/carousel/draw";
 import { YACHTPICS_MARK_URL, creditBlock, creditChoices, hasContact } from "@/lib/carousel/logic";
 import { FILM_LOGO_W } from "@/lib/listingFilm/cards";
 import {
-  FILM_BRANDINGS, FILM_H, FILM_HOUSE_CHANNEL_NOTE, FILM_MOTIONS, FILM_TRANSITIONS, FILM_W, brandingNote, filmBrandingsFor,
+  FILM_BRANDINGS, FILM_H, FILM_HOUSE_CHANNEL_NOTE, FILM_MOTIONS, FILM_TRANSITIONS, FILM_W, brandingNote, filmBrandingsFor, filmDownload,
   type FilmBranding, type FilmMode, type FilmMotion, type FilmTransitions,
 } from "@/lib/listingFilm/config";
 import { planFilmMusic } from "@/lib/listingFilm/music";
@@ -20,17 +21,19 @@ import type { FilmSource } from "@/lib/listingFilm/source";
 import { filmFileName, filmScreen, filmTitle, filmYouTubeDescription, filmYouTubeTitle, type FilmBrand } from "@/lib/listingFilm/words";
 import { chosenAreOurs, fetchMediaCredit, notOursNote, type MediaCredit } from "@/lib/photoCredit";
 import { isFinishedMood } from "@/lib/finishedTracks";
+import { BILLING_PATH, PLAN_GATE_LINE, PLAN_GATE_LINK, type AssistantPlanCopy } from "@/lib/planValue";
 import { MUSIC_BLURB, MUSIC_LABEL, musicMoodsFor, nextMusicSeed, seedFromString, type MusicMood } from "@/lib/reelMusic";
 import { uploadVideoToPrivateBucket } from "@/lib/uploadListingVideo";
+import { useCoverSlot, type ListingSlotInfo } from "@/lib/useCoverSlot";
 import { YACHTPICS_PHONES, type YpPhone } from "@/lib/yachtpicsBrand";
 import { useMusicPreview } from "./useMusicPreview";
 
 /**
- * Listing film: a wide walk-through video of the boat for the broker's own
- * YouTube channel. The plan (src/lib/listingFilm/plan.ts) picks and orders the
- * photos; here the admin sees it, takes photos out, picks the music, the motion
- * and whose branding it carries, and makes it. Rendered in this browser (src/lib/listingFilm/render.ts); it leaves the
- * page only by Download or Publish.
+ * Listing film: a wide listing video of the boat for the broker's own YouTube
+ * channel. The plan (src/lib/listingFilm/plan.ts) picks and orders the
+ * photos; here they see it, take photos out, pick the music, the motion
+ * and whose branding it carries, and make it. Rendered in this browser (src/lib/listingFilm/render.ts); it leaves the
+ * page only by Download (a plan) or Publish (admins).
  */
 
 const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "600"], style: ["normal", "italic"], display: "swap" });
@@ -39,6 +42,12 @@ export type FilmViewer = {
   isAdmin: boolean;
   /** The read-only demo: everything on screen, nothing to take away. */
   previewOnly: boolean;
+  /** This boat has a plan, trial or cover (always true for admins). */
+  hasPlan: boolean;
+  /** Not the boat's own broker: the plan gate names whose plan it is, with no Billing link. */
+  gate: AssistantPlanCopy | null;
+  /** Office cover slots (src/lib/useCoverSlot.ts). Null for admins. */
+  slot: ListingSlotInfo | null;
 };
 
 type Result = { id: string; blob: Blob; url: string; seconds: number; notes: string[] };
@@ -78,6 +87,14 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
   onCreditChange: (brokerId: string) => Promise<boolean>;
 }) {
   const { boat, photos, heroId, manual, thumbs, broker, creditBrokerId, pageUrl } = source;
+
+  // ── Who may take it away ────────────────────────────────────────────────
+  const [slotLocked, setSlotLocked] = useState(false);
+  const coverSlot = useCoverSlot(listingId, { onLocked: () => setSlotLocked(true) });
+  const { setInfo: setSlotInfo } = coverSlot;
+  useEffect(() => { setSlotInfo(viewer.slot); }, [viewer.slot, setSlotInfo]);
+  const locked = slotLocked || filmDownload(viewer) === "locked";
+  const canTake = !slotLocked && filmDownload(viewer) === "open";
 
   // ── Whose film it is ────────────────────────────────────────────────────
   // None every time the page opens: the version that is safe to put anywhere.
@@ -196,7 +213,7 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
       if (cancel.current) return;
       if (logoUrl && !logo && brand.kind === "yachtpics") throw new Error("Couldn\u2019t load the YachtPics logo. Try again.");
       const r = await renderListingFilm({
-        items: plan.items, photosSec: plan.photosSec, totalSec: plan.totalSec, motion, screen, logo, fonts, loadPhoto: source.load, music,
+        items: plan.items, photosSec: plan.photosSec, totalSec: plan.totalSec, motion, screen, logo, fonts, loadPhoto: source.load, music, previewMark: locked,
         onProgress: setProgress, cancelled: () => cancel.current,
       });
       if (cancel.current) return;
@@ -206,6 +223,14 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
     } finally {
       setProgress(null);
     }
+  }
+
+  async function download(r: Result) {
+    if (!canTake || !(await coverSlot.ensure())) return;
+    const a = document.createElement("a");
+    a.href = r.url;
+    a.download = filmFileName(boat, brand.kind);
+    a.click();
   }
 
   // ── Publish (admin) ─────────────────────────────────────────────────────
@@ -231,8 +256,19 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
       <div className="mb-6">
         <Link href={`/dashboard/listings/${listingId}`} className="label-caps text-ink-400 hover:text-ink-600 transition-colors duration-fast">← {name}</Link>
         <h1 className="text-display text-ink-900 mt-2">Listing film</h1>
-        <p className="text-sm text-ink-500 mt-1">A wide walk-through video of this boat, made from its photos, for YouTube.</p>
+        <p className="text-sm text-ink-500 mt-1">A wide listing video of this boat, made from its photos, for YouTube.</p>
       </div>
+
+      <CoverSlotNotice info={coverSlot.info} error={coverSlot.error} onDismissError={coverSlot.dismissError} />
+      {locked && (
+        <div className="mb-5 px-4 py-3 rounded-ctl text-sm bg-danger-50 border border-danger-200 text-danger-700">
+          <span className="font-semibold">This is a preview.</span>{" "}
+          Listing films, ready to download without the preview mark.{" "}
+          {viewer.gate
+            ? <span className="font-semibold">{viewer.gate.needs}.</span>
+            : <>{PLAN_GATE_LINE}{" "}<Link href={BILLING_PATH} className="font-semibold underline">{PLAN_GATE_LINK} →</Link></>}
+        </div>
+      )}
 
       {supported === false && (
         <div className="mb-5 px-4 py-3 rounded-ctl text-sm bg-warn-50 border border-warn-200 text-warn-700">
@@ -338,7 +374,7 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
             {branding === "yachtpics" && !checking && !plan.photographed && <p className="text-xs text-warn-800 mt-2">{notOursNote(media ?? null)}</p>}
             {creditError && <p role="alert" className="text-xs text-danger-700 mt-1.5">{creditError}</p>}
             <p className="text-xs text-ink-500 mt-2">
-              {!brokerReady && brand.kind === "none" ? "This broker\u2019s profile has no contact details yet, so there is no broker version. " : ""}{brandingNote(brand.kind)}
+              {!brokerReady && brand.kind === "none" ? `${viewer.isAdmin || viewer.gate ? "This broker\u2019s" : "Your"} profile has no contact details yet, so there is no broker version. ` : ""}{brandingNote(brand.kind)}
             </p>
           </div>
 
@@ -408,11 +444,15 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
 
       {result && (
         <Card className="p-5">
-          <video src={result.url} controls playsInline className="w-full rounded-sm shadow-print bg-ink-950" />
+          {/* As on the reel page: no Download in the player's own menu when there is none beside it. */}
+          <video src={result.url} controls playsInline className="w-full rounded-sm shadow-print bg-ink-950"
+            controlsList={canTake ? undefined : "nodownload"} onContextMenu={canTake ? undefined : (e) => e.preventDefault()} />
           <div className="flex flex-wrap items-center gap-3 mt-4">
             {viewer.previewOnly
               ? <p className="text-sm text-ink-500">Downloads are off in the demo.</p>
-              : <a href={result.url} download={filmFileName(boat, brand.kind)} className={buttonClasses("primary")}>Download MP4</a>}
+              : locked && viewer.gate ? <p className="text-sm text-ink-500">{viewer.gate.needs} to download.</p>
+              : locked ? <Link href={BILLING_PATH} className={buttonClasses("primary")}>{PLAN_GATE_LINK} to download</Link>
+              : <Button onClick={() => void download(result)}>Download MP4</Button>}
             {viewer.isAdmin && !viewer.previewOnly && <Button variant="secondary" onClick={() => setPublishing(true)}>Publish to YouTube</Button>}
             <span className="text-xs text-ink-500 tabular-nums">{clock(result.seconds)} &middot; {Math.max(1, Math.round(result.blob.size / 1048576))} MB</span>
           </div>

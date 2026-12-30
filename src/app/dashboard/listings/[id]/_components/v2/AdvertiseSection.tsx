@@ -39,7 +39,7 @@ export default function AdvertiseSection({ m }: { m: LoadedListing }) {
           <Tool name="Carousel" line="A swipeable photo post with a cover and your contact card." href={`${base}/carousel`} action="Make a carousel" />
         )}
         {filmOpen && (
-          <Tool name="Listing film" line="A wide walk-through video for YouTube, YachtWorld and YATCO." href={`${base}/film`} action="Make a film" />
+          <Tool name="Listing film" line="A wide listing video with music, for your own YouTube channel." href={`${base}/film`} action="Make a film" />
         )}
         <Tool name="Social Post" line="One finished image with the boat, her details and a caption." href={`${base}/social`} action="Make a post" />
         <ReelServiceListingCard

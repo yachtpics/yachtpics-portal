@@ -9,6 +9,7 @@ import PresentedThrough from "@/components/PresentedThrough";
 import VideoStack, { videoLabel } from "@/components/VideoStack";
 import { BookendFrame, BookendOpener } from "@/components/SlideshowBookends";
 import type { LogoBookends } from "@/lib/logoBookends";
+import { askLabel, inquiryForm } from "@/lib/knownClient";
 
 interface Photo {
   id: string;
@@ -52,6 +53,7 @@ interface Listing {
 
 interface BrokerInfo {
   name: string;
+  firstName?: string | null;
   brokerage: string | null;
   phone: string | null;
   website: string | null;
@@ -69,6 +71,8 @@ interface Props {
   source?: string;
   /** Token from a tracked Send-to-Client link — attributes this visit to a named recipient. */
   sendToken?: string | null;
+  /** That link was sent to one known client: offer the message-only form (src/lib/knownClient.ts). */
+  knownClient?: boolean;
   /** Matterport / VRCloud / Kuula etc. Opens in a new tab. */
   tourUrl?: string | null;
   /** Signed URL of the deck plan image, if the broker uploaded one. */
@@ -208,7 +212,7 @@ function FadePhoto({
   );
 }
 
-export default function SlideshowViewer({ listingId, slug, listing, broker: initialBroker, photos: initialPhotos, videos: initialVideos = [], brokerId, source = "link", sendToken = null, tourUrl = null, deckPlanUrl: initialDeckPlanUrl = null, urlsEndpoint, embedded = false, site = null, ownerPreview = false, ownerPreviewNote = null, uncounted = false, bookends = null }: Props) {
+export default function SlideshowViewer({ listingId, slug, listing, broker: initialBroker, photos: initialPhotos, videos: initialVideos = [], brokerId, source = "link", sendToken = null, knownClient = false, tourUrl = null, deckPlanUrl: initialDeckPlanUrl = null, urlsEndpoint, embedded = false, site = null, ownerPreview = false, ownerPreviewNote = null, uncounted = false, bookends = null }: Props) {
   // The page signs only the opening photo + first dozen tiles. The rest of
   // the display links arrive in chunks from /api/s/[slug]/urls as they're
   // about to be needed, and everything is re-signed when a tab returns after
@@ -383,20 +387,41 @@ export default function SlideshowViewer({ listingId, slug, listing, broker: init
   const [inqBusy, setInqBusy] = useState(false);
   const [inqSent, setInqSent] = useState(false);
   const [inqError, setInqError] = useState("");
+  // A link sent to one client asks only for a message. Who it will be sent as
+  // is fetched when the form opens; if that can't be shown, or the reader says
+  // it isn't them, they get the full form.
+  const [notMe, setNotMe] = useState(false);
+  const [sendAs, setSendAs] = useState<string | null>(null);
+  const askOnly = inquiryForm(knownClient, notMe) === "ask";
+  const askText = askLabel(broker.firstName);
+
+  function openInquiry() {
+    setInquireOpen(true);
+    setInqSent(false);
+    setInqError("");
+    if (!askOnly || sendAs) return;
+    fetch(`/api/s/${slug}/inquire?t=${encodeURIComponent(sendToken ?? "")}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => { if (d && typeof d.as === "string" && d.as) setSendAs(d.as); else setNotMe(true); })
+      .catch(() => setNotMe(true));
+  }
 
   async function submitInquiry(e: React.FormEvent) {
     e.preventDefault();
-    if (!inq.name.trim() || !inq.email.trim()) return;
+    if (askOnly ? !sendAs || !inq.message.trim() : !inq.name.trim() || !inq.email.trim()) return;
     setInqBusy(true);
     setInqError("");
     try {
       const res = await fetch(`/api/s/${slug}/inquire`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...inq, source }),
+        body: JSON.stringify(askOnly ? { ask: true, sendToken, message: inq.message } : { ...inq, source }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
+      if (!res.ok) {
+        if (data.needDetails) setNotMe(true);
+        throw new Error(data.error ?? "Something went wrong.");
+      }
       setInqSent(true);
     } catch (err) {
       setInqError(err instanceof Error ? err.message : "Something went wrong.");
@@ -1001,10 +1026,10 @@ export default function SlideshowViewer({ listingId, slug, listing, broker: init
         </div>
         <div className="flex items-center gap-3 shrink-0">
           <button
-            onClick={() => { setInquireOpen(true); setInqSent(false); setInqError(""); }}
-            className="bg-accent-500 hover:bg-accent-400 text-ink-950 text-sm font-semibold px-4 py-2.5 min-h-[44px] rounded-ctl transition-colors duration-base ease-quiet whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-50"
+            onClick={openInquiry}
+            className={`${askOnly ? "max-w-[7.5rem] sm:max-w-none leading-tight" : "whitespace-nowrap"} bg-accent-500 hover:bg-accent-400 text-ink-950 text-sm font-semibold px-4 py-2.5 min-h-[44px] rounded-ctl transition-colors duration-base ease-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-50`}
           >
-            Request Info
+            {askOnly ? askText : "Request Info"}
           </button>
           <div className="text-right">
             {broker.phone && (
@@ -1038,7 +1063,7 @@ export default function SlideshowViewer({ listingId, slug, listing, broker: init
           <div className="bg-white rounded-surface shadow-elev-3 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-6 pt-6 pb-3 border-b border-hairline">
               <div>
-                <h2 className="text-h2 text-ink-900">Request information</h2>
+                <h2 className="text-h2 text-ink-900">{askOnly ? askText : "Request information"}</h2>
                 <p className="text-xs text-ink-400 mt-0.5">{listing.vessel_name ?? "This listing"}</p>
               </div>
               <button
@@ -1058,16 +1083,26 @@ export default function SlideshowViewer({ listingId, slug, listing, broker: init
               </div>
             ) : (
               <form onSubmit={submitInquiry} className="px-6 py-5 space-y-3">
+                {!askOnly && <>
                 <input value={inq.name} onChange={(e) => setInq({ ...inq, name: e.target.value })} required placeholder="Your name"
                   className="w-full border border-hairline-strong rounded-ctl px-3 py-2.5 min-h-[44px] text-sm text-ink-900 placeholder-ink-400 focus:outline-none focus:border-accent-500 transition-colors duration-fast" />
                 <input type="email" value={inq.email} onChange={(e) => setInq({ ...inq, email: e.target.value })} required placeholder="Email"
                   className="w-full border border-hairline-strong rounded-ctl px-3 py-2.5 min-h-[44px] text-sm text-ink-900 placeholder-ink-400 focus:outline-none focus:border-accent-500 transition-colors duration-fast" />
                 <input value={inq.phone} onChange={(e) => setInq({ ...inq, phone: e.target.value })} placeholder="Phone (optional)"
                   className="w-full border border-hairline-strong rounded-ctl px-3 py-2.5 min-h-[44px] text-sm text-ink-900 placeholder-ink-400 focus:outline-none focus:border-accent-500 transition-colors duration-fast" />
-                <textarea value={inq.message} onChange={(e) => setInq({ ...inq, message: e.target.value })} rows={3} placeholder={`I'm interested in ${listing.vessel_name ?? "this yacht"}…`}
+                </>}
+                <textarea value={inq.message} onChange={(e) => setInq({ ...inq, message: e.target.value })} rows={askOnly ? 4 : 3} required={askOnly} aria-label="Your message" placeholder={askOnly ? "Your question" : `I'm interested in ${listing.vessel_name ?? "this yacht"}…`}
                   className="w-full border border-hairline-strong rounded-ctl px-3 py-2.5 text-sm text-ink-900 placeholder-ink-400 focus:outline-none focus:border-accent-500 transition-colors duration-fast resize-none" />
+                {askOnly && (
+                  <p className="text-xs text-ink-500">
+                    {sendAs ? `Sending as ${sendAs}. ` : ""}
+                    <button type="button" onClick={() => { setNotMe(true); setInqError(""); }} className="py-2 text-accent-700 hover:text-accent-600 underline underline-offset-2">
+                      Not you? Tell us who you are
+                    </button>
+                  </p>
+                )}
                 {inqError && <p className="text-xs text-danger-600">{inqError}</p>}
-                <button type="submit" disabled={inqBusy || !inq.name.trim() || !inq.email.trim()}
+                <button type="submit" disabled={inqBusy || (askOnly ? !sendAs || !inq.message.trim() : !inq.name.trim() || !inq.email.trim())}
                   className="w-full bg-accent-500 hover:bg-accent-400 disabled:opacity-40 text-ink-950 text-sm font-semibold py-2.5 min-h-[44px] rounded-ctl transition-colors duration-base ease-quiet">
                   {inqBusy ? "Sending…" : "Send to broker"}
                 </button>

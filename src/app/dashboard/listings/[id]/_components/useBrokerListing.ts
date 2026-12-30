@@ -46,7 +46,7 @@ export function useBrokerListing() {
   // plan gates then name the broker instead of sending them to Billing.
   const [isAssistant, setIsAssistant] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-  // Carousel: admins only for now (src/lib/carousel/config.ts). Its page checks again.
+  // Carousel: open by its switch (src/lib/carousel/config.ts). Its page checks again.
   const [carouselOpen, setCarouselOpen] = useState(false);
   // Listing film: the same, from src/lib/listingFilm/config.ts.
   const [filmOpen, setFilmOpen] = useState(false);
