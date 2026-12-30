@@ -1,8 +1,8 @@
 # Where we are — October 6, 2026
 
-## Meta App Review: submission completed with Charlie — Dec 30, 2026, ~3 PM ET
+## Meta App Review: SUBMITTED, in review — Dec 30, 2026, ~3 PM ET
 
-- STATUS: all five sections green and the reviewer login proven; Charlie was told he was clear to press "Submit for review" and then said "so now we wait". Fable did NOT see the submitted screen (Edge was closed) and no confirmation email from Meta had arrived by 3 PM. Confirm with Charlie or his inbox before treating it as submitted.
+- STATUS: SUBMITTED. Charlie confirmed at 2:58 PM that he clicked Submit for review and Meta showed it as in review, with its list of what not to change. Fable did not see that screen (Edge was closed) and no email from Meta had arrived by 3 PM. Meta says about a week; the notice goes to his email.
 - Meta's dashboard has changed: no "App Review → Permissions and Features". Path was Dashboard → Test use cases (both "Testing complete") → Become a Tech Provider → Facebook Login for Business configuration → App Review (Review → App Review).
 - `business_management` KEPT. The "connect without it" test proved nothing (Facebook keeps previously granted permissions), and Meta's own guidance is that Pages owned by a business portfolio do not list without it. An admin-only `?without=` test link was added to `/api/meta/connect` (harmless; ignored now that a configuration decides permissions).
 - Login configuration created: "YachtPics Portal - Page and Instagram posting", ID 1677463481065678, USER access token, six permissions. The Connect button now uses it (`metaLoginConfigId()` default in `src/lib/meta/config.ts`). Charlie reconnected through it: Facebook's "Continue as Charles Clark" came up and returned to the Page picker.
