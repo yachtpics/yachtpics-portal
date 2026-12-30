@@ -9,7 +9,7 @@ import { loadSiteGates } from "@/lib/photoCreditServer";
 import { signDerivatives } from "@/lib/photoDerivatives";
 import { orderPhotos } from "@/lib/photoOrder";
 import { sendResendBatch, type BatchEmail } from "@/lib/sendEmailBatch";
-import { unsubscribeHeaders } from "@/lib/unsubscribe";
+import { weeklyUnsubscribeHeaders } from "@/lib/unsubscribe";
 import {
   DIGEST_MIN_BOATS, DIGEST_TEST_TYPE, digestEmailType, digestHtml, digestLabel, digestSubject, digestUrl, mayBeInDigest,
   nextSendDay, selectDigestBoats, tooFewNote, type DigestBoat, type DigestCandidate, type DigestImage,
@@ -179,12 +179,16 @@ export async function approveIssue(svc: SupabaseClient, sendOn: string, on: bool
 
 type Recipient = { id: string; display_email: string | null; role: string | null; unsubscribe_token: string | null; email_bounced_at: string | null };
 
-/** Every broker and assistant who hasn't unsubscribed (the tips email's audience), without the sample accounts and addresses that bounce. */
+/**
+ * Every broker and assistant who hasn't unsubscribed, from this email
+ * (digest_opt_out, its own unsubscribe) or from Portal emails altogether
+ * (email_opt_out), without the sample accounts and addresses that bounce.
+ */
 export async function digestRecipients(svc: SupabaseClient): Promise<Recipient[]> {
   const [rows, demo] = await Promise.all([
     readAll<Recipient>("profiles", (a, b) =>
       svc.from("profiles").select("id, display_email, role, unsubscribe_token, email_bounced_at")
-        .in("role", ["broker", "assistant"]).eq("email_opt_out", false).order("id").range(a, b)),
+        .in("role", ["broker", "assistant"]).eq("email_opt_out", false).eq("digest_opt_out", false).order("id").range(a, b)),
     readDemoAccountRows(svc),
   ]);
   const demoIds = (demo ?? []).map((d) => d.user_id);
@@ -228,7 +232,7 @@ export async function sendIssue(svc: SupabaseClient, sendOn: string, now = new D
   const messages: BatchEmail[] = to.map((r, i) => ({
     from: FROM, to: r.display_email as string, subject,
     html: trackEmailHtml(digestHtml(boats, { unsubToken: r.unsubscribe_token as string }), logIds[i]),
-    headers: unsubscribeHeaders(r.unsubscribe_token as string),
+    headers: weeklyUnsubscribeHeaders(r.unsubscribe_token as string),
   }));
   const results = await sendResendBatch(messages);
   const sent = results.filter((r) => r?.ok).length;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { WEEKLY_LIST } from "@/lib/unsubscribe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,11 +18,16 @@ function service() {
   );
 }
 
-async function setOptOut(token: string, optOut: boolean): Promise<boolean> {
+/** list=weekly is the weekly "Just photographed" email alone; anything else is tips, announcements and reminders. */
+function columnFor(req: NextRequest): "digest_opt_out" | "email_opt_out" {
+  return req.nextUrl.searchParams.get("list") === WEEKLY_LIST ? "digest_opt_out" : "email_opt_out";
+}
+
+async function setOptOut(token: string, optOut: boolean, column: "digest_opt_out" | "email_opt_out"): Promise<boolean> {
   if (!token) return false;
   const { data, error } = await service()
     .from("profiles")
-    .update({ email_opt_out: optOut })
+    .update({ [column]: optOut })
     .eq("unsubscribe_token", token)
     .select("id")
     .maybeSingle();
@@ -32,7 +38,7 @@ export async function POST(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token") ?? "";
   const action = req.nextUrl.searchParams.get("action");
   const optOut = action !== "resubscribe";
-  const ok = await setOptOut(token, optOut);
+  const ok = await setOptOut(token, optOut, columnFor(req));
   if (!ok) return NextResponse.json({ error: "Invalid or expired link" }, { status: 400 });
   return NextResponse.json({ ok: true, optedOut: optOut });
 }
@@ -43,11 +49,11 @@ export async function GET(req: NextRequest) {
   if (!token) return NextResponse.json({ error: "Missing token" }, { status: 400 });
   const { data } = await service()
     .from("profiles")
-    .select("email_opt_out")
+    .select("*")
     .eq("unsubscribe_token", token)
     .maybeSingle();
   if (!data) return NextResponse.json({ error: "Invalid link" }, { status: 400 });
-  return NextResponse.json({ optedOut: data.email_opt_out === true });
+  return NextResponse.json({ optedOut: (data as Record<string, unknown>)[columnFor(req)] === true });
 }
 
 // No fetch made while answering this route is ever served from the Next.js

@@ -249,8 +249,11 @@ async function main() {
       { id: "b2", role: "broker", display_email: "out@example.com", email_opt_out: true, unsubscribe_token: "t2" },
       { id: "b3", role: "broker", display_email: "bounced@example.com", email_opt_out: false, unsubscribe_token: "t3", email_bounced_at: "2026-11-01T00:00:00Z" },
       { id: "a1", role: "assistant", display_email: "helper@example.com", email_opt_out: false, unsubscribe_token: "t4" },
+      { id: "b4", role: "broker", display_email: "noweekly@example.com", email_opt_out: false, digest_opt_out: true, unsubscribe_token: "t6" },
       { id: "demo", role: "broker", display_email: "demo@example.com", email_opt_out: false, unsubscribe_token: "t5" },
     ];
+    // The column is NOT NULL DEFAULT false in the database.
+    db.profiles.forEach((r) => { if (r.digest_opt_out === undefined) r.digest_opt_out = false; });
     db.demo_accounts = [{ user_id: "demo", email: "demo@example.com", listing_id: uid(90), source_listing_id: null, writable: false, created_at: "2026-01-01" }];
     db.listings = [listing(1), listing(2, { photographed_at: "2027-01-04T12:00:00Z" }), listing(90, { broker_id: "demo" }), listing(3, { publish_to_site: false }), listing(4, { showcase_opt_out: true })];
   };
@@ -391,7 +394,7 @@ async function main() {
   eq("approved: sent", [run.result, run.sent, issue().status, issue().sent_count], ["sent", 2, "sent", 2]);
   eq("to brokers and assistants; not the unsubscribed, bounced, sample or admin", mails.map((m) => m.to).sort(), ["eleanor@example.com", "helper@example.com"]);
   eq("subject", mails[0]?.subject, "Just photographed: 2 new listings this week");
-  eq("everyone's own unsubscribe link; clicks tracked", [has(mails[0]?.html ?? "", "/unsubscribe?token=t"), has(mails[0]?.html ?? "", "/api/e/c/")], [true, true]);
+  eq("everyone's own unsubscribe link, for this email alone; clicks tracked", [has(mails[0]?.html ?? "", "/unsubscribe?token=t"), has(mails[0]?.html ?? "", "&list=weekly"), has(mails[0]?.html ?? "", "/api/e/c/")], [true, true, true]);
   eq("the listing broker's copy has her own boats", (mails.find((m) => m.to === "eleanor@example.com")?.html ?? "").split("Listed by").length - 1, 2);
   eq("logged per person", (db.email_log ?? []).map((r) => r.email_type), ["broker_digest:2027-01-07", "broker_digest:2027-01-07"]);
   eq("a second Thursday run sends nothing", [(await sendIssue(svc, ON, THU)).result, mails.length], ["nothing to send", 2]);

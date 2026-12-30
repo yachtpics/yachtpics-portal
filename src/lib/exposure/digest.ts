@@ -1,6 +1,6 @@
 import { BUSINESS_TZ, addDaysToKey, dayKeyET } from "@/lib/datetime";
 import { portalCreditHtml } from "@/lib/portalCredit";
-import { unsubscribeFooterHtml } from "@/lib/unsubscribe";
+import { weeklyUnsubscribeFooterHtml } from "@/lib/unsubscribe";
 import { DIGEST_SRC } from "./siteWeb";
 
 /**
@@ -160,7 +160,7 @@ export function digestHtml(boats: DigestBoat[], opts: { unsubToken?: string } = 
     <div style="padding:20px 40px;border-top:1px solid #f3f4f6;">
       ${portalCreditHtml(6)}
       <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;">YachtPics &middot; Professional yacht photography &amp; delivery</p>
-    </div>${opts.unsubToken ? unsubscribeFooterHtml(opts.unsubToken) : ""}
+    </div>${opts.unsubToken ? weeklyUnsubscribeFooterHtml(opts.unsubToken) : ""}
   </div>
 </body>
 </html>`;

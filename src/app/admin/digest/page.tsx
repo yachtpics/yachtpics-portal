@@ -73,7 +73,7 @@ export default async function AdminDigestPage() {
           <div className="bg-white border border-hairline rounded-card shadow-elev-1 p-5 text-sm text-ink-600">
             <h2 className="text-h2 text-ink-900 mb-1">{day(sendOn)}</h2>
             <p>{issue ? outcome(issue) : boats.length < DIGEST_MIN_BOATS && !problem ? tooFewNote(boats.length) : "Not built yet. It is built on Wednesday morning."}</p>
-            {audience !== null && <p className="mt-2">{audience} {audience === 1 ? "person" : "people"} would get it. Anyone who unsubscribed from Portal emails is left out.</p>}
+            {audience !== null && <p className="mt-2">{audience} {audience === 1 ? "person" : "people"} would get it. Anyone who unsubscribed from this email, or from Portal emails altogether, is left out.</p>}
           </div>
           <DigestControls
             sendOn={issue ? sendOn : null}

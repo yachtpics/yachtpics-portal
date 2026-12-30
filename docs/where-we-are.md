@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## Weekly email gets its own unsubscribe — Dec 30, 2026, ~1:10 AM · digest still OFF
+
+- Charlie: "Weekly email should have its own unsubscribe." The digest's footer link and List-Unsubscribe header now carry `list=weekly` (`weeklyUnsubscribe*` in `src/lib/unsubscribe.ts`); `/unsubscribe` and `/api/unsubscribe` set `profiles.digest_opt_out` for that list and `email_opt_out` otherwise. Recipients must have both false (someone who left all Portal email gets neither). Page wording: "Stop the weekly email … Nothing else you get from the Portal changes." Tips/announcement unsubscribe is unchanged.
+- The column is added by `20261229b_broker_digest.sql` (appended; STILL NOT APPLIED, needs Charlie's go-ahead along with the rest of the digest). Until then the weekly link has nothing to set, which is fine because no digest can be sent.
+- Help line for the digest (shown only when the digest switch is on) now says the link stops this email only. exposure_check 152 pass (one opted-out-of-weekly broker added), tsc clean, next build compiled.
+
 ## Carousels and listing films OPEN TO BROKERS; one-tap "Ask a question" for known clients — Dec 30, 2026, ~1 AM · Help + PDF updated
 
 **Carousels + listing films** (Charlie: "Open carousels and listing films to brokers"; Opus subagent built, Fable reviewed)

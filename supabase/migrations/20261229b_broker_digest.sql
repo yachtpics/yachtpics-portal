@@ -37,3 +37,11 @@ alter table public.broker_digest_issues enable row level security;
 -- No policies on purpose: service role only.
 revoke all on table public.broker_digest_issues from anon, authenticated;
 grant select, insert, update on table public.broker_digest_issues to service_role;
+
+-- Dec 30, 2026 — The weekly email has its own unsubscribe (Charlie). Its links
+-- carry list=weekly (/unsubscribe and /api/unsubscribe) and set this column;
+-- tips and announcements keep profiles.email_opt_out. Someone who opted out of
+-- everything gets neither. Written by the service role in /api/unsubscribe.
+alter table public.profiles add column if not exists digest_opt_out boolean not null default false;
+comment on column public.profiles.digest_opt_out is
+  'true = no weekly "Just photographed" email. Separate from email_opt_out (tips, announcements, reminders).';

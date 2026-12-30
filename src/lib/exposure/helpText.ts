@@ -24,7 +24,7 @@ export const WEBSITE_INQUIRY_ON_BOAT_PAGES_QUICK: string[][] = [
 ];
 
 export const BROKER_DIGEST_ENABLED_STEPS: string[][] = [
-  ["17", "Just photographed is a weekly email to brokers and assistants on the Portal with the newest boats from Recently Photographed. Pocket listings are never in it. The unsubscribe link at the bottom stops it, along with our tips and announcements."],
+  ["17", "Just photographed is a weekly email to brokers and assistants on the Portal with the newest boats from Recently Photographed. Pocket listings are never in it. The unsubscribe link at the bottom stops this email only."],
 ];
 export const BROKER_DIGEST_ENABLED_QUICK: string[][] = [
 ];

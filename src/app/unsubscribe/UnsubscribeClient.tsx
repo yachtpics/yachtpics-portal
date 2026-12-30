@@ -7,10 +7,13 @@ export default function UnsubscribeClient({
   token,
   email,
   initialOptedOut,
+  weekly = false,
 }: {
   token: string;
   email: string | null;
   initialOptedOut: boolean;
+  /** The weekly "Just photographed" email alone, not tips and announcements. */
+  weekly?: boolean;
 }) {
   const [optedOut, setOptedOut] = useState(initialOptedOut);
   const [busy, setBusy] = useState(false);
@@ -20,7 +23,7 @@ export default function UnsubscribeClient({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/unsubscribe?token=${encodeURIComponent(token)}${next ? "" : "&action=resubscribe"}`, {
+      const res = await fetch(`/api/unsubscribe?token=${encodeURIComponent(token)}${next ? "" : "&action=resubscribe"}${weekly ? "&list=weekly" : ""}`, {
         method: "POST",
       });
       if (!res.ok) throw new Error();
@@ -49,7 +52,9 @@ export default function UnsubscribeClient({
             <>
               <h1 className="text-h1 text-ink-900 mb-3">You&rsquo;re unsubscribed</h1>
               <p className="text-sm text-ink-600 leading-relaxed mb-6">
-                {email ? <>We won&rsquo;t send product news or trial reminders to <strong className="text-ink-900">{email}</strong>.</> : "We won't send you product news or trial reminders."} You&rsquo;ll still receive essential account emails — things like client delivery confirmations and password resets.
+                {weekly
+                  ? <>{email ? <>We won&rsquo;t send the weekly Just photographed email to <strong className="text-ink-900">{email}</strong>.</> : "We won't send you the weekly Just photographed email."} Nothing else you get from the Portal changes.</>
+                  : <>{email ? <>We won&rsquo;t send product news or trial reminders to <strong className="text-ink-900">{email}</strong>.</> : "We won't send you product news or trial reminders."} You&rsquo;ll still receive essential account emails — things like client delivery confirmations and password resets.</>}
               </p>
               <Button onClick={() => update(false)} disabled={busy}>
                 {busy ? "Working…" : "Resubscribe"}
@@ -57,9 +62,11 @@ export default function UnsubscribeClient({
             </>
           ) : (
             <>
-              <h1 className="text-h1 text-ink-900 mb-3">Unsubscribe from updates</h1>
+              <h1 className="text-h1 text-ink-900 mb-3">{weekly ? "Stop the weekly email" : "Unsubscribe from updates"}</h1>
               <p className="text-sm text-ink-600 leading-relaxed mb-6">
-                {email ? <>This stops product news and trial reminders to <strong className="text-ink-900">{email}</strong>.</> : "This stops product news and trial reminders."} You&rsquo;ll still get essential account emails.
+                {weekly
+                  ? <>{email ? <>This stops the weekly Just photographed email to <strong className="text-ink-900">{email}</strong>.</> : "This stops the weekly Just photographed email."} Nothing else you get from the Portal changes.</>
+                  : <>{email ? <>This stops product news and trial reminders to <strong className="text-ink-900">{email}</strong>.</> : "This stops product news and trial reminders."} You&rsquo;ll still get essential account emails.</>}
               </p>
               <Button
                 onClick={() => update(true)}

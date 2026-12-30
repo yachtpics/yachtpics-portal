@@ -1,10 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
+import { WEEKLY_LIST } from "@/lib/unsubscribe";
 import UnsubscribeClient from "./UnsubscribeClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function UnsubscribePage({ searchParams }: { searchParams: { token?: string } }) {
+export default async function UnsubscribePage({ searchParams }: { searchParams: { token?: string; list?: string } }) {
   const token = searchParams.token ?? "";
+  // The weekly "Just photographed" email has its own unsubscribe.
+  const weekly = searchParams.list === WEEKLY_LIST;
 
   let email: string | null = null;
   let optedOut = false;
@@ -17,13 +20,13 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
     );
     const { data } = await service
       .from("profiles")
-      .select("display_email, email_opt_out")
+      .select("*")
       .eq("unsubscribe_token", token)
       .maybeSingle();
     if (data) {
       valid = true;
       email = data.display_email ?? null;
-      optedOut = data.email_opt_out === true;
+      optedOut = (data as Record<string, unknown>)[weekly ? "digest_opt_out" : "email_opt_out"] === true;
     }
   }
 
@@ -38,5 +41,5 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
     );
   }
 
-  return <UnsubscribeClient token={token} email={email} initialOptedOut={optedOut} />;
+  return <UnsubscribeClient token={token} email={email} initialOptedOut={optedOut} weekly={weekly} />;
 }
