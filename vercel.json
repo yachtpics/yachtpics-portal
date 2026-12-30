@@ -14,6 +14,16 @@
       "schedule": "30 11 * * *",
       "path": "/api/cron/open-items",
       "requestMethod": "GET"
+    },
+    "broker-digest-summer": {
+      "schedule": "0 12 * * 3,4",
+      "path": "/api/cron/broker-digest",
+      "requestMethod": "GET"
+    },
+    "broker-digest-winter": {
+      "schedule": "0 13 * * 3,4",
+      "path": "/api/cron/broker-digest",
+      "requestMethod": "GET"
     }
   }
 }

@@ -1,5 +1,5 @@
 -- Dec 29, 2026 — The weekly "Just photographed" email (src/lib/exposure/).
--- NOT APPLIED. Additive and safe to run more than once. Until it is applied no
+-- APPLIED Dec 30, 2026 (Charlie: "Set up the weekly email"), with digest_opt_out below. Additive and safe to run more than once. Until it is applied no
 -- issue can be built, approved or sent; /admin/digest shows a live preview only.
 --
 -- One row per week, keyed by the Thursday it is for. status:

@@ -1,7 +1,7 @@
 /**
  * "Eyes on their listings" (built Dec 29, 2026): the switches. Safe to import
- * anywhere. All three are off: brokers and the public see nothing new and
- * nothing is sent. `npx tsx scripts/exposure_check.ts` says what is missing
+ * anywhere. Dec 30, 2026: the website form and the weekly email are on (every
+ * issue still waits for Approve); "seen" counts for brokers are still off. `npx tsx scripts/exposure_check.ts` says what is missing
  * when one is turned on.
  */
 
@@ -20,4 +20,4 @@ export const WEBSITE_INQUIRY_ON_BOAT_PAGES: boolean = true;
  * schedules in vercel.json (DIGEST_SCHEDULES in digest.ts), and every issue
  * still waits for Approve on /admin/digest.
  */
-export const BROKER_DIGEST_ENABLED: boolean = false;
+export const BROKER_DIGEST_ENABLED: boolean = true;

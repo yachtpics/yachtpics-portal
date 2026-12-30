@@ -1,5 +1,13 @@
 # Where we are — October 6, 2026
 
+## Weekly "Just photographed" email is SET UP (on; every issue waits for Approve) — Dec 30, 2026, ~2:10 AM · Help + PDF updated
+
+- Charlie: "Set up the weekly email." `20261229b_broker_digest.sql` APPLIED (`broker_digest_issues` + `profiles.digest_opt_out`); `demo_apply_readonly_policies()` run, gaps empty. `BROKER_DIGEST_ENABLED = true`; the two schedules added to `vercel.json` (12:00 and 13:00 UTC, Wed + Thu). Help's line about the email now shows; PDF rebuilt.
+- Flow: Wednesday the cron builds the issue (status ready) and, new tonight, emails Charlie once: "Just photographed is ready for your approval: N boats" with the link to /admin/digest (`sendOwnerNotice` in the cron route, never fatal). Thursday 8 AM Eastern it sends ONLY if approved; otherwise skipped. Fewer than 2 boats = skipped. Its own unsubscribe (list=weekly).
+- Audience right now is about 196 brokers and assistants (not opted out, not bounced; demo accounts are removed at send time).
+- First issue: today is Wednesday Dec 30, so the first build runs this morning for Thursday Dec 31 (New Year's Eve). Charlie decides whether to approve it or let it skip.
+- Verified: exposure_check 151 pass with the digest switch on, tsc, next build. NOT verified live: the cron's first run, the notice email, a real issue in an inbox (use "Send me a test" on /admin/digest).
+
 ## Inquiry form is on all boat pages; website views are counting — Dec 30, 2026, 1:55 AM
 
 - Charlie ran Re-publish all. Spot-checked live: Crown (brokerage_boats) and No Destination (fraser_yachts) both carry the "Ask about this boat" block (the form itself appears only when scripts run; without them the fallback line shows). 2 of 123 pages checked.
