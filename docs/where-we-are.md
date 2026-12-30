@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## Inquiry form is on all boat pages; website views are counting — Dec 30, 2026, 1:55 AM
+
+- Charlie ran Re-publish all. Spot-checked live: Crown (brokerage_boats) and No Destination (fraser_yachts) both carry the "Ask about this boat" block (the form itself appears only when scripts run; without them the fallback line shows). 2 of 123 pages checked.
+- View counting proven: Charlie opened No Destination and `site_views` recorded it (also one on Angelamar), ref_class `other`. The table had 0 rows before.
+- Open: `EXPOSURE_FOR_BROKERS` (seen counts for brokers) still off, suggested after about a week of traffic. Digest still off; `20261229b_broker_digest.sql` (now incl. `profiles.digest_opt_out`) not applied.
+
 ## Carousels are now a plan feature, same gate as the listing film — Dec 30, 2026, ~1:20 AM · Help + PDF updated
 
 - Charlie: "Carousels need to be on a plan." The carousel no longer follows the reel allowance (which let a no-plan broker download carousels indefinitely). `src/lib/listingToolAccess.ts` (new, server pages only) answers "does this boat have a plan" through `getListingAccess`; the film page and the carousel page both use it. Carousel: plan or running trial = download/share without limit; no plan = slides carry the preview mark, a "This is a preview" banner shows, and the buttons give way to the plan line (assistants see "Needs {broker}'s plan"). It now fails closed: a failed request in the browser cannot unlock it. Office cover slots are honored (`useCoverSlot.ensure()` before download/share, `CoverSlotNotice`).
