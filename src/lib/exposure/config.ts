@@ -13,7 +13,7 @@ export const EXPOSURE_FOR_BROKERS: boolean = false;
  * the two public endpoints behind them (/api/site/*). Pages already up change
  * only when they are published again (Admin → Re-publish live boats).
  */
-export const WEBSITE_INQUIRY_ON_BOAT_PAGES: boolean = false;
+export const WEBSITE_INQUIRY_ON_BOAT_PAGES: boolean = true;
 
 /**
  * The weekly "Just photographed" email to brokers. Also needs its two

@@ -1,5 +1,13 @@
 # Where we are — October 6, 2026
 
+## Website inquiry form switched ON (endpoints + Help), testing on ONE boat — Dec 30, 2026, just after midnight
+
+- Charlie: "Lets test the inquiry form then seen counts." `WEBSITE_INQUIRY_ON_BOAT_PAGES = true` (`src/lib/exposure/config.ts`): `/api/site/inquire` and `/api/site/view` now answer, and the Help line for the form shows (PDF rebuilt). exposure_check 152 pass, tsc clean, next build compiled.
+- NO boat page has changed yet: pages change only when re-published. Test boat is Pomboo (70 Hatteras, `70_hatteras_pomboo`), the only boat on yachtpics.com that belongs to Charlie's own test login (yachtpicscc@gmail.com), so the test inquiry reaches him and no broker. He re-publishes it from Admin → the listing → Website page → "Re-publish page".
+- Until "Re-publish all" is run on the other boats, Help's line about the form is ahead of the website. Either re-publish all once the test passes, or turn the switch back off.
+- `20261229_site_views.sql` is still NOT applied (waiting for Charlie's go-ahead), so website views are not counted yet; the view ping fails quietly. "Seen" counts for brokers (`EXPOSURE_FOR_BROKERS`) stay off until it is.
+- His test login is still in the trial-ended state.
+
 ## Open items email: first SCHEDULED run confirmed — Dec 29, 2026, 6:30 AM ET
 
 - The daily timer is proven. `email_log` has `open_items_digest`, status sent, trigger daily, at 11:30:11 UTC (6:30 AM Eastern), and it is in Charlie's Outlook inbox at 6:30 AM: "Portal open items: 0 unsent · 1 unbilled · 3 unpaid" (unbilled = Dunia · Neal Hall · 25 days). The morning brief can rely on it. Follow-up task done; nothing changed in code.
