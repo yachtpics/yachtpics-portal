@@ -1,5 +1,13 @@
 # Where we are — October 6, 2026
 
+## Weekly email: first scheduled build confirmed — Dec 30, 2026, 8:20 AM ET
+
+- The cron ran at 12:00 UTC (7 AM ET): `broker_digest_issues` has send_on 2026-12-31, status `ready`, 5 boats, not approved. The owner notice arrived in Outlook at 7:00 AM: "Just photographed is ready for your approval: 5 boats". So the timer and the notice are proven; a real send to brokers is not (nothing approved).
+- The 5: Viking 74 (Lou, South Jersey Yacht Sales), Intrepid 41 (Forrest Robertson, HMY), 2004 Sculley 60 and 2014 Viking 55 (Jeff Thiel, HMY), 2009 Damen 123 (Jack Robertson, Fraser). All photographed Dec 22-23. Boat names are not shown, by design. One links to Recently Photographed (no website page).
+- To flag to Charlie: the first broker's name prints as "Lou Piergrross" (double r); it comes from his profile, worth a look before any issue is approved.
+- It sends Thursday Dec 31 at 8 AM ET only if Charlie approves; suggested he test it and let this one skip.
+- site_views: 3 views on 3 boats, all ref_class `other` (Charlie's own checks). No real traffic yet. No new inquiries.
+
 ## Preview mark made much stronger (films and carousels) — Dec 30, 2026, ~2:30 AM · no Help change
 
 - Charlie, after making a film on the no-plan login: the preview "needs to be darker or more pronounced... it really isn't a huge deterrent." New shared `src/lib/previewMark.ts` (`drawPlanPreviewMark`): the whole frame is dimmed, "PREVIEW" repeats corner to corner, and the large center mark is nearly solid white with a dark edge. Used by `listingFilm/cards.ts` and `carousel/draw.ts`. Sample frame rendered and looked at (sent to Charlie); not seen in a real film in the browser. The reel maker's own mark was not changed.
