@@ -37,7 +37,7 @@ export const PHOTO_CATEGORIES = [
   "Flybridge",
   "Foredeck",
   "Forward Cabin",
-  "Forward Machine Space",
+  "Forward Machinery Space",
   "Forward Stateroom",
   "Forward Stateroom Head",
   "Foyer",

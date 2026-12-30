@@ -1,5 +1,14 @@
 # Where we are — October 6, 2026
 
+## Small fixes from Charlie's list — Dec 30, 2026, 12:35 AM · Help + PDF updated
+
+- Area renamed "Forward Machine Space" → "Forward Machinery Space" (`photoCategories.ts`, `photoOrder.ts`; the old words still map in `aiPhotoLabels.ts` and `reelService.ts`); the 7 photos carrying the old label were updated in the database. "Expedition" and "Exploration" both stay as boat types (his answer).
+- Help now says the switch back is available "through February 25, 2027", matching the note and the email (was "for 60 days"); `layout_v2_check` expects the last day. PDF rebuilt.
+- The "new layout" note no longer shows for an account opened on a later Eastern day than `LAYOUT_V2_LIVE_ON` (`src/lib/layoutV2/server.ts`, `openedAfterGoLive`). Not seen in a browser.
+- H2OME, Kaos, Risk Taker, Second Chance (Miles Yacht Group): every photo on all four was uploaded by Donna Bowe (assistant), none by a YachtPics admin, so the Portal treats them as the broker's own (no YachtPics credit, not eligible for yachtpics.com). Charlie believes he shot them. Nothing changed; his call whether to mark them as YachtPics photos.
+- Weekly digest: Thursday 8 AM confirmed. Whether it gets its own unsubscribe was not answered; it shares the tips/announcements one as built.
+- In progress (subagents): one-tap "Ask a question" for known clients; opening carousels and listing films to brokers.
+
 ## Website inquiry form TESTED and passing; site views table applied — Dec 30, 2026, 12:15 AM
 
 - Pomboo could not be the test boat (never published; broker-only photos, correctly blocked). Charlie chose Jack Robertson's Angelamar (56 Riva, `fraser_yachts/56_riva_angelamar`). He re-published that one page and sent a test through the form: `listing_leads` row at 05:13:26 UTC, source `website`, and `email_log` `listing_inquiry` "New inquiry on Angelamar" sent one second later, no error. Jack's inbox and the form's look were not seen by Fable.

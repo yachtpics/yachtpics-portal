@@ -161,7 +161,10 @@ function checkHelp(file: string, edits: string[][], quick: string[][], added: st
 }
 checkHelp("src/app/dashboard/help/page.tsx", HELP_EDITS, HELP_QUICK_EDITS, HELP_ADDED_STEPS, HELP_QUICK_ADDED);
 checkHelp("src/app/dashboard/brokerage/help/page.tsx", BROKERAGE_HELP_EDITS, BROKERAGE_HELP_QUICK_EDITS);
-check("Help says the right number of days", HELP_ADDED_STEPS.some((a) => a[1].indexOf(`for ${LAYOUT_SWITCH_BACK_DAYS} days`) >= 0), true);
+// Help names the last day, as the note and the email do (Dec 30): the live day plus the days, less one.
+const lastSwitchBackDay = new Date(Date.parse(`${LAYOUT_V2_LIVE_ON}T12:00:00Z`) + (LAYOUT_SWITCH_BACK_DAYS - 1) * 86_400_000)
+  .toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+check("Help names the last day to switch back", HELP_ADDED_STEPS.some((a) => a[1].indexOf(`through ${lastSwitchBackDay}`) >= 0), true);
 
 console.log(`${passed} passed, ${failures} failed`);
 if (failures > 0) process.exit(1);

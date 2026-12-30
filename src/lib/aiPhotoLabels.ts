@@ -79,6 +79,7 @@ const DOWN_TO: Record<string, string> = {
   "mechanical room": "Engine Room",
   "machinery room": "Engine Room",
   "forward machine space": "Engine Room",
+  "forward machinery space": "Engine Room",
   "electrical room": "Electrical Panel",
   "pantry": "Galley",
   "dinette": "Dining",

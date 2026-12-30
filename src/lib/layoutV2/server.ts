@@ -31,7 +31,19 @@ export async function layoutFor(page: LayoutPage, role: string | null | undefine
   // The first test spares everyone without a choice the look-up of who they are.
   const user = mayChooseLayout(role, false, rules) ? await getCurrentUser() : null;
   const pref = user && mayChooseLayout(role, isDemoUser(user), rules) ? await readPreference(user.id) : null;
-  return layoutChoice({ isAdmin: role === "admin" }, pref, wantsCurrent, rules);
+  const choice = layoutChoice({ isAdmin: role === "admin" }, pref, wantsCurrent, rules);
+  // "The layout is new" is only true for someone who knew the old one: an
+  // account opened after the day it went live never saw it (Charlie, Dec 30).
+  if (choice.note && openedAfterGoLive(user?.created_at, rules.liveOn)) return { ...choice, note: false };
+  return choice;
+}
+
+/** Was this account opened on a later Eastern day than the new layout went live? */
+function openedAfterGoLive(createdAt: string | null | undefined, liveOn: string | null): boolean {
+  if (!createdAt || !liveOn) return false;
+  const t = Date.parse(createdAt);
+  if (isNaN(t)) return false;
+  return new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) > liveOn;
 }
 
 /**
