@@ -1,3 +1,4 @@
+import { drawPlanPreviewMark } from "@/lib/previewMark";
 import { fillTrackedCentered, trackedWidth } from "@/lib/canvasText";
 import { fitLogoOnPlate, logoPlateBox } from "@/lib/logoContrast";
 import { PORTAL_CREDIT, YACHTPICS_CARD_LINES, type BrokerCard } from "@/lib/yachtpicsBrand";
@@ -419,17 +420,7 @@ export function drawSlide(ctx: Ctx, slide: CarouselSlide, o: { look: CarouselLoo
   ctx.restore();
 }
 
-/** Across a preview that can't be downloaded: the reel's own mark, in the same words. */
-export function drawPreviewMark(ctx: Ctx, slide: CarouselSlide, o: { look: CarouselLook; fonts: SlideFonts }) {
-  ctx.save();
-  ctx.translate(W / 2, H / 2);
-  ctx.rotate(-Math.PI / 6);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = o.look === "light" && slide.kind === "contact" ? "rgba(20,26,33,0.26)" : "rgba(255,255,255,0.42)";
-  ctx.font = `600 150px ${o.fonts.serif}`;
-  ctx.fillText("Preview", 0, -28);
-  ctx.font = `500 34px ${o.fonts.sans}`;
-  ctx.fillText("Included with every Portal plan", 0, 62);
-  ctx.restore();
+/** Across a preview that can't be downloaded: the film's own mark (src/lib/previewMark.ts), on every look. */
+export function drawPreviewMark(ctx: Ctx, _slide: CarouselSlide, o: { look: CarouselLook; fonts: SlideFonts }) {
+  drawPlanPreviewMark(ctx, { w: W, h: H, serif: o.fonts.serif, sans: o.fonts.sans, size: 170 });
 }

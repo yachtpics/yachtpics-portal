@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## Preview mark made much stronger (films and carousels) — Dec 30, 2026, ~2:30 AM · no Help change
+
+- Charlie, after making a film on the no-plan login: the preview "needs to be darker or more pronounced... it really isn't a huge deterrent." New shared `src/lib/previewMark.ts` (`drawPlanPreviewMark`): the whole frame is dimmed, "PREVIEW" repeats corner to corner, and the large center mark is nearly solid white with a dark edge. Used by `listingFilm/cards.ts` and `carousel/draw.ts`. Sample frame rendered and looked at (sent to Charlie); not seen in a real film in the browser. The reel maker's own mark was not changed.
+- Wording unchanged, so no Help or PDF change. listing_film_check and carousel_check pass, tsc, lint, next build clean.
+- yachtpicscc is still "trial ended"; Send to Client is blocked there, so the one-tap form test waits until Charlie asks for full access back.
+
 ## Weekly "Just photographed" email is SET UP (on; every issue waits for Approve) — Dec 30, 2026, ~2:10 AM · Help + PDF updated
 
 - Charlie: "Set up the weekly email." `20261229b_broker_digest.sql` APPLIED (`broker_digest_issues` + `profiles.digest_opt_out`); `demo_apply_readonly_policies()` run, gaps empty. `BROKER_DIGEST_ENABLED = true`; the two schedules added to `vercel.json` (12:00 and 13:00 UTC, Wed + Thu). Help's line about the email now shows; PDF rebuilt.
