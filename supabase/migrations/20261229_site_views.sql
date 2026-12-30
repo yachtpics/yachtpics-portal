@@ -1,5 +1,5 @@
 -- Dec 29, 2026 — Views of boat pages on yachtpics.com (src/lib/exposure/).
--- NOT APPLIED. Additive and safe to run more than once. Until it is applied
+-- APPLIED Dec 30, 2026 (Charlie: "Yes apply it"). Additive and safe to run more than once. Until it is applied
 -- the Portal counts no website views and says nothing about them.
 --
 -- One row per page view: the boat, the Eastern calendar day, and one word for

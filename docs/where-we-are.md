@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## Website inquiry form TESTED and passing; site views table applied — Dec 30, 2026, 12:15 AM
+
+- Pomboo could not be the test boat (never published; broker-only photos, correctly blocked). Charlie chose Jack Robertson's Angelamar (56 Riva, `fraser_yachts/56_riva_angelamar`). He re-published that one page and sent a test through the form: `listing_leads` row at 05:13:26 UTC, source `website`, and `email_log` `listing_inquiry` "New inquiry on Angelamar" sent one second later, no error. Jack's inbox and the form's look were not seen by Fable.
+- `20261229_site_views.sql` APPLIED (his "Yes apply it"); `demo_apply_readonly_policies()` run, `demo_readonly_gaps()` empty, RLS on, 0 rows. Website views now count for any re-published page (only Angelamar so far).
+- STILL TO DO: Charlie runs Admin Overview → Re-publish live boats → "Re-publish all" for the other 122 pages (until then Help's line about the form is ahead of the site). Then decide `EXPOSURE_FOR_BROKERS` (seen counts for brokers; admins already see them) with its Help lines + PDF. `20261229b_broker_digest.sql` still not applied; digest still off.
+
 ## Website inquiry form switched ON (endpoints + Help), testing on ONE boat — Dec 30, 2026, just after midnight
 
 - Charlie: "Lets test the inquiry form then seen counts." `WEBSITE_INQUIRY_ON_BOAT_PAGES = true` (`src/lib/exposure/config.ts`): `/api/site/inquire` and `/api/site/view` now answer, and the Help line for the form shows (PDF rebuilt). exposure_check 152 pass, tsc clean, next build compiled.
