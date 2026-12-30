@@ -40,10 +40,12 @@ To test on your own computer as well, add `http://localhost:3000/api/meta/callba
 `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`,
 `instagram_basic`, `instagram_content_publish`, `business_management`.
 
-Optional: if you create a **Facebook Login for Business configuration** with those
-permissions, put its Configuration ID in Vercel as `META_LOGIN_CONFIG_ID`; the
-Connect button then uses it instead of the permission list. Not required in
-development mode.
+**Login configuration (created Dec 30, 2026)**: Facebook Login for Business →
+Configurations → "YachtPics Portal - Page and Instagram posting", ID
+`1677463481065678`, user access token, exactly the six permissions above (never
+`instagram_manage_messages`). The Connect button uses it (`metaLoginConfigId()`
+in `src/lib/meta/config.ts`; `META_LOGIN_CONFIG_ID` in Vercel overrides, `off`
+returns to the permission list).
 
 **Roles**: in development mode only people with a role on the app (App Roles →
 Roles) can connect. Charlie is admin, so he can test now.

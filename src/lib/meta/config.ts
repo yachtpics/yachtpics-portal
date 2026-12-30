@@ -41,12 +41,19 @@ export function metaAppSecret(): string | null {
 }
 
 /**
- * Optional: a Facebook Login for Business configuration ID. When set, the
- * login dialog uses `config_id` (permissions come from that configuration)
- * instead of the `scope` list above.
+ * The Facebook Login for Business configuration the Connect button uses
+ * (Dec 30, 2026): "YachtPics Portal - Page and Instagram posting", a USER
+ * access token with exactly the six META_SCOPES above. Meta's dashboard wants
+ * one before App Review, and the login dialog then takes `config_id` instead
+ * of the `scope` list. Not a secret (it is in the login URL). The env var
+ * overrides it; set META_LOGIN_CONFIG_ID=off to go back to the scope list.
  */
+const LOGIN_CONFIG_ID = "1677463481065678";
+
 export function metaLoginConfigId(): string | null {
-  return process.env.META_LOGIN_CONFIG_ID || null;
+  const env = (process.env.META_LOGIN_CONFIG_ID ?? "").trim();
+  if (env.toLowerCase() === "off") return null;
+  return env || LOGIN_CONFIG_ID;
 }
 
 /** App ID present — enough to show the section (as "not configured" if the rest is missing). */
