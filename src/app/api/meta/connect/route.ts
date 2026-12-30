@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { metaConfigured } from "@/lib/meta/config";
-import { STATE_COOKIE, buildAuthUrl, requestOrigin } from "@/lib/meta/oauth";
+import { STATE_COOKIE, buildAuthUrl, canTestWithout, requestOrigin } from "@/lib/meta/oauth";
 import { socialViewer } from "@/lib/meta/server";
 
 export const runtime = "nodejs";
@@ -28,8 +28,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(back);
   }
 
+  // Admin-only test before App Review: connect once without a permission to
+  // see whether Pages still list (?without=business_management). Nobody else
+  // can ask for fewer permissions, and the normal Connect button never does.
+  const without = viewer.isAdmin ? (req.nextUrl.searchParams.get("without") ?? "").split(",").map((p) => p.trim()).filter(Boolean) : [];
+  if (without.length > 0 && !canTestWithout()) {
+    back.searchParams.set("social", "error");
+    back.searchParams.set("reason", "This test can't run here: a Login for Business configuration decides the permissions.");
+    return NextResponse.redirect(back);
+  }
+
   const state = randomBytes(24).toString("base64url");
-  const res = NextResponse.redirect(buildAuthUrl(origin, state));
+  const res = NextResponse.redirect(buildAuthUrl(origin, state, without));
   res.cookies.set(STATE_COOKIE, `${state}.${viewer.userId}`, {
     httpOnly: true,
     secure: origin.startsWith("https://"),

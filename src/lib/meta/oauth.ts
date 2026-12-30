@@ -28,7 +28,17 @@ export function requestOrigin(req: Request): string {
   return new URL(req.url).origin;
 }
 
-export function buildAuthUrl(origin: string, state: string): string {
+/**
+ * `without`: permissions to leave out of this one request. Only the admin's
+ * test link sets it (GET /api/meta/connect?without=...), to find out before
+ * App Review whether a permission is really needed. Ignored when a Login for
+ * Business configuration decides the permissions (canTestWithout).
+ */
+export function canTestWithout(): boolean {
+  return !metaLoginConfigId();
+}
+
+export function buildAuthUrl(origin: string, state: string, without: readonly string[] = []): string {
   const q = new URLSearchParams({
     client_id: metaAppId() ?? "",
     redirect_uri: redirectUri(origin),
@@ -37,7 +47,7 @@ export function buildAuthUrl(origin: string, state: string): string {
   });
   const configId = metaLoginConfigId();
   if (configId) q.set("config_id", configId);
-  else q.set("scope", META_SCOPES.join(","));
+  else q.set("scope", META_SCOPES.filter((p) => without.indexOf(p) < 0).join(","));
   return `${FB_DIALOG}?${q}`;
 }
 
