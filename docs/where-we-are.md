@@ -1,5 +1,15 @@
 # Where we are — October 6, 2026
 
+## YouTube for brokers: OPENS Sat Jan 2, 9:00 AM ET (dates set 6:05 PM Jan 1) — soft launch; official Monday Jan 4
+
+- Charlie tested the film too ("Film works the same no problems", 6:00 PM); confirmed in the database: Pomboo listing film, Unlisted, done, thumbnail `set`, 11 keywords (5:56 PM). Both paths proven on the broker login. His plan from 12:40 PM stands: soft launch tomorrow, official Monday.
+- `src/lib/publish/release.ts`: `YOUTUBE_BROKERS_OPEN_AT = "2027-01-02T14:00:00Z"`, `YOUTUBE_TRIAL_COUNTS_FROM = "2027-01-04T14:00:00Z"`. It opens by itself at 9:00 AM ET Saturday; every broker has it through Sunday January 17; from midnight Jan 18 a boat without a plan is refused. TO HOLD IT: set `YOUTUBE_BROKERS_OPEN_AT` back to `null` and push before 9 AM.
+- From 9 AM Saturday brokers see: the My Listings notice, Publish to YouTube under listing videos and on the film, Connect a YouTube channel on Profile, Help section 20. The Help PDF was rebuilt with the section now (it says "through January 17"), so the downloadable guide shows it a few hours early.
+- Help: section 20 "Publish to YouTube" + quick rows go live with the opening; PDF rebuilt and committed.
+- MONDAY Jan 4 (Charlie's to approve/post): the reminder Facebook post (draft in chat: "It's open…through January 17. Subscribers keep it.") and the broker email (Admin → Announce, fourth campaign; audience all; goes on the 8 AM ET run only after his Approve). Remind him Monday morning. Before the email: confirm the daily upload allowance (100/day) in Google Cloud with him.
+- Watch over the weekend: `youtube_uploads` rows with `started_by` not an admin, failed uploads, `jobs.cursor.thumbnail` = `not_allowed`/`failed` (first real look at an unverified channel), channels connected (`youtube_channels.owner_id is not null`).
+- Today's Facebook post (Google approval, "Opening next week…first 14 days") and its graphic were Charlie's to post; not confirmed posted.
+
 ## Charlie's YouTube test on the broker login — Jan 1, 2027, 5:43 PM (PASSED for the listing video; film not yet published; STILL CLOSED)
 
 - Confirmed in the database, not just from his message: the yachtpicscc broker login connected BOTH of his channels (3:10 and 3:11 PM ET), so the broker Google sign-in works since the approval and a channel already connected on the admin side can be connected again. One upload by that login: Pomboo listing video, Unlisted, status done, 11 keywords sent, thumbnail outcome `set`. So thumbnails.set works for real on a verified channel.

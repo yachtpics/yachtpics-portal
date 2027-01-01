@@ -27,14 +27,14 @@
  * "2027-01-02T14:00:00Z" (9:00 AM Eastern). null = not open. A value without a
  * zone, or one that isn't a date, counts as not open.
  */
-export const YOUTUBE_BROKERS_OPEN_AT: string | null = null;
+export const YOUTUBE_BROKERS_OPEN_AT: string | null = "2027-01-02T14:00:00Z";
 
 /**
  * The official day, day 1 of the days open to every broker (same format; only
  * its Eastern day matters). null, or earlier than the opening = the opening day.
  * It never opens anything by itself.
  */
-export const YOUTUBE_TRIAL_COUNTS_FROM: string | null = null;
+export const YOUTUBE_TRIAL_COUNTS_FROM: string | null = "2027-01-04T14:00:00Z";
 
 /** Eastern calendar days open to every broker, the official day being day 1. */
 export const YOUTUBE_TRIAL_DAYS = 14;
