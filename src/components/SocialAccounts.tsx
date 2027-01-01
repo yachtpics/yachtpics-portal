@@ -256,7 +256,22 @@ export default function SocialAccounts() {
           <a href="/api/youtube/connect" className="inline-flex items-center gap-2 bg-ink-900 hover:bg-ink-800 text-white text-sm font-semibold px-4 py-2.5 rounded-ctl transition-colors duration-fast ease-quiet">
             {yt.channels.some((c) => c.scope === "mine") ? "Connect another YouTube channel" : "Connect a YouTube channel"}
           </a>
-          <p className="text-ink-500 text-xs mt-2">Google asks which account and channel to use. One sign-in connects one channel.</p>
+          {yt.oneAtATime ? (
+            <p className="text-ink-500 text-xs mt-2">Google asks which account and channel to use. One sign-in connects one channel.</p>
+          ) : (
+            <div className="mt-3 max-w-xl rounded-card border border-hairline bg-ink-50 px-4 py-3 text-sm text-ink-600">
+              <p className="font-semibold text-ink-900">It takes about a minute</p>
+              <ol className="mt-1.5 list-decimal space-y-1 pl-5">
+                <li>Click the button above. Google opens.</li>
+                <li>Choose the Google account your channel is under. If Google shows more than one channel, pick the one for your listings.</li>
+                <li>Tick both boxes, so the Portal can upload to it, then click Continue.</li>
+              </ol>
+              <p className="mt-1.5">You come back here with your channel listed. One sign-in connects one channel.</p>
+              <p className="mt-1.5 text-xs text-ink-500">
+                No channel yet? Make one free first: sign in at youtube.com, click your picture at the top right, then Create a channel.
+              </p>
+            </div>
+          )}
           </>
           )}
           <p className="text-ink-500 text-xs mt-2">

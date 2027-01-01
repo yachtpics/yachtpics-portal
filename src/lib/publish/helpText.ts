@@ -11,7 +11,9 @@ export const YOUTUBE_HELP_NUM = "20";
 export const YOUTUBE_HELP_TITLE = "Publish to YouTube";
 
 export const YOUTUBE_HELP_STEPS: string[][] = [
-  ["Connect your channel once: go to My Profile → Social accounts and click Connect a YouTube channel. Google asks which account and channel to use, and to allow the Portal to upload to it. Disconnect is in the same place; videos already on YouTube stay there."],
+  ["Connect your channel once, about a minute: go to My Profile → Social accounts and click Connect a YouTube channel. Google opens. Choose the Google account your channel is under; if Google shows more than one channel, pick the one for your listings. Tick both boxes, so the Portal can upload to it, then click Continue. You come back to your Profile with the channel listed."],
+  ["No YouTube channel yet? Make one free first: sign in at youtube.com, click your picture at the top right, then Create a channel. Then connect it as above."],
+  ["Disconnect is in the same place, My Profile → Social accounts. Videos already on YouTube stay there."],
   ["Publish a listing video: open the listing, go to her videos and click Publish to YouTube under the one you want. Pick your channel, check the title and description (both are yours to edit), choose Public, Unlisted or Private, and press Publish. You can close the window; the upload carries on."],
   ["Linking the video on YachtWorld or YATCO? Tick Clean description before you publish, and the description leaves out the YachtPics credit."],
   ["No video of the boat? Open the listing, click Listing film and make one from her photos. When it's ready, click Publish to YouTube under it. Stay on the page until the film has finished uploading to the Portal; YouTube gets it from there."],
