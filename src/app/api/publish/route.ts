@@ -19,10 +19,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * POST /api/publish
  *   { source: { kind, id }, caption,
  *     targets: [{ type: "youtube" | "facebook" | "instagram", connectionId, caption? }],
- *     youtube?: { title?, privacy?, setListingLink? },
+ *     youtube?: { title?, privacy?, setListingLink?, tags?: string[], thumbnailPhotoId?: uuid | null },
  *     reel?: { videoPath, coverPath?, durationSec, width, height, creditBrokerId? },   // listing_reel
  *     scheduledFor? }                                                                 // Facebook / Instagram only
- * → { results: [{ type, connectionId, ok, error? }], status: PublishStatus[] }
+ * → { results: [{ type, connectionId, ok, error?, note? }], status: PublishStatus[] }
  *
  * Checks everything here, then fans out to the existing machinery:
  * Facebook / Instagram through publishSocial() (the body of
@@ -76,7 +76,13 @@ export async function POST(req: NextRequest) {
     caption: typeof raw?.caption === "string" ? raw.caption : "",
     targets,
     youtube: raw?.youtube && typeof raw.youtube === "object"
-      ? { title: typeof raw.youtube.title === "string" ? raw.youtube.title : undefined, privacy: typeof raw.youtube.privacy === "string" ? raw.youtube.privacy : undefined, setListingLink: raw.youtube.setListingLink === true }
+      ? {
+          title: typeof raw.youtube.title === "string" ? raw.youtube.title : undefined,
+          privacy: typeof raw.youtube.privacy === "string" ? raw.youtube.privacy : undefined,
+          setListingLink: raw.youtube.setListingLink === true,
+          tags: raw.youtube.tags,
+          thumbnailPhotoId: typeof raw.youtube.thumbnailPhotoId === "string" ? raw.youtube.thumbnailPhotoId : null,
+        }
       : undefined,
     reel: raw?.reel && typeof raw.reel === "object"
       ? {

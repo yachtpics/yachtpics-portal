@@ -9,7 +9,7 @@ import {
   type ChannelType, type PublishState, type PublishStatus, type PublishTarget,
 } from "@/lib/publish/config";
 import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_PRIVATE_UNTIL_AUDIT_NOTE, YOUTUBE_TITLE_MAX, type YouTubePrivacy } from "@/lib/youtube/config";
-import { CLEAN_DESCRIPTION_HELP, CLEAN_DESCRIPTION_LABEL, cleanYouTubeDescription, descriptionForTick } from "@/lib/youtube/metadata";
+import { CLEAN_DESCRIPTION_HELP, CLEAN_DESCRIPTION_LABEL, cleanYouTubeDescription, descriptionForTick, parseTags } from "@/lib/youtube/metadata";
 
 /**
  * The Publish panel (Dec 1, 2026) — ONE dialog for a reel or a listing video:
@@ -31,6 +31,9 @@ import { CLEAN_DESCRIPTION_HELP, CLEAN_DESCRIPTION_LABEL, cleanYouTubeDescriptio
  * On Publish the chosen frame is grabbed at full size, uploaded next to the
  * reel, and sent to Meta — otherwise Facebook picks the cover itself and
  * often lands on a fade. A cover that fails never stops the post.
+ *
+ * YouTube also gets a thumbnail (one of the boat's photos, the listing's cover
+ * unless another is chosen) and keywords. Neither ever stops the upload.
  */
 
 /**
@@ -68,7 +71,10 @@ export type PublishSource =
 type TargetsAnswer = {
   open: boolean;
   targets: PublishTarget[];
-  youtube: { title: string; description: string; listingHasLink: boolean; privateUntilAudit: boolean } | null;
+  youtube: {
+    title: string; description: string; listingHasLink: boolean; privateUntilAudit: boolean;
+    tags: string[]; photos: { id: string; url: string }[]; thumbnailPhotoId: string | null;
+  } | null;
   canSchedule: boolean;
   /** Google review account: YouTube is the only place this can go. */
   youtubeOnly?: boolean;
@@ -236,7 +242,7 @@ export function PublishSummary({ kind, id, className }: { kind: PublishSource["k
   return (
     <ul className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-xs ${className ?? ""}`} aria-label="Where this has been published">
       {status.map((s) => (
-        <li key={keyOf(s)} className="flex items-center gap-1.5">
+        <li key={keyOf(s)} className={`flex items-center gap-1.5${s.note ? " flex-wrap" : ""}`}>
           <span className="text-ink-700 font-medium">{s.type === "youtube" ? "YouTube" : s.label}</span>
           <span className={`font-semibold px-2 py-0.5 rounded-full ${STATE_STYLE[s.state]}`}>
             {s.state === "posting" && typeof s.pct === "number" ? `${s.pct}%` : STATE_LABEL[s.state]}
@@ -250,6 +256,7 @@ export function PublishSummary({ kind, id, className }: { kind: PublishSource["k
           {s.state === "needs_reconnect" && s.connectHref && (
             <a href={s.connectHref} className="font-semibold text-danger-700 hover:underline">Connect again</a>
           )}
+          {s.note && <span className="min-w-0 text-ink-500">{s.note}</span>}
         </li>
       ))}
     </ul>
@@ -285,6 +292,10 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
   const [ytTitle, setYtTitle] = useState("");
   const [privacy, setPrivacy] = useState<YouTubePrivacy>("public");
   const [setLink, setSetLink] = useState(false);
+  const [tagsText, setTagsText] = useState("");
+  // The photo for YouTube's thumbnail; null = YouTube chooses.
+  const [thumbId, setThumbId] = useState<string | null>(null);
+  const [choosingThumb, setChoosingThumb] = useState(false);
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState(() => {
     const d = new Date(Date.now() + 24 * 3600 * 1000);
@@ -329,6 +340,8 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
         if (d.youtube) {
           setYtTitle(wide?.youtubeTitle || d.youtube.title);
           setSetLink(!d.youtube.listingHasLink);
+          setTagsText(d.youtube.tags.join(", "));
+          setThumbId(d.youtube.thumbnailPhotoId);
           if (source.kind === "listing_video" && d.youtube.description && !defaultCaption) setCaption(d.youtube.description);
         }
         // First ticks: a listing video or a wide render → the last YouTube channel used (or the
@@ -481,6 +494,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
   const perChannel = each && chosen.length > 1;
   const captionOf = (x: PublishTarget) => (perChannel && captions[keyOf(x)] !== undefined ? captions[keyOf(x)] : caption);
   const tooLong = chosen.some((x) => captionOf(x).length > (x.type === "youtube" ? YOUTUBE_DESCRIPTION_MAX : PUBLISH_CAPTION_MAX));
+  const thumbPhoto = t?.youtube?.photos.filter((p) => p.id === thumbId)[0] ?? null;
   const scheduleBlocked = when === "later" && ytChosen;
 
   function toggle(x: PublishTarget, on: boolean) {
@@ -551,7 +565,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
         source: { kind: source.kind, id: sourceId },
         caption: words(caption),
         targets: list.map((x) => ({ type: x.type, connectionId: x.connectionId, caption: perChannel ? words(captionOf(x)) : undefined })),
-        youtube: list.some((x) => x.type === "youtube") ? { title: ytTitle, privacy, setListingLink: setLink } : undefined,
+        youtube: list.some((x) => x.type === "youtube") ? { title: ytTitle, privacy, setListingLink: setLink, tags: parseTags(tagsText).tags, thumbnailPhotoId: thumbId } : undefined,
         reel,
         scheduledFor: opts.scheduled ? new Date(at).toISOString() : undefined,
       }),
@@ -560,7 +574,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
     if (!res.ok) throw new Error(d?.error ?? `Failed (${res.status}).`);
     if (Array.isArray(d.status)) setStatus(d.status as PublishStatus[]);
     announce(source.kind, sourceId);
-    return (d.results ?? []) as { type: ChannelType; connectionId: string; ok: boolean; error?: string }[];
+    return (d.results ?? []) as { type: ChannelType; connectionId: string; ok: boolean; error?: string; note?: string }[];
   }
 
   async function submit() {
@@ -578,7 +592,10 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
       if (failed.length === results.length) setMsg({ type: "error", text: failed.length === 1 ? failed[0].error ?? "Didn't post." : "Nothing was published. The reason is next to each channel below." });
       else if (failed.length) setMsg({ type: "error", text: "Some channels didn't take it. The reason is next to each one below." });
       else if (when === "later") setMsg({ type: "success", text: "Scheduled." });
-      else setMsg({ type: "success", text: "On its way. Each channel's status is below; you can close this and it carries on." });
+      else {
+        const note = results.map((r) => r.note).filter(Boolean)[0];
+        setMsg({ type: "success", text: `On its way. Each channel's status is below; you can close this and it carries on.${note ? ` ${note}` : ""}` });
+      }
     } catch (e) {
       setMsg({ type: "error", text: e instanceof Error ? e.message : "Something went wrong." });
     } finally { setBusy(""); }
@@ -714,6 +731,47 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
                   <label className="label-caps mb-1.5 block" htmlFor="pub-yt-title">YouTube title</label>
                   <input id="pub-yt-title" value={ytTitle} maxLength={YOUTUBE_TITLE_MAX} onChange={(e) => setYtTitle(e.target.value)} className={box} />
                 </div>
+                {t.youtube.photos.length > 0 && (
+                  <div>
+                    <p className="label-caps mb-1.5">Thumbnail</p>
+                    <div className="flex items-center gap-3">
+                      <div className="w-40 shrink-0 aspect-video rounded-md overflow-hidden bg-ink-100 flex items-center justify-center">
+                        {thumbPhoto ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={thumbPhoto.url} alt="The video's thumbnail" className="h-full w-full object-cover" />
+                        ) : (
+                          <span className="px-2 text-center text-xs text-ink-500">YouTube will choose a frame from the video.</span>
+                        )}
+                      </div>
+                      <div className="flex flex-col items-start gap-1.5 text-sm">
+                        <button type="button" disabled={posting} aria-expanded={choosingThumb} onClick={() => setChoosingThumb((o) => !o)}
+                          className="font-semibold text-accent-700 hover:underline disabled:opacity-50">
+                          {choosingThumb ? "Close photos" : thumbPhoto ? "Choose another photo" : "Choose a photo"}
+                        </button>
+                        {thumbPhoto && (
+                          <button type="button" disabled={posting} onClick={() => { setThumbId(null); setChoosingThumb(false); }}
+                            className="text-ink-600 hover:underline disabled:opacity-50">
+                            Let YouTube choose
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {choosingThumb && (
+                      <div className="mt-2 max-h-64 overflow-y-auto rounded-md border border-hairline p-1.5">
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                          {t.youtube.photos.map((p, i) => (
+                            <button key={p.id} type="button" disabled={posting} aria-label={`Photo ${i + 1}`} aria-pressed={p.id === thumbId}
+                              onClick={() => { setThumbId(p.id); setChoosingThumb(false); }}
+                              className={`aspect-video overflow-hidden rounded-sm bg-ink-100 ring-2 ${p.id === thumbId ? "ring-accent-500" : "ring-transparent"} focus-visible:outline-none focus-visible:ring-accent-500`}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={p.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-4">
                   {(["public", "unlisted", "private"] as YouTubePrivacy[]).map((p) => (
                     <label key={p} className="flex items-center gap-1.5 text-sm text-ink-800">
@@ -806,6 +864,17 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
               )}
             </div>
 
+            {ytChosen && t.youtube && (
+              <div>
+                <label className="label-caps mb-1.5 block" htmlFor="pub-yt-tags">Keywords</label>
+                <textarea id="pub-yt-tags" value={tagsText} onChange={(e) => setTagsText(e.target.value)} rows={3} className={box + " resize-y"} />
+                <p className="text-xs mt-1 text-ink-400">Separated by commas. They help people who misspell the name find the video.</p>
+                {parseTags(tagsText).dropped && (
+                  <p className="text-xs mt-1 text-warn-800" role="status">YouTube allows 500 characters of keywords; the last ones were left out.</p>
+                )}
+              </div>
+            )}
+
             {t.canSchedule && (
               <div className="space-y-2">
                 <label className="flex items-center gap-2 text-sm text-ink-800">
@@ -884,6 +953,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
                   {s.state === "needs_reconnect" && s.connectHref && (
                     <a href={s.connectHref} className="ml-auto font-semibold text-danger-700 hover:underline">Connect again</a>
                   )}
+                  {s.note && <span className="w-full text-ink-500">{s.note}</span>}
                   {s.detail && (
                     <span className={`w-full ${s.state === "failed" || s.state === "needs_reconnect" ? "text-danger-700" : "text-ink-500"}`}>{s.detail}</span>
                   )}

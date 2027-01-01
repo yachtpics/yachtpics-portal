@@ -151,3 +151,16 @@ export function classifyGoogleError(status: number, body: unknown, duringSession
   }
   return { action: "fail", message: `YouTube answered ${status}.`, reason };
 }
+
+/**
+ * thumbnails.set's answer. Apart from classifyGoogleError on purpose: nothing
+ * here can fail an upload. A plain "forbidden" is what YouTube says for a channel
+ * that may not use its own thumbnails (no verified phone number); quota, rate
+ * and permission problems carry their own reasons and are just "failed".
+ */
+export function classifyThumbnailAnswer(status: number, body: unknown): "set" | "not_allowed" | "failed" | "refresh" {
+  if (status === 200) return "set";
+  if (status === 401) return "refresh";
+  const reason = googleErrorReason(body);
+  return status === 403 && (reason === "forbidden" || reason === "PERMISSION_DENIED") ? "not_allowed" : "failed";
+}

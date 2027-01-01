@@ -5,7 +5,8 @@
  * a row whose source_kind is reel_service_job / listing_reel carries its own
  * video_path, see reelSource below).
  *
- * params: { uploadId } — the row in public.youtube_uploads. That row, not the
+ * params: { uploadId, tags?, thumbnailPhotoId? } (src/lib/youtube/thumbnail.ts)
+ * — uploadId is the row in public.youtube_uploads. That row, not the
  * job cursor, is the source of truth (status, bytes_sent, the session URL,
  * the failure counters), so a batch that dies half way loses nothing: the
  * next batch asks YouTube where the session got to and carries on.
@@ -20,7 +21,9 @@
  *      one so far would still fit; bytes_sent is saved after every chunk;
  *   4. 200/201 → the video id → status "processing"; later batches poll
  *      videos.list until YouTube says "processed" (or 20 minutes pass), then
- *      "done", and the listing's YouTube link is written if asked.
+ *      "done", and the listing's YouTube link is written if asked. Before the
+ *      first poll the chosen thumbnail is set, once (thumbnailStep); whatever
+ *      comes of it, the upload finishes as it would have.
  * Errors: 401 → refresh the access token once and retry; 403 quota / upload
  * limit / no channel → fail with a plain sentence; 404/410 on the session →
  * one fresh session from byte 0; 5xx / 429 / network → a pause, then the next
@@ -33,20 +36,26 @@ import { signVideoUrl } from "@/lib/videoUrls";
 import {
   YOUTUBE_CATEGORY_ID, YOUTUBE_CHUNK_BYTES, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_MAX_CONSECUTIVE_FAILURES,
   YOUTUBE_PROCESSING_MAX_MS, YOUTUBE_PROCESSING_POLL_MS, YOUTUBE_REQUEST_TIMEOUT_MS, YOUTUBE_TICK_BUDGET_MS,
-  YOUTUBE_TITLE_MAX, YOUTUBE_UPLOAD_URL,
+  YOUTUBE_THUMBNAIL_URL, YOUTUBE_TITLE_MAX, YOUTUBE_UPLOAD_URL,
 } from "@/lib/youtube/config";
 import { googleFetch, videoState } from "@/lib/youtube/google";
 import {
-  classifyGoogleError, contentRange, nextChunk, resumeOffsetFromRange, statusQueryRange, totalFromContentRange,
+  classifyGoogleError, classifyThumbnailAnswer, contentRange, nextChunk, resumeOffsetFromRange, statusQueryRange, totalFromContentRange,
   videoContentType, type GoogleErrorVerdict,
 } from "@/lib/youtube/resumable";
 import { channelAccessToken, isMissingYouTubeSchema, type AccessTokenResult, type UploadRow } from "@/lib/youtube/server";
+import {
+  THUMBNAIL_FAILED, THUMBNAIL_SET, shouldSetThumbnail, thumbnailNote, thumbnailState, uploadExtras, type ThumbnailState, type UploadExtras,
+} from "@/lib/youtube/thumbnail";
+import { thumbnailJpeg } from "@/lib/youtube/thumbnailImage";
 import { JobFatalError, type JobHandler, type StepResult } from "./types";
 
 /** Hard stop for any single request: the worker invocation has 60 s in all. */
 const HARD_STOP_MS = 52_000;
 /** First guess at one chunk's time (GET from storage + PUT to YouTube). */
 const FIRST_CHUNK_GUESS_MS = 8_000;
+/** Left in a batch before the thumbnail is started in it; otherwise the next batch does it. */
+const THUMBNAIL_ROOM_MS = 20_000;
 const ACTIVE = ["queued", "uploading", "processing"];
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, ms)));
@@ -54,6 +63,12 @@ const mb = (n: number) => `${(n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 
 
 type Step = {
   svc: SupabaseClient;
+  jobId: string;
+  /** job.steps of this batch: the runner's own guard against a batch that lost its job. */
+  jobSteps: number;
+  extras: UploadExtras;
+  /** How the one thumbnail attempt went; null = none yet. Kept in the job's cursor. */
+  thumbnail: ThumbnailState | null;
   row: UploadRow;
   started: number;
   deadline: number;
@@ -62,9 +77,15 @@ type Step = {
   refreshed: boolean;
 };
 
+function cursorOf(s: Step): Record<string, unknown> {
+  const cursor: Record<string, unknown> = { status: s.row.status, bytesSent: s.row.bytes_sent };
+  if (s.thumbnail) cursor.thumbnail = s.thumbnail;
+  return cursor;
+}
+
 function result(finished: boolean, s: Step, outcome: "done" | "failed" | null = null): StepResult {
   return {
-    cursor: { status: s.row.status, bytesSent: s.row.bytes_sent },
+    cursor: cursorOf(s),
     done: outcome === "done" ? 1 : 0,
     failed: outcome === "failed" ? 1 : 0,
     total: 1,
@@ -209,7 +230,7 @@ async function readRange(s: Step, url: string, start: number, end: number): Prom
 /** Open a session. Returns null on success (row updated), or the StepResult to return. */
 async function openSession(s: Step): Promise<StepResult | null> {
   const total = Number(s.row.bytes_total);
-  const metadata = {
+  const metadata: { snippet: Record<string, unknown>; status: Record<string, unknown> } = {
     snippet: {
       title: (s.row.title || "Listing video").slice(0, YOUTUBE_TITLE_MAX),
       description: (s.row.description || "").slice(0, YOUTUBE_DESCRIPTION_MAX),
@@ -217,7 +238,9 @@ async function openSession(s: Step): Promise<StepResult | null> {
     },
     status: { privacyStatus: s.row.privacy, selfDeclaredMadeForKids: false, embeddable: true },
   };
-  for (let attempt = 0; attempt < 2; attempt++) {
+  if (s.extras.tags.length) metadata.snippet.tags = s.extras.tags;
+  // At most three: as asked, after a token refresh, and without the keywords.
+  for (let attempt = 0; attempt < 3; attempt++) {
     const r = await googleFetch(`${YOUTUBE_UPLOAD_URL}?uploadType=resumable&part=snippet,status`, {
       method: "POST",
       headers: {
@@ -241,6 +264,12 @@ async function openSession(s: Step): Promise<StepResult | null> {
       s.refreshed = true;
       const bad = await ensureToken(s, true);
       if (bad) return bad;
+      continue;
+    }
+    if (v.reason === "invalidTags" && metadata.snippet.tags) {
+      // Keywords never cost anyone the upload.
+      delete metadata.snippet.tags;
+      s.log.push("YouTube didn't accept the keywords, so the video goes up without them.");
       continue;
     }
     const out = await onGoogleError(s, v, "starting the upload");
@@ -350,7 +379,75 @@ async function complete(s: Step, note?: string): Promise<StepResult> {
   return result(true, s, "done");
 }
 
+/** `p`, or a rejection after `ms`: nothing about a thumbnail may hold a batch up. */
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<T>((_, reject) => { timer = setTimeout(() => reject(new Error("took too long")), Math.max(0, ms)); });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
+/** Save the cursor now, not at the end of the batch. False when the job isn't this batch's any more. */
+async function saveThumbnailState(s: Step, state: ThumbnailState): Promise<boolean> {
+  s.thumbnail = state;
+  const { data, error } = await s.svc.from("jobs").update({ cursor: cursorOf(s) })
+    .eq("id", s.jobId).eq("steps", s.jobSteps).eq("status", "running").select("id").maybeSingle();
+  return !!error || !!data; // a hiccup isn't a lost job: the end of the batch saves the same cursor
+}
+
+/** Make the picture and send it: one try, and one more only after a token refresh. Throws on anything unexpected. */
+async function sendThumbnail(s: Step): Promise<ThumbnailState> {
+  const jpeg = await within(thumbnailJpeg(s.svc, s.row.listing_id as string, s.extras.thumbnailPhotoId as string), 14_000);
+  const freshToken = async (force: boolean) => {
+    const t = await within(channelAccessToken(s.svc, s.row.channel_id as string, { force }), 6_000);
+    if (!t.token) throw new Error(t.error ?? "no permission from Google");
+    s.token = t.token;
+  };
+  if (!s.token) await freshToken(false);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await googleFetch(`${YOUTUBE_THUMBNAIL_URL}?videoId=${encodeURIComponent(s.row.youtube_video_id as string)}&uploadType=media`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${s.token}`, "Content-Type": "image/jpeg" },
+      body: jpeg as unknown as BodyInit,
+      timeoutMs: Math.min(10_000, Math.max(3_000, remaining(s) - 3_000)),
+    });
+    const answer = classifyThumbnailAnswer(r.status, r.json);
+    if (answer !== "refresh") return answer;
+    if (attempt > 0 || remaining(s) < 15_000) return "failed";
+    await freshToken(true);
+  }
+  return "failed";
+}
+
+/**
+ * The chosen photo as the video's thumbnail, once per upload. Every problem is
+ * a line in the log and a note under the finished upload, never more. Returns
+ * a StepResult only to hand over to the next batch (not enough time left here).
+ */
+async function thumbnailStep(s: Step): Promise<StepResult | null> {
+  if (!shouldSetThumbnail(s.extras.thumbnailPhotoId, s.thumbnail) || !s.row.listing_id) return null;
+  // A batch that only just started always has room, so this can't go round for ever.
+  if (Date.now() - s.started > 5_000 && Date.now() + THUMBNAIL_ROOM_MS > s.deadline) return result(false, s);
+  let state: ThumbnailState = "failed";
+  let why = "";
+  try {
+    // "trying" first: if this batch dies, the next one won't send it again.
+    // (A job that was cancelled meanwhile: no thumbnail, and the rest goes on as it always has.)
+    if (!(await saveThumbnailState(s, "trying"))) { s.thumbnail = null; return null; }
+    state = await sendThumbnail(s);
+  } catch (e) {
+    why = ` (${e instanceof Error ? e.message : String(e)})`;
+  }
+  s.log.push(state === "set" ? THUMBNAIL_SET : `${thumbnailNote(state) ?? THUMBNAIL_FAILED}${why}`);
+  try {
+    await saveThumbnailState(s, state);
+  } catch { /* the end of the batch saves it */ }
+  // A status check may take 25 s: leave it to the next batch when this one is nearly over.
+  return Date.now() + 5_000 > s.deadline ? result(false, s) : null;
+}
+
 async function processingPhase(s: Step): Promise<StepResult> {
+  const handOver = await thumbnailStep(s);
+  if (handOver) return handOver;
   const since = Date.parse(s.row.uploaded_at ?? s.row.updated_at);
   while (true) {
     if (Number.isFinite(since) && Date.now() - since > YOUTUBE_PROCESSING_MAX_MS) {
@@ -503,6 +600,10 @@ export const youtubeUpload: JobHandler = async (job, ctx) => {
   const started = Date.now();
   const s: Step = {
     svc: ctx.svc,
+    jobId: job.id,
+    jobSteps: job.steps,
+    extras: uploadExtras(job.params),
+    thumbnail: thumbnailState(job.cursor),
     row: data as UploadRow,
     started,
     deadline: Math.min(ctx.deadlineMs, started + YOUTUBE_TICK_BUDGET_MS),
@@ -511,7 +612,7 @@ export const youtubeUpload: JobHandler = async (job, ctx) => {
     refreshed: false,
   };
   if (!data) return { cursor: null, done: 0, failed: 0, total: 1, log: ["That upload no longer exists."], finished: true };
-  if (ACTIVE.indexOf(s.row.status) < 0) return { cursor: null, done: 0, failed: 0, total: 1, log: [`Nothing to do — the upload is ${s.row.status}.`], finished: true };
+  if (ACTIVE.indexOf(s.row.status) < 0) return { cursor: job.cursor, done: 0, failed: 0, total: 1, log: [`Nothing to do — the upload is ${s.row.status}.`], finished: true };
   if (!s.row.channel_id) return fail(s, "The YouTube channel was disconnected.");
   if (s.row.status === "processing") return processingPhase(s);
   return uploadPhase(s);

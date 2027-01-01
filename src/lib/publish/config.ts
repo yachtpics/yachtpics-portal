@@ -97,6 +97,8 @@ export type PublishStatus = {
   state: PublishState;
   /** The why, in a sentence a broker can act on. */
   detail: string | null;
+  /** YouTube, once it's up: the thumbnail wasn't set, and what to do. Absent when there is nothing to say. */
+  note?: string;
   link: string | null;
   at: string;
   /** Upload progress 0–100 while YouTube is receiving the file. */

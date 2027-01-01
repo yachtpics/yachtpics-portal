@@ -36,11 +36,13 @@ import {
   YOUTUBE_APP_AUDITED, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_NOT_SET_UP, isYouTubePrivacy, youtubeConfigured,
   type YouTubePrivacy,
 } from "@/lib/youtube/config";
-import { sanitizeDescription, sanitizeTitle } from "@/lib/youtube/metadata";
+import { sanitizeDescription, sanitizeTags, sanitizeTitle } from "@/lib/youtube/metadata";
 import {
   isMissingYouTubeSchema, listingPrefill, settleStalledUploads, youtubeChannelScopeReady, youtubeReadiness,
   youtubeUploadSourceReady, type UploadRow,
 } from "@/lib/youtube/server";
+import { THUMBNAIL_PHOTO_GONE, thumbnailNote, thumbnailState, uploadJobParams } from "@/lib/youtube/thumbnail";
+import { canUseForThumbnail, thumbnailChoices } from "@/lib/youtube/thumbnailImage";
 import { r2VideoConfigured, r2VideoSize } from "@/lib/r2";
 import { SOCIAL_UPLOAD_PREFIX } from "@/lib/videoUploadTarget";
 import {
@@ -426,7 +428,14 @@ async function metaReconnectIds(svc: SupabaseClient, conns: ConnectionLite[]): P
   return out;
 }
 
-export type YouTubePrefill = { title: string; description: string; listingHasLink: boolean; privateUntilAudit: boolean };
+export type YouTubePrefill = {
+  title: string; description: string; listingHasLink: boolean; privateUntilAudit: boolean;
+  /** Keywords (YouTube's tags). */
+  tags: string[];
+  /** For the thumbnail: the boat's visible photos, cover first (small signed links), and the one it starts on. */
+  photos: { id: string; url: string }[];
+  thumbnailPhotoId: string | null;
+};
 
 export type TargetsAnswer = {
   open: boolean;
@@ -444,10 +453,23 @@ export type TargetsAnswer = {
 };
 
 /**
+ * The listing whose photos this viewer may use for a thumbnail, or null. The
+ * listing was already checked for a listing's video or reel; a Reel Service reel
+ * was checked as a reel, so its boat is checked here.
+ */
+async function thumbnailListing(v: PublishViewer, src: ResolvedSource): Promise<string | null> {
+  if (!src.listingId || v.isAdmin || src.kind !== "reel_service_job") return src.listingId;
+  const access = await assertListingAccess(v.svc, src.listingId, v.userId);
+  if (access instanceof NextResponse || (v.review && access.brokerId !== v.userId)) return null;
+  return src.listingId;
+}
+
+/**
  * "Where to publish" for one source. `wide` = a listing render that is 16:9
  * (the Film format, a Listing film): YouTube takes it, Facebook / Instagram don't.
+ * `photos` = also the photos to pick a YouTube thumbnail from (the dialog).
  */
-export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: { wide?: boolean } = {}): Promise<TargetsAnswer> {
+export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: { wide?: boolean; photos?: boolean } = {}): Promise<TargetsAnswer> {
   const targets: PublishTarget[] = [];
   let youtube: YouTubePrefill | null = null;
   const broker = plainBroker(v) ? { locked: (await youtubeRuleForListing(v.svc, v.userId, src.listingId)).locked } : undefined;
@@ -483,13 +505,20 @@ export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: {
         });
       }
       if (src.listingId) {
-        const pre = await listingPrefill(v.svc, src.listingId, src.kind === "listing_video" ? src.id : null);
+        const photosOf = opts.photos ? await thumbnailListing(v, src) : null;
+        const [pre, choices] = await Promise.all([
+          listingPrefill(v.svc, src.listingId, src.kind === "listing_video" ? src.id : null),
+          photosOf ? thumbnailChoices(v.svc, photosOf) : { photos: [], defaultId: null },
+        ]);
         if (pre) {
           youtube = {
             title: pre.title,
             description: src.kind === "listing_video" ? pre.description : "",
             listingHasLink: !!pre.youtubeUrl,
             privateUntilAudit: !YOUTUBE_APP_AUDITED,
+            tags: pre.tags,
+            photos: choices.photos,
+            thumbnailPhotoId: choices.defaultId,
           };
         }
       }
@@ -584,6 +613,19 @@ async function uploadsForSource(v: PublishViewer, src: ResolvedSource): Promise<
   return rows;
 }
 
+/** What to say about the thumbnail of finished uploads, by job id. Only for uploads this viewer already sees. */
+async function thumbnailNotes(svc: SupabaseClient, ups: UploadLite[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const ids = ups.filter((u) => u.status === "done" && !!u.job_id).map((u) => u.job_id as string);
+  if (!ids.length) return out;
+  const { data } = await svc.from("jobs").select("id, cursor").in("id", ids);
+  ((data ?? []) as { id: string; cursor: unknown }[]).forEach((j) => {
+    const note = thumbnailNote(thumbnailState(j.cursor));
+    if (note) out[j.id] = note;
+  });
+  return out;
+}
+
 function pctOf(u: UploadLite): number {
   const total = Number(u.bytes_total) || 0;
   return total ? Math.max(0, Math.min(100, Math.floor(((Number(u.bytes_sent) || 0) / total) * 100))) : 0;
@@ -604,6 +646,7 @@ export async function sourceStatus(v: PublishViewer, src: ResolvedSource, opts: 
   // YouTube
   if (v.types.youtube) {
     const ups = await uploadsForSource(v, src);
+    const notes = await thumbnailNotes(svc, ups);
     const chIds = ups.map((u) => u.channel_id).filter((x): x is string => !!x).filter((x, i, a) => a.indexOf(x) === i);
     const chans: Record<string, ChannelRowLite> = {};
     if (chIds.length) {
@@ -634,6 +677,7 @@ export async function sourceStatus(v: PublishViewer, src: ResolvedSource, opts: 
       }
       out.push({
         type: "youtube", connectionId: id, label, state, detail, link: state === "posted" ? u.youtube_url : null, at,
+        note: state === "posted" && u.job_id ? notes[u.job_id] : undefined,
         pct: state === "posting" ? pctOf(u) : undefined,
         connectHref: state === "needs_reconnect" ? youtubeConnectHref(v) : undefined,
       });
@@ -707,14 +751,21 @@ export type PublishBody = {
   source: SourceRef;
   caption: string;
   targets: PublishTargetInput[];
-  youtube?: { title?: string; privacy?: string; setListingLink?: boolean };
+  youtube?: {
+    title?: string; privacy?: string; setListingLink?: boolean;
+    /** Keywords, as the browser sent them: cleaned in publishToYouTube. */
+    tags?: unknown;
+    /** A photo of this listing for the thumbnail; null / absent = YouTube chooses. */
+    thumbnailPhotoId?: string | null;
+  };
   /** listing_reel: the uploaded file and its checks (same fields /api/social/publish takes). */
   reel?: { videoPath?: string; coverPath?: string; durationSec?: number; width?: number; height?: number; creditBrokerId?: string | null };
   /** Facebook / Instagram only (ISO time). */
   scheduledFor?: string | null;
 };
 
-export type TargetResult = { type: ChannelType; connectionId: string; ok: boolean; error?: string };
+/** `note`: it went, with something to know (the thumbnail photo couldn't be used). */
+export type TargetResult = { type: ChannelType; connectionId: string; ok: boolean; error?: string; note?: string };
 
 /**
  * Most posts (meta) / uploads (google) a review account may start in 24 hours.
@@ -846,6 +897,11 @@ async function publishToYouTube(req: RequestLike, v: PublishViewer, src: Resolve
   const description = sanitizeDescription(captionFor(body, t));
   const privacy: YouTubePrivacy = isYouTubePrivacy(body.youtube?.privacy) ? body.youtube!.privacy as YouTubePrivacy : v.review ? "unlisted" : "public";
 
+  // Keywords and the thumbnail go in the job's params (src/lib/youtube/thumbnail.ts). A photo that can't be used never stops the upload.
+  const wanted = body.youtube?.thumbnailPhotoId || null;
+  const photoOk = !!wanted && (await canUseForThumbnail(svc, await thumbnailListing(v, src), wanted));
+  const extras = { tags: sanitizeTags(body.youtube?.tags), thumbnailPhotoId: photoOk ? wanted : null };
+
   // The file. listing_video: the videos row (as Upload to YouTube does).
   // Reels: copied onto the row so the job never depends on the source again.
   let videoPath: string | null = null;
@@ -905,7 +961,7 @@ async function publishToYouTube(req: RequestLike, v: PublishViewer, src: Resolve
     return fail(insErr?.message ?? "Couldn't start the upload.");
   }
   const uploadId = inserted.id as string;
-  const q = await enqueueJob("youtube_upload", { uploadId }, v.userId, svc);
+  const q = await enqueueJob("youtube_upload", uploadJobParams(uploadId, extras), v.userId, svc);
   if (q.error !== undefined) {
     const now = new Date().toISOString();
     await svc.from("youtube_uploads").update({ status: "failed", error: q.error, finished_at: now, updated_at: now }).eq("id", uploadId);
@@ -913,7 +969,7 @@ async function publishToYouTube(req: RequestLike, v: PublishViewer, src: Resolve
   }
   await svc.from("youtube_uploads").update({ job_id: q.job.id, updated_at: new Date().toISOString() }).eq("id", uploadId);
   kickWorker(jobsBaseUrl(req));
-  return { type: "youtube", connectionId: t.connectionId, ok: true };
+  return { type: "youtube", connectionId: t.connectionId, ok: true, note: wanted && !photoOk ? THUMBNAIL_PHOTO_GONE : undefined };
 }
 
 async function activeUploadFor(svc: SupabaseClient, src: ResolvedSource, channelId: string, videoPath: string | null, sourceCols: boolean): Promise<boolean> {

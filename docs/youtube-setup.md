@@ -99,7 +99,7 @@ If something goes wrong, the line under the video says what happened in a senten
 
 YouTube used to lock every upload from an unaudited app to **Private**. It reversed that on Nov 2, 2026: the visibility you pick in the dialog (Public, Unlisted or Private) is what YouTube uses. The Portal no longer shows the "keeps uploads private" line (`YOUTUBE_APP_AUDITED = true` in `src/lib/youtube/config.ts`).
 
-**The YouTube API audit form is now only for asking for a bigger daily upload allowance** (the default is 100 uploads a day for the whole Portal). Not needed until brokers are uploading at that volume.
+**The YouTube API audit form is now only for asking for a bigger daily upload allowance** (the default is 100 uploads a day for the whole Portal, in a bucket of their own). Not needed until brokers are uploading at that volume. Setting a thumbnail draws on a separate pool of 10,000 units a day, at 50 units each, so thumbnails are not the limit; if that pool ever runs out, the video still goes up and only the thumbnail is left to YouTube. To see today's use, open Google Cloud → APIs & Services → YouTube Data API v3 → Quotas; to ask for more, use the YouTube API audit form.
 
 ## What brokers DO need: Google's sign-in verification
 

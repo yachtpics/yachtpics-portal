@@ -10,7 +10,7 @@
  * Never a location, a price, the broker's own listing description, a phone
  * number or an email. The admin can edit both before uploading.
  */
-import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX } from "./config";
+import { YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TAGS_MAX, YOUTUBE_TITLE_MAX } from "./config";
 import { chosenAreOurs, photographerCredit, type MediaCredit } from "@/lib/photoCredit";
 
 export type YouTubeListingFacts = {
@@ -83,13 +83,17 @@ function yearText(v: number | string | null | undefined): string {
   return Number.isFinite(n) && n >= 1800 && n <= 2200 ? String(Math.round(n)) : "";
 }
 
-/** "2021 Everglades 365CC 36'" — only the parts that exist. */
-export function boatLine(l: YouTubeListingFacts): string {
+/** "Everglades 365CC". A model typed as "Everglades 365CC" shouldn't read "Everglades Everglades 365CC". */
+function makeModelText(l: YouTubeListingFacts): string {
   const make = clean(l.make);
   const model = clean(l.model);
-  // A model typed as "Everglades 365CC" shouldn't read "Everglades Everglades 365CC".
   const makeShown = make && !(model && model.toLowerCase().indexOf(make.toLowerCase()) === 0) ? make : "";
-  return [yearText(l.year), makeShown, model, lengthText(l.length_ft)].filter(Boolean).join(" ");
+  return [makeShown, model].filter(Boolean).join(" ");
+}
+
+/** "2021 Everglades 365CC 36'" — only the parts that exist. */
+export function boatLine(l: YouTubeListingFacts): string {
+  return [yearText(l.year), makeModelText(l), lengthText(l.length_ft)].filter(Boolean).join(" ");
 }
 
 /** Cut to `max` characters, at a word boundary when that keeps most of it. */
@@ -149,4 +153,66 @@ export function sanitizeDescription(raw: unknown): string {
     .replace(/[ \t]+\n/g, "\n")
     .trim();
   return s.length > YOUTUBE_DESCRIPTION_MAX ? s.slice(0, YOUTUBE_DESCRIPTION_MAX) : s;
+}
+
+// ─── keywords (YouTube's "tags") ────────────────────────────────────────────
+
+export type TagList = {
+  tags: string[];
+  /** Some were left out because YouTube's limit was reached. */
+  dropped: boolean;
+};
+
+const STANDING_TAGS = ["yacht for sale", "boat for sale", "yacht walkthrough", "yacht tour"];
+
+/** One tag: no angle brackets, quotes or commas, single spaces. */
+function cleanTag(s: string): string {
+  return clean(s.replace(/"/g, "").replace(/,/g, " "));
+}
+
+/**
+ * How long YouTube says a list of tags is: joined by commas, and a tag with a
+ * space in it counts two more, for the quotation marks YouTube puts around it.
+ */
+export function tagsLength(tags: string[]): number {
+  return tags.reduce((n, t) => n + t.length + (t.indexOf(" ") >= 0 ? 2 : 0), Math.max(0, tags.length - 1));
+}
+
+/** Cleaned, without repeats (whatever the capitals), in the order given, stopping at YouTube's limit. */
+function fitTags(list: string[]): TagList {
+  const tags: string[] = [];
+  const seen: Record<string, boolean> = {};
+  for (let i = 0; i < list.length; i++) {
+    const t = cleanTag(list[i]);
+    const k = `=${t.toLowerCase()}`;
+    if (!t || seen[k]) continue;
+    if (tagsLength(tags.concat([t])) > YOUTUBE_TAGS_MAX) return { tags, dropped: true };
+    seen[k] = true;
+    tags.push(t);
+  }
+  return { tags, dropped: false };
+}
+
+/**
+ * The prefilled keywords, for a video, a reel or a listing film. Only the facts
+ * named here are ever read: never the location, the broker or brokerage, a HIN,
+ * a stock number or the price. Nothing of YachtPics either.
+ */
+export function youtubeTags(l: YouTubeListingFacts & { vessel_type?: string | null }): string[] {
+  const make = clean(l.make);
+  const makeModel = makeModelText(l);
+  const all = [make, clean(l.model), makeModel, makeModel ? [yearText(l.year), makeModel].filter(Boolean).join(" ") : "", clean(l.vessel_name), clean(l.vessel_type)]
+    .concat(STANDING_TAGS, make ? [`${make} for sale`] : []);
+  return fitTags(all.filter((t) => !/yacht\s*pics/i.test(t))).tags;
+}
+
+/** What a person typed in the Keywords box: separated by commas (or new lines). */
+export function parseTags(text: string): TagList {
+  return fitTags(text.split(/[,\n]/));
+}
+
+/** What the server accepts from the dialog: a list of texts, cleaned and capped the same way. */
+export function sanitizeTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return fitTags(raw.slice(0, YOUTUBE_TAGS_MAX).filter((x): x is string => typeof x === "string").map((x) => x.slice(0, YOUTUBE_TAGS_MAX + 1))).tags;
 }

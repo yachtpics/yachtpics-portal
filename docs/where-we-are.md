@@ -1,5 +1,18 @@
 # Where we are — October 6, 2026
 
+## YouTube: thumbnail and keywords on every Publish — Jan 1, 2027, ~3:50 PM (live; brokers still closed)
+
+- Charlie asked for both at 3:22 PM ("the thumbnail is the important one"). Built by an Opus subagent, reviewed by Fable. NO migration, NO new Google scope (`youtube.upload` covers `thumbnails.set`; checked on Google's reference page today).
+- In the Publish box, YouTube targets only: a **Thumbnail** row (default = the listing's chosen cover, else first Profiles photo, else first in order; "Choose another photo" from the boat's visible photos; "Let YouTube choose" sends none) and a **Keywords** box (from make, model, year, name, type + "yacht for sale" etc.; never location, broker, brokerage, "YachtPics", HIN, stock number or price; 500-character limit counted YouTube's way).
+- Applies to admins, brokers (when open) and the Google review account; a Facebook/Instagram target shows neither. Admin uploads now send a cover thumbnail and keywords by default. The OLDER admin "Upload to YouTube" control (`src/components/admin/YouTubeUpload.tsx`) has neither; left alone.
+- Kept in `jobs.params` (`{ uploadId, tags?, thumbnailPhotoId? }`); outcome in `jobs.cursor.thumbnail` (`trying|set|not_allowed|failed`), set once after the video id is known. A thumbnail problem NEVER fails the upload: the status line shows a note ("YouTube kept its own thumbnail. To use your own, verify the channel's phone number at youtube.com/verify…"). `invalidTags` from Google → the upload restarts without keywords. Image: sharp, center-crop 16:9, 1280×720 JPEG under 2 MB (`makeVideoThumbnail` in `photoSharp.ts`).
+- Files: `src/lib/youtube/thumbnail.ts`, `thumbnailImage.ts`, `metadata.ts` (`youtubeTags`, `parseTags`), `resumable.ts` (`classifyThumbnailAnswer`), `src/lib/jobs/youtubeUpload.ts`, `src/lib/publish/server.ts`, `PublishDialog.tsx`, `scripts/youtube_extras_check.ts`.
+- Quota (Google's page, today): `videos.insert` has its own bucket of 100 calls a day; `thumbnails.set` is 50 units from the separate 10,000-unit pool. `docs/youtube-setup.md` updated.
+- Checks: tsc clean; `next build` Compiled successfully; youtube_extras_check 88; youtube_brokers_check 96; meta_review_check 749; google_review_flow_check 65; youtube_upload_check 87; listing_film_check 22,904; portal_credit_check 5,425; layout_v2_check 336. No diff under meta, api/meta, api/social, SocialAccounts, demo.ts, release.ts.
+- NOT verified (needs a real publish): what Google actually answers a channel without a verified phone (assumed 403 `forbidden`; any other reason shows the generic "couldn't be set" line); that thumbnails.set is accepted while the video is still processing; sharp + storage timing on Vercel; Shorts. Charlie's test covers the first real one.
+- Help: one gated row added in `src/lib/publish/helpText.ts` (thumbnail, keywords, phone verification); still hidden until YouTube opens, PDF not rebuilt.
+- Unanswered: make the film's YouTube title match the video's style (length + dash before the name).
+
 ## YouTube for brokers: BUILT, still closed (only Charlie's test broker login has it) — Jan 1, 2027, ~1:15 PM
 
 - Built by an Opus subagent, reviewed by Fable. `src/lib/publish/release.ts` holds the whole rule: `YOUTUBE_BROKERS_OPEN_AT` and `YOUTUBE_TRIAL_COUNTS_FROM` are both `null` = closed. `YOUTUBE_EARLY_ACCESS` = Charlie's yachtpicscc broker login (07037def…), which behaves as if it opened today, so he sees what a broker without a plan will see. `PUBLISH_FOR_BROKERS` stays false (it now means reels in the panel for brokers; `meta_review_check` needs it false).

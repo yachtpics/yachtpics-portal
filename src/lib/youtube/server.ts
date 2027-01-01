@@ -13,7 +13,7 @@ import { requestOrigin } from "@/lib/meta/oauth";
 import { YOUTUBE_BROKER_CALLBACK_PATH, YOUTUBE_CALLBACK_PATH, youtubeConfigured } from "./config";
 import { openYouTubeToken, sealYouTubeToken } from "./crypto";
 import { refreshAccessToken } from "./google";
-import { youtubeCredit, youtubeDescription, youtubeTitle } from "./metadata";
+import { youtubeCredit, youtubeDescription, youtubeTags, youtubeTitle } from "./metadata";
 import { loadMediaCredit } from "@/lib/photoCreditServer";
 
 export function youtubeServiceClient(): SupabaseClient {
@@ -351,14 +351,14 @@ export async function listingPrefill(
   svc: SupabaseClient,
   listingId: string,
   videoId?: string | null
-): Promise<{ title: string; description: string; descriptionFor: (videoId: string) => string; youtubeUrl: string | null } | null> {
+): Promise<{ title: string; description: string; descriptionFor: (videoId: string) => string; tags: string[]; youtubeUrl: string | null } | null> {
   const { data: l } = await svc
     .from("listings")
-    .select("id, broker_id, vessel_name, year, make, model, length_ft, youtube_url")
+    .select("id, broker_id, vessel_name, vessel_type, year, make, model, length_ft, youtube_url")
     .eq("id", listingId)
     .maybeSingle();
   if (!l) return null;
-  const listing = l as { broker_id: string | null; vessel_name: string | null; year: number | null; make: string | null; model: string | null; length_ft: number | null; youtube_url: string | null };
+  const listing = l as { broker_id: string | null; vessel_name: string | null; vessel_type: string | null; year: number | null; make: string | null; model: string | null; length_ft: number | null; youtube_url: string | null };
   let broker: { first_name: string | null; last_name: string | null; brokerage_name: string | null } | null = null;
   if (listing.broker_id) {
     const [{ data: p }, { data: d }] = await Promise.all([
@@ -377,6 +377,7 @@ export async function listingPrefill(
     title: youtubeTitle(listing),
     description: descriptionFor(videoId ?? null),
     descriptionFor,
+    tags: youtubeTags(listing),
     youtubeUrl: (listing.youtube_url ?? "").trim() || null,
   };
 }

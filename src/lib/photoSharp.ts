@@ -10,6 +10,7 @@ import {
   type DownloadSizesRecord,
   WEB_USES_ORIGINAL_WHEN_SMALL,
 } from "@/lib/photoDerivativePaths";
+import { THUMBNAIL_H, THUMBNAIL_MAX_BYTES, THUMBNAIL_W, thumbnailCrop } from "@/lib/youtube/thumbnail";
 
 /**
  * Server-side image work for originals on R2 (Oct 28) — SERVER ONLY.
@@ -89,6 +90,27 @@ export function makeWebpDerivatives(original: Uint8Array, sizes: readonly Deriva
       );
     }
     return out;
+  });
+}
+
+/**
+ * A YouTube thumbnail: upright, the centered 16:9 piece, 1280 × 720, JPEG under
+ * YouTube's 2 MB (lighter only if it has to be). Throws if it can't decode.
+ */
+export function makeVideoThumbnail(photo: Uint8Array): Promise<Buffer> {
+  return serial(async () => {
+    const base = await pipeline(photo);
+    const meta = await base.clone().metadata();
+    const swap = (meta.orientation ?? 1) >= 5;
+    const w = (swap ? meta.height : meta.width) ?? 0;
+    const h = (swap ? meta.width : meta.height) ?? 0;
+    if (!w || !h) throw new Error("no size");
+    const cut = base.extract(thumbnailCrop(w, h)).resize(THUMBNAIL_W, THUMBNAIL_H, { fit: "fill" }).flatten({ background: "#ffffff" });
+    for (const quality of [88, 78, 65, 50]) {
+      const jpeg = await cut.clone().jpeg({ quality }).toBuffer();
+      if (jpeg.length <= THUMBNAIL_MAX_BYTES) return jpeg;
+    }
+    throw new Error("the thumbnail is over 2 MB");
   });
 }
 

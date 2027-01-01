@@ -23,6 +23,8 @@ export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 export const YOUTUBE_API = "https://www.googleapis.com/youtube/v3";
 export const YOUTUBE_UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos";
+/** thumbnails.set. Works with the youtube.upload permission the Portal already has. */
+export const YOUTUBE_THUMBNAIL_URL = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set";
 
 /** Path of the OAuth callback; the full redirect URI is `${origin}${this}`. */
 export const YOUTUBE_CALLBACK_PATH = "/api/admin/youtube/callback";
@@ -74,6 +76,8 @@ export const YOUTUBE_PROCESSING_POLL_MS = 15_000;
 
 export const YOUTUBE_TITLE_MAX = 100;
 export const YOUTUBE_DESCRIPTION_MAX = 5000;
+/** Characters of keywords (YouTube's "tags"), counted YouTube's way: see tagsLength in ./metadata.ts. */
+export const YOUTUBE_TAGS_MAX = 500;
 /** Autos & Vehicles. */
 export const YOUTUBE_CATEGORY_ID = "2";
 

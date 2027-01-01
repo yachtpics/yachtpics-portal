@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/publish/targets?kind=listing_video|reel_service_job|listing_reel&id=…[&wide=1]
  * → { open, targets: PublishTarget[], youtube: { title, description,
- *     listingHasLink, privateUntilAudit } | null, canSchedule }
+ *     listingHasLink, privateUntilAudit, tags, photos: [{ id, url }],
+ *     thumbnailPhotoId } | null, canSchedule }
  *
  * "Where to publish" for one video or reel: the channels this viewer may
  * send it to, each { type, connectionId, label, scope, ownerName?,
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
   if (sourceClosed(v, kind)) return NextResponse.json({ open: false, targets: [], youtube: null, canSchedule: false });
   const src = await resolveSource(v, { kind, id });
   if ("response" in src) return src.response;
-  return NextResponse.json(await listTargets(v, src, { wide: req.nextUrl.searchParams.get("wide") === "1" }));
+  return NextResponse.json(await listTargets(v, src, { wide: req.nextUrl.searchParams.get("wide") === "1", photos: true }));
 }
 
 // No fetch made while answering this route is ever served from the Next.js
