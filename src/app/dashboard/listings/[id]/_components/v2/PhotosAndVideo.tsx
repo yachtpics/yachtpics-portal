@@ -12,6 +12,7 @@ import { BILLING_PATH, PLAN_GATE_LINE, PLAN_GATE_LINK } from "@/lib/planValue";
 import { hasAccess } from "@/lib/subscriptionAccess";
 import ListingPhotoGrid from "../ListingPhotoGrid";
 import VideoNotices from "../VideoNotices";
+import VideoPublish from "../VideoPublish";
 import type { LoadedListing } from "../useBrokerListing";
 import { videoName, clock } from "./ListingHeader";
 import { ANCHOR, TOUCH, TOUCH_INSIDE } from "./styles";
@@ -245,6 +246,7 @@ function Videos({ m, durations, onDuration }: { m: LoadedListing; durations: Rec
                       onSaved={(next) => setVideos((prev) => prev.map((v) => (v.id === video.id ? { ...v, ...next } : v)))}
                     />
                     <VideoYouTubeLink url={youtubeLinks[video.id]} copyLabel="Copy YouTube link" />
+                    <VideoPublish m={m} video={video} />
                     <ShareFromPhone variant="compact" getFile={() => getVideoFile(video.id, video.filename)} />
                   </div>
                 </div>

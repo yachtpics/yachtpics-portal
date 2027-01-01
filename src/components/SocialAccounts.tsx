@@ -13,10 +13,10 @@ import { youtubeConnectError } from "@/lib/youtube/messages";
  *
  * YouTube (Publish panel, Dec 1): a broker's own channels and their office's,
  * with Connect a YouTube channel. Shown only when GET /api/youtube/channels
- * says it is open (PUBLISH_FOR_BROKERS, Google set up, migration 20261201);
+ * says it is open (src/lib/publish/release.ts, Google set up, migration 20261201);
  * admins connect the YachtPics channels in Admin → YouTube instead, so for
- * them this part stays hidden. Today it shows only to the Google review
- * account (src/lib/demo.ts), which connects one channel at a time.
+ * them this part stays hidden. The Google review account (src/lib/demo.ts)
+ * always has it, and connects one channel at a time.
  */
 
 type Connection = { id: string; page_id: string; page_name: string | null; ig_user_id: string | null; ig_username: string | null; connected_at: string };
@@ -135,6 +135,12 @@ export default function SocialAccounts() {
 
   const metaOpen = !!s && s.allowed;
   const ytOpen = !!yt && yt.open;
+  // A broker sent here to connect a channel (#social-accounts): this part comes in
+  // after the page has loaded, so the browser had nothing to scroll to.
+  const comeIntoView = ytOpen && !metaOpen && !yt?.oneAtATime;
+  useEffect(() => {
+    if (comeIntoView && window.location.hash === "#social-accounts") document.getElementById("social-accounts")?.scrollIntoView();
+  }, [comeIntoView]);
   if (!metaOpen && !ytOpen) return null;
 
   async function disconnectYouTube(c: YouTubeChannel) {
@@ -199,7 +205,9 @@ export default function SocialAccounts() {
           ? "Connect your YouTube channel, and your Facebook Page with its linked Instagram account, to publish videos and reels straight from the Portal."
           : metaOpen
             ? "Connect your Facebook Page and its linked Instagram account to post finished reels straight from the portal."
-            : "Connect your YouTube channel to publish videos and reels straight from the Portal."}
+            : yt?.oneAtATime
+              ? "Connect your YouTube channel to publish videos and reels straight from the Portal."
+              : "Connect your YouTube channel to publish listing videos and listing films straight from the Portal."}
         {" "}We only publish what you choose &mdash; we never read your messages, comments or followers.
       </p>
 

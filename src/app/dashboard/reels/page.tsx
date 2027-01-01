@@ -29,7 +29,7 @@ export default async function YourReelsPage() {
   const role = me?.role ?? "broker";
   // A review account (Meta's or Google's reviewers, src/lib/demo.ts) gets a
   // Publish button on its own sample reel; nobody else does here (brokers wait
-  // for PUBLISH_FOR_BROKERS). Showing it decides nothing: /api/publish* check
+  // for PUBLISH_FOR_BROKERS, src/lib/publish/config.ts). Showing it decides nothing: /api/publish* check
   // the verified user again.
   const review = !!reviewKindOf(user) && role === "broker";
 

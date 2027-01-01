@@ -13,7 +13,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * GET /api/youtube/channels → { open, reason?, channels: [{ id, title, handle,
  * thumbnailUrl, needsReconnect, scope: "mine" | "office" }] }
  * A broker's own YouTube channels and their office's (Publish panel, Dec 1).
- * { open: false, reason } until PUBLISH_FOR_BROKERS, Google and migration
+ * { open: false, reason } until YouTube is open to brokers
+ * (src/lib/publish/release.ts), Google and migration
  * 20261201 are all in place; admins get reason "admin" (they use Admin →
  * YouTube). `oneAtATime` is set for the Google review account, which connects
  * a single channel. Never a token.

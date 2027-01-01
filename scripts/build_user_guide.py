@@ -16,7 +16,8 @@ Usage:  python3 scripts/build_user_guide.py
 import os
 import re
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from reportlab.lib.colors import HexColor
 from reportlab.lib.enums import TA_LEFT
@@ -42,6 +43,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HELP_PAGE = os.path.join(ROOT, "src", "app", "dashboard", "help", "page.tsx")
 LAYOUT_V2 = os.path.join(ROOT, "src", "lib", "layoutV2")
 EXPOSURE = os.path.join(ROOT, "src", "lib", "exposure")
+PUBLISH = os.path.join(ROOT, "src", "lib", "publish")
 OUT = os.path.join(ROOT, "public", "YachtPics_Portal_User_Guide.pdf")
 
 # Brand palette — mirrors DESIGN_SYSTEM.md
@@ -129,6 +131,39 @@ def apply_exposure(sections, quick_ref):
     return sections, quick_ref
 
 
+def youtube_last_day(src=None):
+    """youtubeScheduledLastDayLabel in src/lib/publish/release.ts ("January 15"), or None while no date is set."""
+    src = src or open(os.path.join(PUBLISH, "release.ts"), encoding="utf-8").read()
+    at = {}
+    for name in ("YOUTUBE_BROKERS_OPEN_AT", "YOUTUBE_TRIAL_COUNTS_FROM"):
+        m = re.search(rf'^export const {name}: string \| null = (?:null|"([^"]+)");', src, re.M)
+        if not m:
+            sys.exit(f"Could not read {name} in src/lib/publish/release.ts.")
+        at[name] = datetime.fromisoformat(m.group(1).replace("Z", "+00:00")) if m.group(1) else None
+        if at[name] and at[name].tzinfo is None:
+            sys.exit(f"{name} in src/lib/publish/release.ts needs its zone (end it with Z).")
+    days = re.search(r"^export const YOUTUBE_TRIAL_DAYS = (\d+);", src, re.M)
+    if not days:
+        sys.exit("Could not read YOUTUBE_TRIAL_DAYS in src/lib/publish/release.ts.")
+    opens, counts = at["YOUTUBE_BROKERS_OPEN_AT"], at["YOUTUBE_TRIAL_COUNTS_FROM"]
+    if not opens:
+        return None
+    first = max(opens, counts or opens).astimezone(ZoneInfo("America/New_York")).date()
+    last = first + timedelta(days=int(days.group(1)) - 1)
+    return f"{last:%B} {last.day}"
+
+
+def apply_youtube(sections, quick_ref):
+    """The Publish to YouTube section (src/lib/publish/helpText.ts), once its date is set."""
+    last = youtube_last_day()
+    if not last:
+        return sections, quick_ref
+    src = open(os.path.join(PUBLISH, "helpText.ts"), encoding="utf-8").read()
+    num, title = [re.search(rf'^export const {n} = "([^"]+)";', src, re.M).group(1) for n in ("YOUTUBE_HELP_NUM", "YOUTUBE_HELP_TITLE")]
+    rows = help_list("YOUTUBE_HELP_STEPS", PUBLISH) + help_list("YOUTUBE_HELP_OPEN", PUBLISH)
+    return sections + [(num, title, [r[0].replace("{lastDay}", last) for r in rows])], quick_ref + help_list("YOUTUBE_HELP_QUICK", PUBLISH)
+
+
 def parse_help_page():
     src = open(HELP_PAGE, encoding="utf-8").read()
 
@@ -155,7 +190,7 @@ def parse_help_page():
         sys.exit("Parsed the Help page but found no content — check the file format.")
     if layout_v2_live():
         sections, quick_ref = apply_layout_v2(sections, quick_ref)
-    return apply_exposure(sections, quick_ref)
+    return apply_youtube(*apply_exposure(sections, quick_ref))
 
 
 def esc(text: str) -> str:

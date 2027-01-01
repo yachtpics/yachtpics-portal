@@ -4,6 +4,7 @@ import { QUIET_LINK, TOUCH } from "../../[id]/_components/v2/styles";
 import GettingStarted from "../../../_components/GettingStarted";
 import LayoutSwitch from "../../../_components/LayoutSwitch";
 import NewLayoutNote from "../../../_components/NewLayoutNote";
+import YouTubeNotice from "../../../_components/YouTubeNotice";
 import type { LayoutChoice } from "@/lib/layoutV2/server";
 import PlanNudgeBanner from "../PlanNudgeBanner";
 import ShowBanner from "../ShowBanner";
@@ -20,7 +21,7 @@ const COLUMNS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"];
  * broker's own boats: the boat just delivered,
  * three numbers, then every boat with its two everyday buttons in words.
  */
-export default function MyListingsV2({ data, preview, offer, note, showParam }: { data: MyListingsData; /** The way back to the previous layout, for whoever may take it. */ offer: LayoutChoice["offer"]; /** Say that the layout is new. */ note: boolean; /** An admin is looking: the strip to the other layout. */ preview: boolean; showParam?: string }) {
+export default function MyListingsV2({ data, preview, offer, note, youtubeLastDay, showParam }: { data: MyListingsData; /** The way back to the previous layout, for whoever may take it. */ offer: LayoutChoice["offer"]; /** Say that the layout is new. */ note: boolean; /** Names the day in the YouTube notice. null = no notice. */ youtubeLastDay: string | null; /** An admin is looking: the strip to the other layout. */ preview: boolean; showParam?: string }) {
   const { isAssistant, boats, recent, gettingStarted, delivered, numbers, freeReels, counters, nudges, show } = data;
   const deliveredBoat = delivered ? boats.find((b) => b.id === delivered.boatId) : undefined;
 
@@ -28,6 +29,7 @@ export default function MyListingsV2({ data, preview, offer, note, showParam }: 
     <div className="px-4 sm:px-6 py-8 max-w-5xl mx-auto">
       {preview && <PreviewStrip />}
       <NewLayoutNote show={note} className="mb-5" />
+      <YouTubeNotice lastDay={youtubeLastDay} className="mb-5" />
 
       {(nudges.length > 0 || show) && (
         <div className="mb-2 [&>*]:mb-3">

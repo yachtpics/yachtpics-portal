@@ -9,6 +9,7 @@ import {
   sanitizeVideoContentType,
 } from "@/lib/videoUploadTarget";
 import type { PartRef } from "@/lib/r2ChunkedCopy";
+import { isDemoUser } from "@/lib/demo";
 import { demoGuard } from "@/lib/demoServer";
 import { demoRwListingOwnerRefusal, demoRwUploadRefusal } from "@/lib/demoRwQuota";
 
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
 
   // ── start ────────────────────────────────────────────────────────────────
   if (action === "start") {
-    const target = await resolveVideoUploadTarget(svc, user.id, body);
+    const target = await resolveVideoUploadTarget(svc, user.id, body, { demo: isDemoUser(user) });
     if (target instanceof NextResponse) return target;
     // A cover image is tiny and must go through the single signed PUT, where
     // its type and size are signed; never in pieces.
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
 
   // ── complete ─────────────────────────────────────────────────────────────
   if (action === "complete") {
-    const checked = await assertPathBelongsToTarget(svc, user.id, body, body?.path);
+    const checked = await assertPathBelongsToTarget(svc, user.id, body, body?.path, { demo: isDemoUser(user) });
     if (checked instanceof NextResponse) return checked;
 
     const { uploadId, parts, totalBytes } = body;
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest) {
   // Worth calling on failure: half-finished multipart uploads keep their parts
   // in the bucket, billed but invisible in any file listing.
   if (action === "abort") {
-    const checked = await assertPathBelongsToTarget(svc, user.id, body, body?.path);
+    const checked = await assertPathBelongsToTarget(svc, user.id, body, body?.path, { demo: isDemoUser(user) });
     if (checked instanceof NextResponse) return checked;
     if (body?.uploadId) {
       await abortCopy(R2_VIDEO_BUCKET, checked.path, body.uploadId).catch(() => {});

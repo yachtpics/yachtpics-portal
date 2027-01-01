@@ -11,6 +11,8 @@ import ListingDialogs from "./ListingDialogs";
 import ListingSkeleton from "./ListingSkeleton";
 import { useBrokerListing } from "./useBrokerListing";
 import ListingLayoutV2 from "./v2/ListingLayoutV2";
+import { ListingYouTubeContext, ReportYouTubeContext } from "./VideoPublish";
+import type { BrokerYouTube } from "@/lib/publish/release";
 
 /** How long a page that has to wait for the server's answer does, before settling for the layout brokers have by default. */
 const VERDICT_WAIT_MS = 6000;
@@ -23,11 +25,12 @@ const VERDICT_WAIT_MS = 6000;
  */
 export default function BrokerListingPage({ wantsCurrent, adminCheck }: {
   wantsCurrent: boolean;
-  /** Server-rendered, streamed: reports through AdminVerdictContext. */
+  /** Server-rendered, streamed: reports through AdminVerdictContext and ReportYouTubeContext. */
   adminCheck: ReactNode;
 }) {
   const m = useBrokerListing();
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [youtube, setYoutube] = useState<BrokerYouTube | null>(null);
   // Who waits, and only if the page's data beat the server's answer: an admin,
   // and everyone while they may switch back (their saved choice is the answer).
   const waiting = verdict === null && (m.isAdmin ? !wantsCurrent : switchBackOpen(layoutRules("listing")));
@@ -39,8 +42,8 @@ export default function BrokerListingPage({ wantsCurrent, adminCheck }: {
 
   return (
     <AdminVerdictContext.Provider value={setVerdict}>
-      {adminCheck}
-      {page()}
+      <ReportYouTubeContext.Provider value={setYoutube}>{adminCheck}</ReportYouTubeContext.Provider>
+      <ListingYouTubeContext.Provider value={youtube}>{page()}</ListingYouTubeContext.Provider>
     </AdminVerdictContext.Provider>
   );
 

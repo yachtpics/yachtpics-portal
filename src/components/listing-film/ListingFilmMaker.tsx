@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Cormorant_Garamond } from "next/font/google";
 import CoverSlotNotice from "@/components/CoverSlotNotice";
 import PublishDialog, { PublishSummary } from "@/components/PublishDialog";
+import PublishToYouTube, { YouTubeLines } from "@/components/PublishToYouTube";
 import { Button, Card, buttonClasses } from "@/components/ui";
 import { loadBitmap } from "@/lib/canvasText";
 import { halved, type SlideImage } from "@/lib/carousel/draw";
@@ -22,6 +23,7 @@ import { filmFileName, filmScreen, filmTitle, filmYouTubeDescription, filmYouTub
 import { chosenAreOurs, fetchMediaCredit, notOursNote, type MediaCredit } from "@/lib/photoCredit";
 import { isFinishedMood } from "@/lib/finishedTracks";
 import { BILLING_PATH, PLAN_GATE_LINE, PLAN_GATE_LINK, type AssistantPlanCopy } from "@/lib/planValue";
+import type { BrokerYouTube } from "@/lib/publish/release";
 import { MUSIC_BLURB, MUSIC_LABEL, musicMoodsFor, nextMusicSeed, seedFromString, type MusicMood } from "@/lib/reelMusic";
 import { uploadVideoToPrivateBucket } from "@/lib/uploadListingVideo";
 import { useCoverSlot, type ListingSlotInfo } from "@/lib/useCoverSlot";
@@ -33,7 +35,8 @@ import { useMusicPreview } from "./useMusicPreview";
  * channel. The plan (src/lib/listingFilm/plan.ts) picks and orders the
  * photos; here they see it, take photos out, pick the music, the motion
  * and whose branding it carries, and make it. Rendered in this browser (src/lib/listingFilm/render.ts); it leaves the
- * page only by Download (a plan) or Publish (admins).
+ * page only by Download (a plan) or Publish to YouTube (admins; brokers by the
+ * rule in src/lib/publish/release.ts).
  */
 
 const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "600"], style: ["normal", "italic"], display: "swap" });
@@ -48,6 +51,8 @@ export type FilmViewer = {
   gate: AssistantPlanCopy | null;
   /** Office cover slots (src/lib/useCoverSlot.ts). Null for admins. */
   slot: ListingSlotInfo | null;
+  /** A broker's Publish to YouTube, as the server answered it. null: none (admins have their own). */
+  youtube: BrokerYouTube | null;
 };
 
 type Result = { id: string; blob: Blob; url: string; seconds: number; notes: string[] };
@@ -94,6 +99,9 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
   const { setInfo: setSlotInfo } = coverSlot;
   useEffect(() => { setSlotInfo(viewer.slot); }, [viewer.slot, setSlotInfo]);
   const locked = slotLocked || filmDownload(viewer) === "locked";
+  // While YouTube is open to every broker, a film made without a plan is clean:
+  // it may be published, and still can't be downloaded.
+  const clean = locked && viewer.youtube?.trial === true;
   const canTake = !slotLocked && filmDownload(viewer) === "open";
 
   // ── Whose film it is ────────────────────────────────────────────────────
@@ -213,7 +221,7 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
       if (cancel.current) return;
       if (logoUrl && !logo && brand.kind === "yachtpics") throw new Error("Couldn\u2019t load the YachtPics logo. Try again.");
       const r = await renderListingFilm({
-        items: plan.items, photosSec: plan.photosSec, totalSec: plan.totalSec, motion, screen, logo, fonts, loadPhoto: source.load, music, previewMark: locked,
+        items: plan.items, photosSec: plan.photosSec, totalSec: plan.totalSec, motion, screen, logo, fonts, loadPhoto: source.load, music, previewMark: locked && !clean,
         onProgress: setProgress, cancelled: () => cancel.current,
       });
       if (cancel.current) return;
@@ -233,8 +241,13 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
     a.click();
   }
 
-  // ── Publish (admin) ─────────────────────────────────────────────────────
+  // ── Publish to YouTube: an admin to a YachtPics channel, a broker to their own ──
   const [publishing, setPublishing] = useState(false);
+  async function publishAsBroker() {
+    // A plan feature, so it counts like a download; not while it's open to everyone.
+    if (viewer.youtube && !viewer.youtube.trial && !(await coverSlot.ensure())) return;
+    setPublishing(true);
+  }
   const uploaded = useRef<{ id: string; path: string } | null>(null);
   async function upload(r: Result, onProgress: (pct: number) => void): Promise<string> {
     if (uploaded.current?.id === r.id) { onProgress(100); return uploaded.current.path; }
@@ -261,9 +274,10 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
 
       <CoverSlotNotice info={coverSlot.info} error={coverSlot.error} onDismissError={coverSlot.dismissError} />
       {locked && (
-        <div className="mb-5 px-4 py-3 rounded-ctl text-sm bg-danger-50 border border-danger-200 text-danger-700">
-          <span className="font-semibold">This is a preview.</span>{" "}
-          Listing films, ready to download without the preview mark.{" "}
+        <div className={`mb-5 px-4 py-3 rounded-ctl text-sm border ${clean ? "bg-white border-hairline-strong text-ink-700" : "bg-danger-50 border-danger-200 text-danger-700"}`}>
+          {clean
+            ? <><span className="font-semibold">Ready for YouTube.</span> Films you make through {viewer.youtube?.lastDay} have no preview mark and can go straight to your channel. Downloads come with a plan.{" "}</>
+            : <><span className="font-semibold">This is a preview.</span> Listing films, ready to download without the preview mark.{" "}</>}
           {viewer.gate
             ? <span className="font-semibold">{viewer.gate.needs}.</span>
             : <>{PLAN_GATE_LINE}{" "}<Link href={BILLING_PATH} className="font-semibold underline">{PLAN_GATE_LINK} →</Link></>}
@@ -424,6 +438,8 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
                 <Button disabled={busy || crediting || checking || supported !== true || plan.items.length === 0} onClick={() => void make()}>{busy ? "Making the film\u2026" : "Make film"}</Button>
                 {busy && <Button variant="ghost" onClick={() => { cancel.current = true; }}>Cancel</Button>}
               </div>
+              {/* Said before the minutes of work, not after. */}
+              {viewer.youtube && !viewer.youtube.locked && !viewer.youtube.hasChannel && <YouTubeLines youtube={viewer.youtube} gate={viewer.gate} />}
               {progress && (
                 <div className="mt-3 max-w-md">
                   <div className="h-1.5 bg-ink-100 rounded-full overflow-hidden" role="progressbar" aria-valuenow={progress.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Making the film">
@@ -459,11 +475,15 @@ export default function ListingFilmMaker({ listingId, source, viewer, onCreditCh
           <p className="text-xs text-ink-500 mt-2">{brandingNote(brand.kind)}</p>
           {viewer.isAdmin && !viewer.previewOnly && brand.kind !== "yachtpics" && <p className="text-xs text-ink-500 mt-1">{FILM_HOUSE_CHANNEL_NOTE}</p>}
           {result.notes.map((n) => <p key={n} className="text-xs text-warn-800 mt-1">{n}</p>)}
+          {viewer.youtube && <PublishToYouTube youtube={viewer.youtube} gate={viewer.gate} size="md" className="mt-4" onPublish={() => void publishAsBroker()} />}
           {viewer.isAdmin && <PublishSummary kind="listing_reel" id={listingId} className="mt-3" />}
         </Card>
       )}
 
-      {result && publishing && viewer.isAdmin && (
+      {/* A broker finds an earlier film's link here without making it again. */}
+      {viewer.youtube && <PublishSummary kind="listing_reel" id={listingId} className="mt-4" />}
+
+      {result && publishing && (viewer.isAdmin || viewer.youtube) && (
         <PublishDialog
           source={{
             kind: "listing_reel", id: listingId, // Only our own film's description may carry a YachtPics link.

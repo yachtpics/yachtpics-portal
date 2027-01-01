@@ -3,6 +3,7 @@ import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { r2SignedPutUrl, r2SignedGetUrl, r2VideoConfigured } from "@/lib/r2";
 import { resolveVideoUploadTarget, sanitizeVideoContentType } from "@/lib/videoUploadTarget";
+import { isDemoUser } from "@/lib/demo";
 import { demoGuard } from "@/lib/demoServer";
 import { demoRwListingOwnerRefusal, demoRwUploadRefusal } from "@/lib/demoRwQuota";
 
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
 
   // Who may upload where — the same function the multipart route uses, so the
   // two upload paths can never disagree about access or file layout.
-  const target = await resolveVideoUploadTarget(svc, user.id, body);
+  const target = await resolveVideoUploadTarget(svc, user.id, body, { demo: isDemoUser(user) });
   if (target instanceof NextResponse) return target;
   const path = target.path;
 

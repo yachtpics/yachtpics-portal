@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isPublishSourceKind } from "@/lib/publish/config";
-import { publishViewer, resolveSource, sourceStatus } from "@/lib/publish/server";
+import { publishViewer, resolveSource, sourceClosed, sourceStatus } from "@/lib/publish/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
   const kind = req.nextUrl.searchParams.get("kind");
   const id = req.nextUrl.searchParams.get("id") ?? "";
   if (!isPublishSourceKind(kind)) return NextResponse.json({ error: "Unknown source." }, { status: 400 });
+  if (sourceClosed(v, kind)) return NextResponse.json({ status: [] });
   const src = await resolveSource(v, { kind, id });
   if ("response" in src) return src.response;
   return NextResponse.json({ status: await sourceStatus(v, src, { advance: true }) });

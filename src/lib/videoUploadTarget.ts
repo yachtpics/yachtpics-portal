@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { assertListingAccess } from "@/lib/assertListingAccess";
+import { youtubeRuleForListing } from "@/lib/publish/brokerYouTube";
+import { brokerPublishProblem, youtubeBrokersOpen } from "@/lib/publish/release";
 
 /**
  * Decide whether this user may upload a video to this target, and where the
@@ -48,7 +50,8 @@ export const REVIEW_SHARE_PREFIX = `${REEL_SHARE_PREFIX}review/`;
 export const REEL_SERVICE_PREFIX = "reel-service/";
 
 /**
- * Listing reels sent to Facebook / Instagram (admin only, Oct 18):
+ * Listing reels sent to Facebook / Instagram (admin only, Oct 18), and listing
+ * films sent to YouTube (brokers too, once open):
  * social-uploads/{listing_id}/{uuid}.mp4. Meta fetches the file through a
  * short-lived signed link made at posting time; swept after 35 days (the
  * longest schedule is 29 days ahead).
@@ -62,10 +65,22 @@ export const SOCIAL_UPLOAD_PREFIX = "social-uploads/";
  */
 export const SOCIAL_COVER_MAX_BYTES = 10 * 1024 * 1024;
 
+/** May this non-admin put a listing film in social-uploads/ for YouTube? null = yes. `never`: a demo account, or a cover image. */
+async function brokerFilmRefusal(svc: SupabaseClient, userId: string, role: string | null, listingId: string, never: boolean): Promise<NextResponse | null> {
+  const adminsOnly = () => NextResponse.json({ error: "Admins only" }, { status: 403 });
+  if (never || (role !== null && role !== "broker") || !youtubeBrokersOpen(new Date(), userId)) return adminsOnly();
+  const access = await assertListingAccess(svc, listingId, userId);
+  if (access instanceof NextResponse) return access;
+  const p = brokerPublishProblem({ kind: "listing_reel", wide: true, rule: await youtubeRuleForListing(svc, userId, listingId), everything: false });
+  return p ? NextResponse.json({ error: p.error }, { status: p.status }) : null;
+}
+
 export async function resolveVideoUploadTarget(
   svc: SupabaseClient,
   userId: string,
-  body: { listingId?: unknown; galleryId?: unknown; filename?: unknown; share?: unknown; reelServiceJobId?: unknown; socialUpload?: unknown; socialCover?: unknown; reviewShare?: unknown }
+  body: { listingId?: unknown; galleryId?: unknown; filename?: unknown; share?: unknown; reelServiceJobId?: unknown; socialUpload?: unknown; socialCover?: unknown; reviewShare?: unknown },
+  /** `demo: false` = the route knows this isn't a demo account. Only then may a broker send a listing film to YouTube. */
+  who: { demo?: boolean } = {}
 ): Promise<VideoUploadTarget> {
   const filename = sanitizeVideoFilename(body?.filename);
 
@@ -91,11 +106,15 @@ export async function resolveVideoUploadTarget(
     return { prefix: REVIEW_SHARE_PREFIX, path: `${REVIEW_SHARE_PREFIX}${Date.now()}-${filename}` };
   }
 
-  // A listing reel going to Facebook / Instagram. Admin only while posting
-  // is (SOCIAL_PUBLISHING_FOR_BROKERS); the server picks the whole key.
+  // A listing render going to YouTube, Facebook or Instagram. Admins; and a
+  // broker's listing film on its way to YouTube, by the rule POST /api/publish
+  // applies (src/lib/publish/release.ts). The server picks the whole key.
   if (body?.socialUpload === true && body?.listingId && typeof body.listingId === "string") {
     const { data: me } = await svc.from("profiles").select("role").eq("id", userId).maybeSingle();
-    if (me?.role !== "admin") return NextResponse.json({ error: "Admins only" }, { status: 403 });
+    if (me?.role !== "admin") {
+      const refused = await brokerFilmRefusal(svc, userId, (me?.role as string | null | undefined) ?? null, body.listingId, body.socialCover === true || who.demo !== false);
+      if (refused) return refused;
+    }
     const { data: listing } = await svc.from("listings").select("id").eq("id", body.listingId).maybeSingle();
     if (!listing) return NextResponse.json({ error: "Listing not found" }, { status: 404 });
     const prefix = `${SOCIAL_UPLOAD_PREFIX}${listing.id}/`;
@@ -152,12 +171,13 @@ export async function assertPathBelongsToTarget(
   svc: SupabaseClient,
   userId: string,
   body: { listingId?: unknown; galleryId?: unknown; share?: unknown; reelServiceJobId?: unknown; socialUpload?: unknown; socialCover?: unknown; reviewShare?: unknown },
-  path: unknown
+  path: unknown,
+  who: { demo?: boolean } = {}
 ): Promise<NextResponse | { path: string }> {
   if (typeof path !== "string" || !path) {
     return NextResponse.json({ error: "Missing path" }, { status: 400 });
   }
-  const target = await resolveVideoUploadTarget(svc, userId, body);
+  const target = await resolveVideoUploadTarget(svc, userId, body, who);
   if (target instanceof NextResponse) return target;
   if (!path.startsWith(target.prefix)) {
     return NextResponse.json({ error: "That file doesn't belong to this upload." }, { status: 403 });

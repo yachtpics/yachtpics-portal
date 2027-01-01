@@ -14,9 +14,12 @@ import { allowanceMessage, listingAllowance, officeCounterLine } from "@/lib/lis
 import { signResizedPaths } from "@/lib/photoStore";
 import { claimedCountsByListing, remainingOf } from "@/lib/reelAllowance";
 import { reelPromoActive } from "@/lib/reelPromo";
+import { isDemoUser } from "@/lib/demo";
 import { LAYOUT_CURRENT } from "@/lib/layoutV2/config";
 import { layoutFor } from "@/lib/layoutV2/server";
+import { youtubeNoticeLastDay } from "@/lib/publish/release";
 import LayoutSwitch from "../_components/LayoutSwitch";
+import YouTubeNotice from "../_components/YouTubeNotice";
 import { loadMyListings } from "./_components/v2/loadMyListings";
 import MyListingsV2 from "./_components/v2/MyListingsV2";
 import PreviewStrip from "./_components/v2/PreviewStrip";
@@ -82,13 +85,14 @@ export default async function ListingsPage({ searchParams = {} }: { searchParams
   // The new layout (src/lib/layoutV2/config.ts). It loads the rest of what it
   // needs itself; everything below is the previous page.
   const isAdmin = profile?.role === "admin";
+  const youtubeLastDay = youtubeNoticeLastDay({ role: profile?.role, demo: isDemoUser(user), userId: user.id });
   const layout = await layoutFor("myListings", profile?.role, searchParams.layout === LAYOUT_CURRENT);
   if (layout.v2) {
     const boats = await loadMyListings({
       supabase, user, role: profile?.role ?? null, listings, currentShows,
       coBrokerIds: (coRows ?? []).map((r) => r.listing_id as string),
     });
-    return <MyListingsV2 data={boats} preview={isAdmin} offer={layout.offer} note={layout.note} showParam={searchParams.show} />;
+    return <MyListingsV2 data={boats} preview={isAdmin} offer={layout.offer} note={layout.note} youtubeLastDay={youtubeLastDay} showParam={searchParams.show} />;
   }
 
   // Which listings are marked for a current show — read under the user's RLS
@@ -248,6 +252,8 @@ export default async function ListingsPage({ searchParams = {} }: { searchParams
           + New Listing
         </Link>
       </div>
+
+      <YouTubeNotice lastDay={youtubeLastDay} className="mb-8" />
 
       {freeReels && (
         <p className="-mt-3 mb-5 text-sm text-ink-500">

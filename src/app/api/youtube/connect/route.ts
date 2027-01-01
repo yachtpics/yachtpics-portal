@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
  * /api/admin/youtube/connect: a CSRF nonce cookie (httpOnly, SameSite=Lax,
  * path /api/youtube) and the browser goes to Google's consent screen.
  *
- * Closed until PUBLISH_FOR_BROKERS (brokerYouTubeGate): everyone else is sent
+ * Closed until YouTube is open to brokers (src/lib/publish/release.ts,
+ * through brokerYouTubeGate): everyone else is sent
  * back to their Profile with ?youtube_error=<code>. Never the demo accounts, except
  * the Google review account (GOOGLE_REVIEW_ALLOW).
  * The redirect URI https://portal.yachtpics.com/api/youtube/callback must be

@@ -3,8 +3,10 @@ import { getCurrentUser } from "@/lib/getCurrentUser";
 import { createClient } from "@/lib/supabase/server";
 import { LAYOUT_CURRENT, LAYOUT_PARAM } from "@/lib/layoutV2/config";
 import { layoutFor, type LayoutChoice } from "@/lib/layoutV2/server";
+import { brokerYouTubeForPage } from "@/lib/publish/server";
 import { AdminVerdict } from "./_components/AdminVerdict";
 import BrokerListingPage from "./_components/BrokerListingPage";
+import { YouTubeVerdict } from "./_components/VideoPublish";
 
 /**
  * A boat's page. Everything on it lives in _components (state and actions in
@@ -13,14 +15,24 @@ import BrokerListingPage from "./_components/BrokerListingPage";
  * AdminCheck streams in on its own: the page never waits for it, so opening a
  * boat is as quick for a broker as it was before the new layout existed.
  */
-export default function ListingPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
+export default function ListingPage({ params, searchParams }: { params: { id: string }; searchParams: Record<string, string | string[] | undefined> }) {
   const wantsCurrent = searchParams[LAYOUT_PARAM] === LAYOUT_CURRENT;
   return (
     <BrokerListingPage
       wantsCurrent={wantsCurrent}
-      adminCheck={<Suspense fallback={null}><AdminCheck wantsCurrent={wantsCurrent} /></Suspense>}
+      adminCheck={
+        <>
+          <Suspense fallback={null}><AdminCheck wantsCurrent={wantsCurrent} /></Suspense>
+          <Suspense fallback={null}><YouTubeCheck listingId={params.id} /></Suspense>
+        </>
+      }
     />
   );
+}
+
+/** Has this broker Publish to YouTube under the boat's videos? On its own, so nothing waits for it. */
+async function YouTubeCheck({ listingId }: { listingId: string }) {
+  return <YouTubeVerdict youtube={await brokerYouTubeForPage(listingId)} />;
 }
 
 /** Is the viewer an admin, and which layout is theirs? Asked and answered on the server, from the verified session. */

@@ -24,6 +24,7 @@ import ListingPhotoGrid from "./ListingPhotoGrid";
 import SentHistoryList from "./SentHistoryList";
 import SlideshowPlanNotice from "./SlideshowPlanNotice";
 import VideoNotices from "./VideoNotices";
+import VideoPublish from "./VideoPublish";
 import type { LoadedListing } from "./useBrokerListing";
 
 // The QR card sits well down the page and only shows once a slideshow is
@@ -438,6 +439,7 @@ export default function CurrentLayout({ m }: { m: LoadedListing }) {
                       />
                     </div>
                     <VideoYouTubeLink url={youtubeLinks[video.id]} />
+                    <VideoPublish m={m} video={video} />
                   </div>
                   <button
                     onClick={() => toggleVideoSlideshow(video.id, video.in_slideshow)}

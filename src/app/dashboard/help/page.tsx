@@ -4,6 +4,10 @@ import { paidReelServiceBrokerIds } from "@/lib/brokerAccess";
 import { exposureHelp } from "@/lib/exposure/helpText";
 import { HELP_ADDED_STEPS, HELP_EDITS, HELP_QUICK_ADDED, HELP_QUICK_EDITS, editQuickRef, editSections } from "@/lib/layoutV2/helpText";
 import { helpForLayoutV2 } from "@/lib/layoutV2/server";
+import { isDemoUser } from "@/lib/demo";
+import { getCurrentUser } from "@/lib/getCurrentUser";
+import { YOUTUBE_HELP_QUICK, youtubeHelpSection } from "@/lib/publish/helpText";
+import { youtubeBrokersOpen, youtubeTrialLastDayLabel, youtubeTrialOn } from "@/lib/publish/release";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 
 // Rendered on every request: "Your Reels" is shown per viewer (Reel Service
@@ -427,14 +431,24 @@ async function reelServiceForViewer(): Promise<boolean> {
   }
 }
 
+/** "Publish to YouTube" (src/lib/publish/helpText.ts), or null until it is open to brokers. Never for the demo and review sign-ins. */
+async function youtubeForViewer() {
+  const user = await getCurrentUser();
+  const now = new Date();
+  if (!user || isDemoUser(user) || !youtubeBrokersOpen(now, user.id)) return null;
+  return youtubeHelpSection(youtubeTrialOn(now, user.id) ? youtubeTrialLastDayLabel(now, user.id) : null);
+}
+
 export default async function HelpPage() {
-  const [reelService, layoutV2] = await Promise.all([reelServiceForViewer(), helpForLayoutV2()]);
+  const [reelService, layoutV2, youtube] = await Promise.all([reelServiceForViewer(), helpForLayoutV2(), youtubeForViewer()]);
   // Lines for features still switched off (src/lib/exposure/config.ts): none until then.
   const more = exposureHelp();
   const steps = editSections(layoutV2 ? editSections(sections, HELP_EDITS, HELP_ADDED_STEPS) : sections, [], more.steps);
   const rows = editQuickRef(layoutV2 ? editQuickRef(quickRef, HELP_QUICK_EDITS, HELP_QUICK_ADDED) : quickRef, [], more.quick);
-  const shown = reelService ? steps.concat([REEL_SERVICE_SECTION]) : steps;
-  const quickRows = reelService ? rows.concat([REEL_SERVICE_QUICKREF]) : rows;
+  const withYouTube = youtube ? steps.concat([youtube]) : steps;
+  const shown = reelService ? withYouTube.concat([youtube ? { ...REEL_SERVICE_SECTION, num: "21" } : REEL_SERVICE_SECTION]) : withYouTube;
+  const allRows = youtube ? rows.concat(YOUTUBE_HELP_QUICK) : rows;
+  const quickRows = reelService ? allRows.concat([REEL_SERVICE_QUICKREF]) : allRows;
   return (
     <div className="px-6 py-8 max-w-4xl mx-auto">
 

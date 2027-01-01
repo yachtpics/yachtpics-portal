@@ -26,6 +26,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { assertListingAccess } from "@/lib/assertListingAccess";
 import type { ReviewKind } from "@/lib/demo";
 import { demoGuard } from "@/lib/demoServer";
+import { getCurrentUser } from "@/lib/getCurrentUser";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { enqueueJob, jobsBaseUrl, kickWorker } from "@/lib/jobs/queue";
 import { MAX_CAPTION, SOCIAL_PUBLISHING_FOR_BROKERS, metaConfigured, type SocialPlatform } from "@/lib/meta/config";
@@ -43,10 +44,12 @@ import {
 import { r2VideoConfigured, r2VideoSize } from "@/lib/r2";
 import { SOCIAL_UPLOAD_PREFIX } from "@/lib/videoUploadTarget";
 import {
-  CHANNEL_LABEL, META_NEEDS_VERTICAL, PUBLISH_NOT_SET_UP,
+  CHANNEL_LABEL, META_NEEDS_VERTICAL, PUBLISH_FOR_BROKERS, PUBLISH_NOT_SET_UP,
   type ChannelScope, type ChannelType, type PublishSourceKind, type PublishState, type PublishStatus, type PublishTarget,
 } from "./config";
 import { publishAccess } from "./access";
+import { youtubeRuleForListing } from "./brokerYouTube";
+import { YOUTUBE_PLAN_LINE, brokerPublishProblem, youtubeBrokersOpen, type BrokerYouTube } from "./release";
 
 // ─── who is asking ──────────────────────────────────────────────────────────
 
@@ -74,9 +77,10 @@ export type PublishViewer = {
 /**
  * The signed-in viewer, or null. Builds on socialViewer() so Facebook /
  * Instagram are open exactly when they are today (its `allowed`).
- *   panel   — admin; or a broker once PUBLISH_FOR_BROKERS; never a demo account
- *             (the read-only demo AND the filming account).
- *   youtube — admin now; brokers when PUBLISH_FOR_BROKERS.
+ *   panel   — admin; or a broker once YouTube is open to them (./release.ts);
+ *             never a demo account (the read-only demo AND the filming account).
+ *   youtube — the same. What a broker may send, and whether the boat needs a
+ *             plan, is publishRefusal() below.
  *
  * `allowReview` (a kind ONLY on routes on its allowlist, META_REVIEW_ALLOW /
  * GOOGLE_REVIEW_ALLOW): the Meta review account gets panel = true with
@@ -98,7 +102,7 @@ export async function publishViewer(opts: { allowReview?: readonly ReviewKind[] 
   const isBroker = role === "broker" || !role;
   const demo = social.demo;
   const review = social.review;
-  const { panel, types } = publishAccess({ isAdmin, isBroker, demo, review, socialAllowed: social.allowed });
+  const { panel, types } = publishAccess({ isAdmin, isBroker, demo, review, socialAllowed: social.allowed, youtubeOpen: youtubeBrokersOpen(new Date(), social.userId) });
   const brokerageId = review ? null : ((me?.brokerage_id as string | null) ?? null);
   return {
     userId: social.userId,
@@ -226,6 +230,53 @@ function socialSourceProblem(v: PublishViewer, src: ResolvedSource): string | nu
     return "Only your own delivered reels can be posted.";
   }
   return null;
+}
+
+// ─── brokers: what they may send, and the plan ──────────────────────────────
+
+/** A broker on their own account: not an admin, not a review account (a demo account never has the panel). */
+function plainBroker(v: PublishViewer): boolean {
+  return !v.isAdmin && !v.review;
+}
+
+/**
+ * Why this viewer may not publish this source, as a response, or null.
+ * Admins and the review accounts: never anything here. A broker: listing
+ * videos and the listing film, on a boat with a plan once the days open to
+ * everyone are over. Read from the database, never from the request.
+ */
+export async function publishRefusal(v: PublishViewer, src: ResolvedSource, opts: { wide: boolean }): Promise<NextResponse | null> {
+  if (!plainBroker(v)) return null;
+  const rule = await youtubeRuleForListing(v.svc, v.userId, src.listingId);
+  const p = brokerPublishProblem({ kind: src.kind, wide: opts.wide, rule, everything: PUBLISH_FOR_BROKERS });
+  return p ? NextResponse.json({ error: p.error }, { status: p.status }) : null;
+}
+
+/** Reels aren't published by brokers, so nothing about them is listed for one either. */
+export function sourceClosed(v: PublishViewer, kind: PublishSourceKind): boolean {
+  return plainBroker(v) && !PUBLISH_FOR_BROKERS && kind === "reel_service_job";
+}
+
+/**
+ * For a server page about one boat (the listing page, the listing film): the
+ * signed-in broker's YouTube publishing, or null when this viewer has none
+ * (not open, not a broker, a demo or review account, a boat they may only see,
+ * YouTube not set up). Costs nothing beyond knowing who it is while closed.
+ */
+export async function brokerYouTubeForPage(listingId: string): Promise<BrokerYouTube | null> {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !youtubeBrokersOpen(new Date(), user.id)) return null;
+    const gate = await brokerYouTubeGate();
+    if (!gate.ok) return null;
+    const v = gate.v;
+    const access = await assertListingAccess(v.svc, listingId, v.userId);
+    if (access instanceof NextResponse) return null;
+    const [rule, list] = await Promise.all([youtubeRuleForListing(v.svc, v.userId, listingId), youtubeChannelsFor(v)]);
+    return rule.open ? { ...rule, hasChannel: list.channels.length > 0 } : null;
+  } catch {
+    return null; // no button, and the page is unaffected
+  }
 }
 
 // ─── wording ────────────────────────────────────────────────────────────────
@@ -388,6 +439,8 @@ export type TargetsAnswer = {
    * dialog ticks it, calls the caption a description and starts on Unlisted.
    */
   youtubeOnly?: boolean;
+  /** Brokers only: YouTube and nothing else, and whether this boat needs a plan for it. */
+  broker?: { locked: boolean };
 };
 
 /**
@@ -397,6 +450,7 @@ export type TargetsAnswer = {
 export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: { wide?: boolean } = {}): Promise<TargetsAnswer> {
   const targets: PublishTarget[] = [];
   let youtube: YouTubePrefill | null = null;
+  const broker = plainBroker(v) ? { locked: (await youtubeRuleForListing(v.svc, v.userId, src.listingId)).locked } : undefined;
 
   // YouTube
   if (v.types.youtube) {
@@ -416,14 +470,14 @@ export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: {
       } else if (list.channels.length === 0) {
         targets.push({
           type: "youtube", connectionId: "", label: "YouTube", scope: v.isAdmin ? "yachtpics" : "mine", needsReconnect: false,
-          reason: "No YouTube channel is connected yet.", connectHref: href,
+          reason: broker ? "No YouTube channel is connected yet. Connect yours in Profile, under Social accounts." : "No YouTube channel is connected yet.", connectHref: href,
         });
       } else {
         list.channels.forEach((c) => {
           const label = channelLabel(c);
           targets.push({
             type: "youtube", connectionId: c.id, label, scope: c.scope, needsReconnect: !!c.needs_reconnect,
-            reason: c.needs_reconnect ? youtubeReconnectLine(v, label) : undefined,
+            reason: c.needs_reconnect ? youtubeReconnectLine(v, label) : broker?.locked ? YOUTUBE_PLAN_LINE : undefined,
             connectHref: c.needs_reconnect ? href : undefined,
           });
         });
@@ -493,13 +547,23 @@ export async function listTargets(v: PublishViewer, src: ResolvedSource, opts: {
     }
   }
 
-  return { open: v.panel, targets, youtube, canSchedule, youtubeOnly: v.review === "google" ? true : undefined };
+  return { open: v.panel, targets, youtube, canSchedule, youtubeOnly: v.review === "google" ? true : undefined, broker };
 }
 
 // ─── status ─────────────────────────────────────────────────────────────────
 
-const UPLOAD_STATUS_COLUMNS = "id, channel_id, job_id, status, bytes_sent, bytes_total, youtube_url, error, created_at, updated_at, finished_at";
-type UploadLite = Pick<UploadRow, "id" | "channel_id" | "job_id" | "status" | "bytes_sent" | "bytes_total" | "youtube_url" | "error" | "created_at" | "updated_at" | "finished_at">;
+const UPLOAD_STATUS_COLUMNS = "id, channel_id, job_id, status, bytes_sent, bytes_total, youtube_url, error, started_by, created_at, updated_at, finished_at";
+type UploadLite = Pick<UploadRow, "id" | "channel_id" | "job_id" | "status" | "bytes_sent" | "bytes_total" | "youtube_url" | "error" | "started_by" | "created_at" | "updated_at" | "finished_at">;
+
+/**
+ * A broker sees what went to their own or their office's channels, and what
+ * they started themselves: never an upload YachtPics made to one of its own.
+ */
+async function brokersOwnUploads(v: PublishViewer, rows: UploadLite[]): Promise<UploadLite[]> {
+  if (!rows.length) return rows;
+  const mine = (await youtubeChannelsFor(v)).channels.map((c) => c.id);
+  return rows.filter((u) => u.started_by === v.userId || (!!u.channel_id && mine.indexOf(u.channel_id) >= 0));
+}
 
 /** youtube_uploads for a source (newest first). Reels need the migration; before it there are none. */
 async function uploadsForSource(v: PublishViewer, src: ResolvedSource): Promise<UploadLite[]> {
@@ -514,7 +578,8 @@ async function uploadsForSource(v: PublishViewer, src: ResolvedSource): Promise<
   if (v.review) q = q.eq("started_by", v.userId);
   const { data, error } = await q;
   if (error) return [];
-  const rows = (data ?? []) as unknown as UploadLite[];
+  const all = (data ?? []) as unknown as UploadLite[];
+  const rows = plainBroker(v) ? await brokersOwnUploads(v, all) : all;
   await settleStalledUploads(svc, rows);
   return rows;
 }
@@ -876,7 +941,7 @@ export type BrokerYouTubeGate =
 /**
  * Who may connect a YouTube channel of their OWN (owner_id = them): a signed-in
  * broker, never a demo account (demoGuard right after getUser), only when
- * publishViewer opens YouTube to them (PUBLISH_FOR_BROKERS), with Google set
+ * publishViewer opens YouTube to them (./release.ts; no plan needed), with Google set
  * up and migration 20261201 applied. Admins connect the YachtPics house
  * channels in Admin → YouTube instead, so they are sent there.
  *

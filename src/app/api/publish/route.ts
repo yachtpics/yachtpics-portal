@@ -3,7 +3,7 @@ import { createClient as createServerClient } from "@/lib/supabase/server";
 import { demoGuard } from "@/lib/demoServer";
 import { isChannelType, isPublishSourceKind } from "@/lib/publish/config";
 import {
-  publish, publishBodyProblem, publishViewer, resolveSource, sourceStatus,
+  publish, publishBodyProblem, publishRefusal, publishViewer, resolveSource, sourceStatus,
   type PublishBody, type PublishTargetInput,
 } from "@/lib/publish/server";
 
@@ -31,7 +31,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * stops another. A second publish of the same thing to the same channel
  * while one is on its way is refused with a plain sentence.
  *
- * Phase 1: admins only (PUBLISH_FOR_BROKERS). Never the read-only demo or the
+ * Admins; and brokers once YouTube is open to them (src/lib/publish/release.ts):
+ * YouTube only, a listing video or the listing film, 402 when the boat needs a
+ * plan for it (publishRefusal). Never the read-only demo or the
  * filming account (demoGuard, and publishViewer's `panel`). The exceptions are
  * the review accounts, each with its own delivered sample reel, Post now only:
  * Meta's (Dec 21) to its own Page / Instagram, Google's (Dec 28) to its own
@@ -93,6 +95,9 @@ export async function POST(req: NextRequest) {
 
   const src = await resolveSource(v, body.source);
   if ("response" in src) return src.response;
+
+  const refused = await publishRefusal(v, src, { wide: Number(body.reel?.width) > Number(body.reel?.height) });
+  if (refused) return refused;
 
   const results = await publish(req, v, src, body);
   const status = await sourceStatus(v, src);

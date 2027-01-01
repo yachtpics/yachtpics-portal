@@ -1,10 +1,11 @@
 import { requireAdminPage } from "@/lib/requireAdminPage";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import {
-  ANNOUNCEMENT_CAMPAIGNS, ANNOUNCEMENT_EARLY_TYPE, ANNOUNCEMENT_TYPE, announcementApproveKey, type AnnouncementCampaign,
+  ANNOUNCEMENT_CAMPAIGNS, ANNOUNCEMENT_EARLY_TYPE, ANNOUNCEMENT_TYPE, ANNOUNCEMENT_YOUTUBE_TYPE, announcementApproveKey, type AnnouncementCampaign,
 } from "@/lib/announcementEmail";
 import { planAnnouncement } from "@/lib/sendAnnouncement";
 import { DEPTH_LOOKS_OPEN_AT, DEPTH_LOOKS_SUBSCRIBER_OPEN_AT } from "@/lib/depthLooksRelease";
+import { youtubeAnnounceWindow, youtubeBrokersOpen } from "@/lib/publish/release";
 import AnnounceControls from "./AnnounceControls";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,9 @@ const ET_FORMAT: Intl.DateTimeFormatOptions = {
   weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York",
 };
 const fmtET = (ms: number) => new Date(ms).toLocaleString("en-US", ET_FORMAT) + " ET";
+
+/** The YouTube announcement while its opening date isn't set (src/lib/publish/release.ts): its window is a stand-in. */
+const waitsForYouTube = (c: AnnouncementCampaign) => c.type === ANNOUNCEMENT_YOUTUBE_TYPE && youtubeAnnounceWindow() === null;
 
 /**
  * The next daily cron run that can send this campaign.
@@ -27,6 +31,7 @@ const fmtET = (ms: number) => new Date(ms).toLocaleString("en-US", ET_FORMAT) + 
  * campaign's sendAfter, so it is the first 13:00 UTC at or after that moment.
  */
 function scheduleLabelFor(c: AnnouncementCampaign): string {
+  if (waitsForYouTube(c)) return "the first morning after YouTube is announced (no date set yet)";
   const windowOpens = Date.parse(c.sendAfter);
   const from = new Date(Math.max(Date.now(), windowOpens));
   const run = new Date(from);
@@ -44,6 +49,9 @@ function scheduleLabelFor(c: AnnouncementCampaign): string {
  * jump the gun.
  */
 function sendNowWarningFor(c: AnnouncementCampaign): string | null {
+  if (c.type === ANNOUNCEMENT_YOUTUBE_TYPE) {
+    return youtubeBrokersOpen() ? null : "Publishing to YouTube isn't open to brokers yet. Sending now would announce something they can't use.";
+  }
   // Only the two Walkthrough campaigns announce something that unlocks later.
   if (c.type !== ANNOUNCEMENT_TYPE && c.type !== ANNOUNCEMENT_EARLY_TYPE) return null;
   const opensAt = Date.parse(c.audience === "subscribers" ? DEPTH_LOOKS_SUBSCRIBER_OPEN_AT : DEPTH_LOOKS_OPEN_AT);
@@ -98,7 +106,7 @@ export default async function AdminAnnouncePage() {
               <p className="text-ink-500 text-sm mt-1">&ldquo;{c.subject}&rdquo;</p>
               <p className="text-ink-400 text-xs mt-1">{c.description}</p>
               <p className="text-ink-400 text-xs mt-1">
-                Window: {fmtET(Date.parse(c.sendAfter))} → {fmtET(Date.parse(c.sendBefore))} · approval key <code>{announcementApproveKey(c)}</code>
+                Window: {waitsForYouTube(c) ? "waits for the YouTube opening date" : <>{fmtET(Date.parse(c.sendAfter))} → {fmtET(Date.parse(c.sendBefore))}</>} · approval key <code>{announcementApproveKey(c)}</code>
               </p>
             </div>
 

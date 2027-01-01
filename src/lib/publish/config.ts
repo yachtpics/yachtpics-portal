@@ -4,34 +4,34 @@
  * status per channel. The one place for its switches. Safe to import from
  * client components (no secrets, no server-only imports).
  *
- * Phase 1: ADMINS ONLY (Charlie tests it). Everything a broker would see stays
- * behind PUBLISH_FOR_BROKERS = false, and Facebook / Instagram for brokers
- * stays behind SOCIAL_PUBLISHING_FOR_BROKERS (src/lib/meta/config.ts).
+ * Who has it:
+ *   admins   everything, always.
+ *   brokers  YouTube only, for a listing's videos and a listing film, from the
+ *            moment set in ./release.ts (YOUTUBE_BROKERS_OPEN_AT): every broker
+ *            for the first days, then boats with a plan. They publish to their
+ *            own channel or their office's, never a YachtPics one.
+ *   Facebook / Instagram for brokers stays behind SOCIAL_PUBLISHING_FOR_BROKERS
+ *   (src/lib/meta/config.ts), whatever is set here.
  *
- * Before PUBLISH_FOR_BROKERS flips to true, ALL of these must be true:
- *   1. The Google sign-in screen is verified and published (otherwise only
- *      listed test users can connect and their connections expire every 7
- *      days). The YouTube API audit is NOT needed for this: since Nov 2, 2026
- *      YouTube no longer locks unaudited uploads to Private; the audit is only
- *      for a bigger daily upload allowance. docs/youtube-setup.md, "What
- *      brokers DO need".
+ * PUBLISH_FOR_BROKERS is NOT the switch that opens YouTube. It is the rest of
+ * the panel: reels (the reel maker's and the Reel Service's). Before it flips to
+ * true, ALL of these must be true:
+ *   1. Publish is offered to brokers in ReelMaker.tsx and ReelList.tsx (both
+ *      show it to admins / the review accounts only).
  *   2. Meta App Review has passed and SOCIAL_PUBLISHING_FOR_BROKERS is true
- *      (src/lib/meta/config.ts, docs/meta-setup.md) — or the panel opens for
- *      brokers with YouTube only, on purpose.
+ *      (docs/meta-setup.md), or reels open with YouTube only, on purpose.
  *   3. The broker Help page AND the PDF guide are updated in the same change
- *      (CLAUDE.md, Help page rule): the Publish panel, connecting a YouTube
- *      channel, office channels, the Instagram professional-account how-to,
- *      and Share from my phone for personal profiles.
- *   4. The broker YouTube redirect URI is added in Google Cloud (Clients →
- *      the Portal's OAuth client → Authorized redirect URIs):
- *        https://portal.yachtpics.com/api/youtube/callback
- *   5. Migration supabase/migrations/20261201_publish_panel.sql is applied.
+ *      (CLAUDE.md, Help page rule).
+ *
+ * YouTube itself needs: the Google sign-in screen verified (approved Jan 1,
+ * 2027), https://portal.yachtpics.com/api/youtube/callback registered in Google
+ * Cloud, and supabase/migrations/20261201_publish_panel.sql applied.
  *
  * The read-only demo and the filming account never get the panel, never
  * connect an account and never publish (publishViewer in ./server.ts).
  */
 
-/** The panel + YouTube for brokers. false = admins only. */
+/** Reels in the panel for brokers (see above). YouTube for videos and films opens in ./release.ts. */
 export const PUBLISH_FOR_BROKERS = false;
 
 export const PUBLISH_MIGRATION_FILE = "supabase/migrations/20261201_publish_panel.sql";

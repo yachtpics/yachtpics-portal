@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isPublishSourceKind } from "@/lib/publish/config";
-import { listTargets, publishViewer, resolveSource } from "@/lib/publish/server";
+import { listTargets, publishViewer, resolveSource, sourceClosed } from "@/lib/publish/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,8 +13,10 @@ export const dynamic = "force-dynamic";
  * "Where to publish" for one video or reel: the channels this viewer may
  * send it to, each { type, connectionId, label, scope, ownerName?,
  * needsReconnect, reason?, connectHref? }. Rows with a reason can't be
- * ticked. wide=1: the listing render is 16:9, so YouTube only. Read only. Phase 1: { open: false } for everyone but admins
- * (PUBLISH_FOR_BROKERS, src/lib/publish/config.ts) and always for the demo.
+ * ticked. wide=1: the listing render is 16:9, so YouTube only. Read only. { open: false } for
+ * everyone but admins and, once YouTube is open to them, brokers
+ * (src/lib/publish/release.ts); always for the demo. A broker's answer carries
+ * `broker: { locked }`: locked = this boat needs a plan to publish.
  * Never returns a token or an upload session URL.
  */
 export async function GET(req: NextRequest) {
@@ -25,6 +27,7 @@ export async function GET(req: NextRequest) {
   const kind = req.nextUrl.searchParams.get("kind");
   const id = req.nextUrl.searchParams.get("id") ?? "";
   if (!isPublishSourceKind(kind)) return NextResponse.json({ error: "Unknown source." }, { status: 400 });
+  if (sourceClosed(v, kind)) return NextResponse.json({ open: false, targets: [], youtube: null, canSchedule: false });
   const src = await resolveSource(v, { kind, id });
   if ("response" in src) return src.response;
   return NextResponse.json(await listTargets(v, src, { wide: req.nextUrl.searchParams.get("wide") === "1" }));

@@ -21,6 +21,7 @@ import { unsubscribeFooterHtml } from "@/lib/unsubscribe";
 import { DEPTH_LOOKS_OPEN_AT, DEPTH_LOOKS_SUBSCRIBER_OPEN_AT } from "@/lib/depthLooksRelease";
 import { PLAN_BENEFITS, PLAN_FROM_LINE } from "@/lib/planValue";
 import { portalCreditHtml } from "@/lib/portalCredit";
+import { youtubeAnnounceWindow, youtubeScheduledLastDayLabel } from "@/lib/publish/release";
 
 /**
  * Stable type used for email_log dedup. Bump the suffix for the next campaign —
@@ -663,10 +664,54 @@ export const NEW_LAYOUT_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = {
   html: announcementNewLayoutHtml,
 };
 
-/** In the order /admin/announce shows them. The new-layout note is first (from
+/* ------------------------------------------------------------------ *
+ * Publish to YouTube (Jan 2027) — ALL ITS COPY IS HERE. Edit freely.
+ * Brokers AND assistants (audience "all"; there is no brokers-only one). Goes
+ * nowhere until Charlie approves it on /admin/announce. Its window and the day
+ * it names come from src/lib/publish/release.ts: from the official day (never
+ * before it is open) until the last day open to every broker ends. While no
+ * date is set there, the window sits in 2099, so the scheduled send can't fire.
+ * ------------------------------------------------------------------ */
+export const ANNOUNCEMENT_YOUTUBE_TYPE = "announcement_youtube_2027_01";
+export const ANNOUNCEMENT_YOUTUBE_SUBJECT = "Publish to YouTube, straight from the Portal";
+const YOUTUBE_WINDOW = youtubeAnnounceWindow() ?? { after: "2099-01-01T00:00:00Z", before: "2099-01-15T00:00:00Z" };
+const YOUTUBE_BUTTON_URL = "https://portal.yachtpics.com/dashboard/profile#social-accounts";
+
+export function announcementYouTubeHtml(opts: { firstName: string; unsubToken?: string; /** For the check script; the real one by default. */ lastDay?: string | null }): string {
+  const { firstName, unsubToken } = opts;
+  const lastDay = opts.lastDay === undefined ? youtubeScheduledLastDayLabel() : opts.lastDay;
+  return announcementShell({
+    eyebrow: "New in the Portal",
+    headline: ANNOUNCEMENT_YOUTUBE_SUBJECT,
+    unsubToken,
+    body: [
+      p(`Hi ${firstName},`),
+      p(`Google has approved the YachtPics Portal to publish directly to YouTube.`),
+      p(`Your listing video now goes from the Portal to your YouTube channel in one step. No downloading a large file, no uploading it again, no retyping the boat&rsquo;s details. You get the link, ready for your listing.`),
+      p(`No video of the boat? Make a listing film from her photos and publish that instead.`),
+      p(`<strong>Every broker on the Portal has it ${lastDay ? `through ${lastDay}` : "for the first 14 days"}. Subscribers keep it.</strong>`),
+      p(`To start, open Profile, then Social accounts, and connect your YouTube channel. After that, Publish to YouTube sits under each listing video.`),
+      button(YOUTUBE_BUTTON_URL, "Connect your channel"),
+    ].join("\n\n      "),
+  });
+}
+
+export const YOUTUBE_ANNOUNCEMENT_CAMPAIGN: AnnouncementCampaign = {
+  type: ANNOUNCEMENT_YOUTUBE_TYPE,
+  subject: ANNOUNCEMENT_YOUTUBE_SUBJECT,
+  sendAfter: YOUTUBE_WINDOW.after,
+  sendBefore: YOUTUBE_WINDOW.before,
+  audience: "all",
+  excludeSentTypes: [],
+  label: "Publish to YouTube",
+  description: "Approve only after YouTube publishing is open to brokers. Tells every broker and assistant that listing videos and listing films can go straight to YouTube, and through which day it is open to everyone. Button opens Profile, Social accounts. Until the opening date is set, nothing can go out on schedule.",
+  html: announcementYouTubeHtml,
+};
+
+/** In the order /admin/announce shows them. Publish to YouTube (Jan 2027) comes after New Year. The new-layout note is first (from
  * Dec 29), then Christmas (Dec 24-25), New Year (Jan 1-2) and the new-year lapsed-trial note (Jan 5); Thanksgiving closed Nov 27, the dock card Dec 1, FLIBS Oct 27 and the two Walkthrough
  * campaigns Oct 16 — they stay listed for their counts. */
-export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [NEW_LAYOUT_ANNOUNCEMENT_CAMPAIGN, CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_2027_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN, THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
+export const ANNOUNCEMENT_CAMPAIGNS: AnnouncementCampaign[] = [NEW_LAYOUT_ANNOUNCEMENT_CAMPAIGN, CHRISTMAS_2026_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_2027_ANNOUNCEMENT_CAMPAIGN, YOUTUBE_ANNOUNCEMENT_CAMPAIGN, NEW_YEAR_LAPSED_ANNOUNCEMENT_CAMPAIGN, THANKSGIVING_ANNOUNCEMENT_CAMPAIGN, DOCK_CARD_ANNOUNCEMENT_CAMPAIGN, FLIBS26_ANNOUNCEMENT_CAMPAIGN, EARLY_ANNOUNCEMENT_CAMPAIGN, GENERAL_ANNOUNCEMENT_CAMPAIGN];
 
 export function getAnnouncementCampaign(type: string | null | undefined): AnnouncementCampaign | null {
   if (!type) return null;

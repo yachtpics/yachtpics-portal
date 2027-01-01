@@ -20,9 +20,10 @@ import { CLEAN_DESCRIPTION_HELP, CLEAN_DESCRIPTION_LABEL, cleanYouTubeDescriptio
  * everything that did: the cover picker, scheduling, and the upload-first
  * step for a reel made in the browser.
  *
- * Phase 1 is admins only: the server answers { open: false } to anyone else
- * (src/lib/publish/config.ts, PUBLISH_FOR_BROKERS), and the dialog then says
- * so in one line. Personal Facebook profiles and personal Instagram can't be
+ * Admins have all of it. A broker, once it is open to them
+ * (src/lib/publish/release.ts), has YouTube only: nothing here then mentions
+ * Facebook or Instagram. To anyone else the server answers { open: false }, and
+ * the dialog says so in one line. Personal Facebook profiles and personal Instagram can't be
  * posted to by any app; "Share from my phone" (on a phone) covers them.
  *
  * Listing reels also get a Cover row: eight frames pulled from the rendered
@@ -71,6 +72,8 @@ type TargetsAnswer = {
   canSchedule: boolean;
   /** Google review account: YouTube is the only place this can go. */
   youtubeOnly?: boolean;
+  /** Set for a broker: YouTube and nothing else. */
+  broker?: { locked: boolean };
   error?: string;
 };
 
@@ -633,7 +636,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
     <div className="fixed inset-0 z-50 bg-ink-950/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Publish"
       onClick={() => { if (!busy) onClose(); }}>
       <div className="bg-white rounded-card p-6 max-w-lg w-full shadow-elev-3 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-h2 text-ink-900">Publish</h3>
+        <h3 className="text-h2 text-ink-900">{t?.broker ? "Publish to YouTube" : "Publish"}</h3>
         <p className="text-xs text-ink-500 mt-0.5 mb-4">{title}</p>
 
         {msg && (
@@ -691,7 +694,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
                               {x.reason && !x.needsReconnect && (
                                 <p className="text-xs text-ink-500 ml-[26px]">
                                   {x.reason}{" "}
-                                  {x.connectHref && <a href={x.connectHref} className="font-semibold text-accent-700 hover:underline">Connect</a>}
+                                  {x.connectHref && <a href={x.connectHref} {...(t.broker ? { target: "_blank", rel: "noopener" } : {})} className="font-semibold text-accent-700 hover:underline">Connect</a>}
                                 </p>
                               )}
                               {err && <p className="text-xs text-danger-700 ml-[26px]">{err}</p>}
@@ -837,7 +840,8 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
                 <div className="h-full bg-accent-500 transition-all" style={{ width: `${uploadPct}%` }} />
               </div>
             )}
-            {shareFile && canShare && (
+            {/* Never for a broker: it names Facebook and Instagram, and a film without a plan may not be taken away. */}
+            {shareFile && canShare && !t.broker && (
               <div className="flex flex-col items-start gap-1">
                 <ShareFromPhone getFile={shareFile} caption={caption} variant="compact" />
                 <p className="text-xs text-ink-500">{PERSONAL_PROFILE_LINE}</p>
@@ -851,7 +855,7 @@ export default function PublishDialog({ source, title, defaultCaption, brokerId,
 
         {status && status.length > 0 && (
           <div className="mt-6 border-t border-hairline pt-4">
-            <p className="label-caps mb-2">{isListingReel ? "This listing’s reels" : "Where it’s published"}</p>
+            <p className="label-caps mb-2">{isListingReel && !t?.broker ? "This listing’s reels" : "Where it’s published"}</p>
             <ul className="divide-y divide-hairline">
               {status.map((s) => (
                 <li key={keyOf(s)} className="py-2 flex items-center gap-2 flex-wrap text-xs">

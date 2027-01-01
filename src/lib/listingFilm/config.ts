@@ -6,13 +6,15 @@
  *
  * Branding is a choice (Dec 24): None (the default, for YachtWorld / YATCO),
  * the broker's, or YachtPics' own (admins only). Never a price or a location.
- * Made in the browser; nothing is saved on the server unless an admin publishes it.
+ * Made in the browser; nothing is saved on the server unless it is published.
  *
  * Open to brokers and assistants since Dec 30, 2026. A plan feature, never
  * metered: with access to the boat (a plan or a running trial) they download as
  * many as they like; without it they can make one with the preview mark across
- * it (filmDownload). Publishing it, YachtPics' branding and the finished tracks
- * stay with admins.
+ * it (filmDownload). YachtPics' branding and the finished tracks stay with
+ * admins. Publishing it to YouTube: admins to a YachtPics channel, brokers to
+ * their own by the rule in src/lib/publish/release.ts; while that is open to
+ * every broker, a film made without a plan carries no preview mark.
  */
 
 /** Listing film for brokers. false = admins only. */
@@ -104,4 +106,5 @@ export function filmBrandingsFor(viewer: { isAdmin: boolean }): FilmBranding[] {
 export function brandingNote(b: FilmBranding): string {
   return FILM_BRANDINGS.filter((x) => x.key === b)[0].note;
 }
+/** Admins only: a broker's film never goes to one of our channels. */
 export const FILM_HOUSE_CHANNEL_NOTE = "This publishes to a YachtPics channel. For the broker\u2019s own channel, download the MP4.";
