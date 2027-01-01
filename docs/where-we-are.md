@@ -1,5 +1,16 @@
 # Where we are — October 6, 2026
 
+## YouTube for brokers: how Charlie wants it opened — Jan 1, 2027, 12:30 PM (NOTHING BUILT, still closed)
+
+- Charlie's decisions today. Do not open `PUBLISH_FOR_BROKERS` until he names the day; he announces first.
+- Open to EVERY broker for the first 14 days (matches the 14-day trial; he said 30 is too long), then subscribers only. Copy gives the number until an opening day exists, then a date ("through January 29").
+- During those 14 days a listing film (made from photos) published to YouTube is clean for a broker without a plan. Fable's recommendation, not confirmed word for word by Charlie: downloading the film file stays a plan feature.
+- Wording: "every Portal plan" is fine (free downloads are not a plan). "Subscribers keep it" is a line he has seen.
+- Announcements stay SEPARATE: Google approval post (Facebook, today, his to post), YouTube opening day (post + broker email on his Approve), then Meta approval and Meta opening on their own. Nothing about Facebook/Instagram posting until Meta says yes.
+- Copy rules for this: "approved", never "partnered"; no "first"/"only"; not "your channel, your audience" (most brokers have small channels); the benefit is one place, no downloading and re-uploading (Kelly at SYC said so; do not name her without her yes); say a film from photos can be published when there is no video; no prices.
+- Still to build when he gives the day: the 14-day window + plan lock on Publish (brokers publish to their OWN connected channel; today's film Publish goes to a YachtPics channel, see `FILM_HOUSE_CHANNEL_NOTE`), the date beside the button, Help + PDF, the opening-day email, a test as a broker. Unanswered: a "host it with YachtPics" option for brokers with no channel.
+- Help: no change (nothing a broker can see changed).
+
 ## Google APPROVED the YouTube scopes — Jan 1, 2027
 
 - Email from Google's Third Party Data Safety Team, Jan 1 2:57 AM ET (in Gmail, cc Outlook): OAuth App Verification approved for project 445410072488 (yachtpics-portal) for `youtube.upload` and `youtube.readonly`. Subject says "[Action Needed]" but the body asks for nothing. Reminders in it: a new verification is needed for any new scope OR any change to the OAuth consent screen configuration, so leave Branding / scopes / user type alone.
