@@ -1,5 +1,11 @@
 # Where we are — October 6, 2026
 
+## Charlie's YouTube test on the broker login — Jan 1, 2027, 5:43 PM (PASSED for the listing video; film not yet published; STILL CLOSED)
+
+- Confirmed in the database, not just from his message: the yachtpicscc broker login connected BOTH of his channels (3:10 and 3:11 PM ET), so the broker Google sign-in works since the approval and a channel already connected on the admin side can be connected again. One upload by that login: Pomboo listing video, Unlisted, status done, 11 keywords sent, thumbnail outcome `set`. So thumbnails.set works for real on a verified channel.
+- NOT yet proven: a broker publishing a LISTING FILM (no film upload row exists); the unverified-phone thumbnail answer; the locked view after the window.
+- He has not yet said to open it. To open: the two dates in `src/lib/publish/release.ts` (see the section below), rebuild the PDF, push.
+
 ## YouTube: thumbnail and keywords on every Publish — Jan 1, 2027, ~3:50 PM (live; brokers still closed)
 
 - Charlie asked for both at 3:22 PM ("the thumbnail is the important one"). Built by an Opus subagent, reviewed by Fable. NO migration, NO new Google scope (`youtube.upload` covers `thumbnails.set`; checked on Google's reference page today).
