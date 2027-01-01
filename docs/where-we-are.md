@@ -1,5 +1,12 @@
 # Where we are — October 6, 2026
 
+## Google APPROVED the YouTube scopes — Jan 1, 2027
+
+- Email from Google's Third Party Data Safety Team, Jan 1 2:57 AM ET (in Gmail, cc Outlook): OAuth App Verification approved for project 445410072488 (yachtpics-portal) for `youtube.upload` and `youtube.readonly`. Subject says "[Action Needed]" but the body asks for nothing. Reminders in it: a new verification is needed for any new scope OR any change to the OAuth consent screen configuration, so leave Branding / scopes / user type alone.
+- NOT done yet (Charlie's call): opening YouTube publishing to brokers (`PUBLISH_FOR_BROKERS`), with Help + PDF in the same change. Facebook/Instagram stay closed (`SOCIAL_PUBLISHING_FOR_BROKERS`) until Meta decides; Meta App Review was submitted Dec 30 and is still in review.
+- To check before opening: the project's daily YouTube API quota (how many uploads a day across all brokers), which is separate from this approval.
+- Also: first weekly email sent Dec 31 8:00 AM ET, 196 sent, 0 failed, 1 weekly-only unsubscribe. Open question: no site view is tagged `email`; check whether digest clicks are classified correctly.
+
 ## Meta App Review: SUBMITTED, in review — Dec 30, 2026, ~3 PM ET
 
 - STATUS: SUBMITTED. Charlie confirmed at 2:58 PM that he clicked Submit for review and Meta showed it as in review, with its list of what not to change. Fable did not see that screen (Edge was closed) and no email from Meta had arrived by 3 PM. Meta says about a week; the notice goes to his email.
